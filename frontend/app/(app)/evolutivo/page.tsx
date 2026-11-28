@@ -5,6 +5,7 @@ import { api, ApiError, BACKEND, descargar } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { Alert } from '@/components/ui/Alert';
 import { ComoSeCalcula } from '@/components/ui/ComoSeCalcula';
+import { Icono } from '@/components/ui/Icono';
 import { semaforo } from '@backio/shared';
 import { Tarjeta, BarrasDobles, Lineas } from '@/components/informe/Graficas';
 
@@ -236,7 +237,7 @@ function EvolutivoVista() {
                 )
               }
             >
-              ⬇ CSV
+              <Icono nombre="descargar" className="w-4 h-4" /> CSV
             </button>
           )}
         </div>

@@ -133,7 +133,7 @@ export function InformeParaCliente({ clienteId }: { clienteId: string }) {
             </label>
           )}
           <button className="btn-primary text-xs" disabled={!!busy || (periodo === 'mensual' && !mes)} onClick={generar}>
-            {busy === 'generar' ? 'Redactando…' : '✨ Generar informe'}
+            {busy === 'generar' ? 'Redactando…' : 'Generar informe'}
           </button>
         </div>
       </div>

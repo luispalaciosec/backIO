@@ -4,53 +4,54 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { puedeEscribir, type Rol } from '@backio/shared';
 import { SignOutButton } from '@/components/SignOutButton';
+import { Icono, type NombreIcono } from '@/components/ui/Icono';
 
-type Hoja = { href: string; label: string; icon: string };
-type Grupo = { id: string; label: string; icon: string; items: Hoja[] };
+type Hoja = { href: string; label: string; icon: NombreIcono };
+type Grupo = { id: string; label: string; icon: NombreIcono; items: Hoja[] };
 
-/** Menú de dos niveles: grupos que se abren y cierran; el grupo de la página actual se abre solo. */
+/**
+ * Menú por uso: arriba lo de todos los días (Mi día, Dashboard, Daily, Weekly); después Trabajo, Análisis e Informes;
+ * Admin al final. Cada concepto vive en un solo lugar (revisión de diseño del 28/11/2026).
+ */
+const PRINCIPALES: Hoja[] = [
+  { href: '/mi-dia', label: 'Mi día', icon: 'dia' },
+  { href: '/dashboard', label: 'Dashboard', icon: 'tablero' },
+  { href: '/daily', label: 'Daily', icon: 'daily' },
+  { href: '/weekly', label: 'Weekly', icon: 'weekly' },
+];
 const GRUPOS: Grupo[] = [
   {
-    id: 'operacion',
-    label: 'Operación',
-    icon: '☰',
+    id: 'trabajo',
+    label: 'Trabajo',
+    icon: 'backlog',
     items: [
-      { href: '/backlog', label: 'Backlog', icon: '☰' },
-      { href: '/clientes', label: 'Clientes', icon: '◉' },
-      { href: '/proyectos', label: 'Proyectos', icon: '▦' },
-      { href: '/huerfanos', label: 'Entradas Basecamp', icon: '⇣' },
+      { href: '/backlog', label: 'Backlog', icon: 'backlog' },
+      { href: '/clientes', label: 'Clientes', icon: 'clientes' },
+      { href: '/proyectos', label: 'Proyectos', icon: 'proyectos' },
+      { href: '/huerfanos', label: 'Entradas Basecamp', icon: 'entradas' },
     ],
   },
   {
-    id: 'rituales',
-    label: 'Rituales',
-    icon: '◔',
+    id: 'analisis',
+    label: 'Análisis',
+    icon: 'evolutivo',
     items: [
-      { href: '/daily', label: 'Daily', icon: '◔' },
-      { href: '/weekly', label: 'Weekly', icon: '◷' },
-      { href: '/evolutivo', label: 'Evolutivo', icon: '↗' },
-    ],
-  },
-  {
-    id: 'equipo',
-    label: 'Equipo',
-    icon: '⚇',
-    items: [
-      { href: '/personas', label: 'Personas', icon: '⚇' },
-      { href: '/kpis', label: 'KPIs', icon: '◎' },
-      { href: '/dia-a-dia', label: 'Día a día', icon: '◴' },
+      { href: '/personas', label: 'Personas', icon: 'personas' },
+      { href: '/kpis', label: 'KPIs', icon: 'kpis' },
+      { href: '/dia-a-dia', label: 'Día a día', icon: 'diaADia' },
+      { href: '/evolutivo', label: 'Evolutivo', icon: 'evolutivo' },
+      // Solo gerencia y admin (sueldos y fees, migración 41).
+      { href: '/rentabilidad', label: 'Rentabilidad', icon: 'rentabilidad' },
     ],
   },
   {
     id: 'informes',
     label: 'Informes',
-    icon: '◈',
+    icon: 'informe',
     items: [
-      { href: '/informes', label: 'Informes mensuales', icon: '◈' },
-      { href: '/informes/canal', label: 'Informe por canal', icon: '▥' },
-      { href: '/informes/estatus', label: 'Estatus por cliente', icon: '📝' },
-      // Solo gerencia y admin (sueldos y fees, migración 41).
-      { href: '/rentabilidad', label: 'Rentabilidad', icon: '$' },
+      { href: '/informes', label: 'Informes mensuales', icon: 'informe' },
+      { href: '/informes/canal', label: 'Informe por canal', icon: 'canal' },
+      { href: '/informes/estatus', label: 'Estatus por cliente', icon: 'estatus' },
     ],
   },
 ];
@@ -58,34 +59,34 @@ const ADMIN_GRUPOS: Grupo[] = [
   {
     id: 'cuentas',
     label: 'Cuentas y equipo',
-    icon: '◉',
+    icon: 'clientes',
     items: [
-      { href: '/admin/clientes', label: 'Clientes', icon: '◉' },
-      { href: '/admin/mesas', label: 'Mesas', icon: '▤' },
-      { href: '/admin/usuarios', label: 'Usuarios', icon: '⚇' },
+      { href: '/admin/clientes', label: 'Configurar clientes', icon: 'clientes' },
+      { href: '/admin/mesas', label: 'Mesas', icon: 'mesas' },
+      { href: '/admin/usuarios', label: 'Usuarios', icon: 'usuarios' },
     ],
   },
   {
     id: 'catalogo',
     label: 'Catálogo',
-    icon: '▥',
+    icon: 'plantillas',
     items: [
-      { href: '/admin/plantillas', label: 'Plantillas', icon: '▥' },
-      { href: '/admin/tipos-pieza', label: 'Tipos de pieza', icon: '▣' },
-      { href: '/admin/recurrencias', label: 'Recurrencias', icon: '↻' },
-      { href: '/admin/kpis', label: 'KPIs', icon: '◎' },
+      { href: '/admin/plantillas', label: 'Plantillas', icon: 'plantillas' },
+      { href: '/admin/tipos-pieza', label: 'Tipos de pieza', icon: 'piezas' },
+      { href: '/admin/recurrencias', label: 'Recurrencias', icon: 'recurrencias' },
+      { href: '/admin/kpis', label: 'Definir KPIs', icon: 'kpis' },
     ],
   },
   {
     id: 'sistema',
     label: 'Sistema',
-    icon: '⇄',
+    icon: 'integraciones',
     items: [
-      { href: '/admin/integraciones', label: 'Integraciones', icon: '⇄' },
-      { href: '/admin/api-keys', label: 'API keys', icon: '⚿' },
-      { href: '/admin/servicios', label: 'Servicios', icon: '♡' },
-      { href: '/admin/auditoria', label: 'Auditoría', icon: '≡' },
-      { href: '/admin/mantenimiento', label: 'Mantenimiento', icon: '⚒' },
+      { href: '/admin/integraciones', label: 'Integraciones', icon: 'integraciones' },
+      { href: '/admin/api-keys', label: 'API keys', icon: 'llave' },
+      { href: '/admin/servicios', label: 'Servicios', icon: 'servicios' },
+      { href: '/admin/auditoria', label: 'Auditoría', icon: 'auditoria' },
+      { href: '/admin/mantenimiento', label: 'Mantenimiento', icon: 'mantenimiento' },
     ],
   },
 ];
@@ -133,7 +134,7 @@ export function Sidebar({ email, rol }: { email: string; rol: Rol | null }) {
       return !c;
     });
 
-  const Item = ({ href, label, icon, sub = false }: { href: string; label: string; icon: string; sub?: boolean }) => {
+  const Item = ({ href, label, icon, sub = false }: { href: string; label: string; icon: NombreIcono; sub?: boolean }) => {
     const activo =
       pathname === href || (href !== '/informes' && pathname.startsWith(`${href}/`)) || (href === '/informes' && pathname === '/informes');
     return (
@@ -142,7 +143,7 @@ export function Sidebar({ email, rol }: { email: string; rol: Rol | null }) {
         title={label}
         className={`flex items-center gap-3 rounded-md py-1.5 text-sm ${activo ? 'bg-brand/10 text-brand font-medium' : 'text-gray-700 hover:bg-gray-100'} ${colapsado ? 'justify-center px-0' : sub ? 'pl-9 pr-3' : 'px-3'}`}
       >
-        {(colapsado || !sub) && <span className="w-5 text-center text-base leading-none">{icon}</span>}
+        {(colapsado || !sub) && <Icono nombre={icon} />}
         {!colapsado && <span>{label}</span>}
       </Link>
     );
@@ -165,9 +166,12 @@ export function Sidebar({ email, rol }: { email: string; rol: Rol | null }) {
           onClick={() => toggleGrupo(g.id)}
           className={`w-full flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium ${activoDentro ? 'text-brand' : 'text-gray-800 hover:bg-gray-100'}`}
         >
-          <span className="w-5 text-center text-base leading-none">{g.icon}</span>
+          <Icono nombre={g.icon} />
           <span className="flex-1 text-left">{g.label}</span>
-          <span className={`text-xs text-gray-400 transition-transform ${abierto ? 'rotate-90' : ''}`}>▸</span>
+          <Icono
+            nombre="flecha"
+            className={`w-4 h-4 text-gray-400 transition-transform motion-reduce:transition-none ${abierto ? 'rotate-90' : ''}`}
+          />
         </button>
         {abierto && (
           <div className="space-y-0.5 mt-0.5">
@@ -197,8 +201,10 @@ export function Sidebar({ email, rol }: { email: string; rol: Rol | null }) {
         </Link>
       </div>
       <nav className="flex-1 p-2 space-y-1 overflow-y-auto">
-        <Item href="/mi-dia" label="Mi día" icon="☀" />
-        <Item href="/dashboard" label="Dashboard" icon="◧" />
+        {PRINCIPALES.map((i) => (
+          <Item key={i.href} {...i} />
+        ))}
+        <div className="h-2" aria-hidden />
         {/* KPIs: gestión ve el tablero; un colaborador ve «Mis KPIs» (solo lo suyo, lo acota el backend). */}
         {GRUPOS.map((g0) => ({ ...g0, items: g0.items.filter((i) => veRentabilidad || i.href !== '/rentabilidad') })).map((g) => (
           <GrupoNav
@@ -225,7 +231,7 @@ export function Sidebar({ email, rol }: { email: string; rol: Rol | null }) {
         {esAdmin && ADMIN_GRUPOS.map((g) => <GrupoNav key={g.id} g={g} />)}
         {escribe && (
           <Link href="/proyectos/nuevo" title="Nuevo proyecto" className={`btn-primary w-full mt-4 ${colapsado ? 'px-0' : ''}`}>
-            {colapsado ? '+' : '+ Nuevo proyecto'}
+            {colapsado ? <Icono nombre="mas" titulo="Nuevo proyecto" /> : '+ Nuevo proyecto'}
           </Link>
         )}
         {escribe && !colapsado && (
@@ -244,10 +250,10 @@ export function Sidebar({ email, rol }: { email: string; rol: Rol | null }) {
           </span>
         )}
         <Link href="/mi-basecamp" className="btn-ghost px-2 py-1" title="Mi Basecamp: lo que haces aquí sale a tu nombre en Basecamp">
-          {colapsado ? '⛺' : 'Mi Basecamp'}
+          {colapsado ? <Icono nombre="basecamp" titulo="Mi Basecamp" /> : 'Mi Basecamp'}
         </Link>
         <Link href="/mi-google" className="btn-ghost px-2 py-1" title="Mi Google Calendar: tus reuniones cuentan como trabajo">
-          {colapsado ? '📅' : 'Mi Calendar'}
+          {colapsado ? <Icono nombre="calendario" titulo="Mi Calendar" /> : 'Mi Calendar'}
         </Link>
         <SignOutButton />
         <button
@@ -256,7 +262,7 @@ export function Sidebar({ email, rol }: { email: string; rol: Rol | null }) {
           title={colapsado ? 'Expandir panel' : 'Ocultar panel'}
           aria-label="Alternar panel"
         >
-          {colapsado ? '»' : '«'}
+          <Icono nombre={colapsado ? 'expandir' : 'contraer'} className="w-4 h-4" />
         </button>
       </div>
     </aside>

@@ -170,7 +170,7 @@ export function WeeklyActions({ semanaId, mesa }: { semanaId: string; mesa: stri
                       run('pub', async () => setPub(await api<{ url: string }>(`/semanas/actas/${acta.id}/publicar`, { method: 'POST' })))
                     }
                   >
-                    {busy === 'pub' ? '⏳ Publicando…' : 'Publicar en Basecamp'}
+                    {busy === 'pub' ? 'Publicando…' : 'Publicar en Basecamp'}
                   </button>
                 )}
                 {pub && (

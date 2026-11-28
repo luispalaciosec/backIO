@@ -26,7 +26,7 @@ export function Sugerencias({ clienteId }: { clienteId: string }) {
       <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between gap-3">
         <span className="font-semibold">Sugerencias de la IA</span>
         <button className="btn-secondary text-xs" disabled={busy} onClick={pedir}>
-          {busy ? 'Pensando…' : items ? '↻ Volver a sugerir' : '✨ Sugerir qué hacer'}
+          {busy ? 'Pensando…' : items ? '↻ Volver a sugerir' : 'Sugerir qué hacer'}
         </button>
       </div>
       {error && <p className="px-4 pt-3 text-xs text-red-600">{error}</p>}

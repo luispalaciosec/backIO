@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ComoSeCalcula } from '@/components/ui/ComoSeCalcula';
 import { Fragment } from 'react';
 import type { RentabilidadMes } from '@backio/shared';
 import { hoyLocal } from '@backio/shared';
@@ -42,11 +43,19 @@ export default async function RentabilidadPage({ searchParams: spP }: { searchPa
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">Rentabilidad · {nombreMes(mes)}</h1>
-          <p className="text-sm text-gray-500">
-            Fee del cliente menos el sueldo de cada persona repartido según las horas que registró en ese cliente durante el mes, más sus
-            reuniones y visitas con él. El sueldo de cada ejecutiva va a los clientes con los que se reunió, por la parte de su jornada que
-            pasó en reuniones; el resto, entre sus cuentas según el fee de cada una.
-          </p>
+          <div className="text-sm text-gray-500 flex flex-wrap items-baseline gap-x-3">
+            <span>Fee menos sueldos repartidos, por cliente</span>
+            <ComoSeCalcula>
+              <p>
+                Fee del cliente menos el sueldo de cada persona repartido según las horas que registró en ese cliente durante el mes, más
+                sus reuniones y visitas con él.
+              </p>
+              <p>
+                El sueldo de cada ejecutiva va a los clientes con los que se reunió, por la parte de su jornada que pasó en reuniones; el
+                resto, entre sus cuentas según el fee de cada una.
+              </p>
+            </ComoSeCalcula>
+          </div>
         </div>
         <nav className="flex items-center gap-2 text-sm">
           <Link className="btn-secondary text-xs" href={`/rentabilidad?mes=${sumarMeses(mes, -1)}`}>
