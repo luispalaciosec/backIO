@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { api, ApiError, BACKEND, descargar } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { Alert } from '@/components/ui/Alert';
+import { ComoSeCalcula } from '@/components/ui/ComoSeCalcula';
 import { semaforo } from '@backio/shared';
 import { Tarjeta, BarrasDobles, Lineas } from '@/components/informe/Graficas';
 
@@ -147,8 +148,6 @@ function EvolutivoVista() {
   const [d, setD] = useState<Evolutivo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [abierto, setAbierto] = useState<string | null>(null);
-  const [reconstruyendo, setReconstruyendo] = useState(false);
-  const [aviso, setAviso] = useState<string | null>(null);
   useEffect(() => {
     if (!mesa) {
       try {
@@ -170,9 +169,13 @@ function EvolutivoVista() {
   useEffect(() => {
     cargar();
   }, [mes, mesa]); // eslint-disable-line react-hooks/exhaustive-deps
-  const ir = (p: Record<string, string>) => {
+  const vista = sp.get('vista') === 'semanal' ? 'semanal' : 'diario';
+  const ir = (p: Record<string, string | null>) => {
     const q = new URLSearchParams(sp.toString());
-    for (const [k, v] of Object.entries(p)) q.set(k, v);
+    for (const [k, v] of Object.entries(p)) {
+      if (v === null) q.delete(k);
+      else q.set(k, v);
+    }
     router.replace(`/evolutivo?${q.toString()}`);
   };
   const elegirMesa = (id: string) => {
@@ -186,17 +189,28 @@ function EvolutivoVista() {
   };
   const r = d?.resumen,
     a = d?.resumen_anterior;
-  const hayReconstruidos = d?.dias.some((x) => x.origen === 'reconstruido');
 
   return (
     <div className="space-y-4">
       <header className="flex items-end justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold">Evolutivo de rituales</h1>
-          <p className="text-sm text-gray-500">
-            Cómo le fue a la mesa día a día (daily) y semana a semana (weekly). Cada día hábil queda una foto a las 19:30 o al publicar el
-            cierre.
-          </p>
+          <div className="text-sm text-gray-500">
+            <ComoSeCalcula>
+              <p>
+                Cómo le fue a la mesa día a día (daily) y semana a semana (weekly). Cada día hábil queda una foto a las 19:30 o al publicar
+                el cierre.
+              </p>
+              <p>
+                Los días marcados «reconstruido» se rehicieron desde la auditoría: la selección del daily es exacta desde el 21/09; lo
+                anterior no existe. Administración puede rehacerlos en Admin → Mantenimiento.
+              </p>
+              <p>
+                Los acuerdos del weekly son de toda la agencia (no tienen mesa). La semana en curso se calcula en vivo y se congela el
+                domingo a las 17:55.
+              </p>
+            </ComoSeCalcula>
+          </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <select className="input w-44" value={d?.mesa.id ?? mesa} onChange={(e) => elegirMesa(e.target.value)}>
@@ -225,31 +239,9 @@ function EvolutivoVista() {
               ⬇ CSV
             </button>
           )}
-          {me?.rol === 'admin' && (
-            <button
-              className="btn-ghost text-xs"
-              disabled={reconstruyendo}
-              title="Rehace días y semanas desde el 21/09 con la auditoría. No pisa fotos tomadas en vivo."
-              onClick={async () => {
-                setReconstruyendo(true);
-                setAviso(null);
-                try {
-                  const x = await api<{ dias: number; semanas: number }>('/evolutivo/reconstruir', { method: 'POST' });
-                  setAviso(`Reconstruidos ${x.dias} días y ${x.semanas} semanas.`);
-                  cargar();
-                } catch (e) {
-                  setError(e instanceof ApiError ? e.message : 'Error');
-                }
-                setReconstruyendo(false);
-              }}
-            >
-              {reconstruyendo ? 'Reconstruyendo…' : '↻ Reconstruir desde 21/09'}
-            </button>
-          )}
         </div>
       </header>
       {error && <Alert tipo="error">{error}</Alert>}
-      {aviso && <Alert tipo="ok">{aviso}</Alert>}
       {!d && !error && <p className="text-sm text-gray-400">Cargando…</p>}
       {d && r && (
         <>
@@ -271,57 +263,69 @@ function EvolutivoVista() {
             <div className="card p-3">
               <div className="text-xs uppercase tracking-wide text-gray-500">Entraron fuera de plan</div>
               <div className="text-2xl font-bold">{r.fuera_de_plan}</div>
-              <div className="text-xs text-gray-500">
-                {r.reprocesos} reprocesos · {r.reprogramaciones} reprogramaciones
-              </div>
+              <div className="text-xs text-gray-500">sin planificar o urgentes</div>
               <Delta ahora={r.fuera_de_plan} antes={a?.fuera_de_plan} mejorSiSube={false} />
             </div>
             <div className="card p-3">
               <div className="text-xs uppercase tracking-wide text-gray-500">Vencidas abiertas (promedio)</div>
               <div className="text-2xl font-bold">{r.vencidas_promedio ?? '—'}</div>
-              <div className="text-xs text-gray-500">
-                cierre publicado {r.dias_con_cierre} de {r.dias} días
-              </div>
+              <div className="text-xs text-gray-500">por día hábil del mes</div>
               <Delta ahora={r.vencidas_promedio} antes={a?.vencidas_promedio} mejorSiSube={false} />
             </div>
           </div>
-          {hayReconstruidos && (
-            <p className="text-xs text-gray-500">
-              Los días marcados «reconstruido» se rehicieron desde la auditoría: la selección del daily es exacta desde el 21/09; lo
-              anterior no existe.
-            </p>
-          )}
 
-          {d.dias.length > 0 ? (
-            <div className="grid gap-4 xl:grid-cols-2">
-              <Tarjeta titulo="Plan del día: para entregar vs cerradas">
-                <BarrasDobles
-                  datos={d.dias.map((x) => ({
-                    etiqueta: dm(x.fecha),
-                    a: x.metricas.para_hoy ?? x.metricas.planificadas,
-                    b: x.metricas.cerradas_planificadas,
-                  }))}
-                  a={{ id: 'a', nombre: 'Para entregar ese día', color: '#94a3b8' }}
-                  b={{ id: 'b', nombre: 'Cerradas del plan', color: '#059669' }}
-                />
-              </Tarjeta>
-              <Tarjeta titulo="Lo que no estaba en el plan">
-                <Lineas
-                  datos={d.dias.map((x) => ({
-                    etiqueta: dm(x.fecha),
-                    a: x.metricas.cerradas_fuera,
-                    b: x.metricas.nuevas_no_planificadas + x.metricas.nuevas_urgentes,
-                  }))}
-                  a={{ id: 'a', nombre: 'Cerradas fuera del daily', color: '#6366f1' }}
-                  b={{ id: 'b', nombre: 'Nuevas fuera de planificación', color: '#f59e0b' }}
-                />
-              </Tarjeta>
-            </div>
-          ) : (
-            <p className="text-sm text-gray-400">Aún no hay fotos del daily para este mes.</p>
-          )}
+          <nav className="flex gap-1 border-b border-gray-200 text-sm" aria-label="Vista del evolutivo">
+            {(
+              [
+                ['diario', 'Día a día (daily)'],
+                ['semanal', 'Semana a semana (weekly)'],
+              ] as const
+            ).map(([id, texto]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={vista === id}
+                onClick={() => ir({ vista: id === 'diario' ? null : id })}
+                className={`-mb-px border-b-2 px-3 py-2 ${vista === id ? 'border-brand text-brand font-semibold' : 'border-transparent text-gray-600 hover:text-gray-900'}`}
+              >
+                {texto}
+              </button>
+            ))}
+            <span className="ml-auto self-center text-xs text-gray-500 tabular-nums">
+              cierre publicado {r.dias_con_cierre} de {r.dias} días
+            </span>
+          </nav>
+          {vista === 'diario' &&
+            (d.dias.length > 0 ? (
+              <div className="grid gap-4 xl:grid-cols-2">
+                <Tarjeta titulo="Plan del día: para entregar vs cerradas">
+                  <BarrasDobles
+                    datos={d.dias.map((x) => ({
+                      etiqueta: dm(x.fecha),
+                      a: x.metricas.para_hoy ?? x.metricas.planificadas,
+                      b: x.metricas.cerradas_planificadas,
+                    }))}
+                    a={{ id: 'a', nombre: 'Para entregar ese día', color: '#94a3b8' }}
+                    b={{ id: 'b', nombre: 'Cerradas del plan', color: '#059669' }}
+                  />
+                </Tarjeta>
+                <Tarjeta titulo="Lo que no estaba en el plan">
+                  <Lineas
+                    datos={d.dias.map((x) => ({
+                      etiqueta: dm(x.fecha),
+                      a: x.metricas.cerradas_fuera,
+                      b: x.metricas.nuevas_no_planificadas + x.metricas.nuevas_urgentes,
+                    }))}
+                    a={{ id: 'a', nombre: 'Cerradas fuera del daily', color: '#6366f1' }}
+                    b={{ id: 'b', nombre: 'Nuevas fuera de planificación', color: '#f59e0b' }}
+                  />
+                </Tarjeta>
+              </div>
+            ) : (
+              <p className="text-sm text-gray-400">Aún no hay fotos del daily para este mes.</p>
+            ))}
 
-          {d.dias.length > 0 && (
+          {vista === 'diario' && d.dias.length > 0 && (
             <section className="card overflow-x-auto">
               <table className="w-full min-w-[900px] text-sm">
                 <thead>
@@ -358,77 +362,75 @@ function EvolutivoVista() {
             </section>
           )}
 
-          <Tarjeta titulo="Semana a semana (weekly)">
-            {d.semanas.length === 0 ? (
-              <p className="text-sm text-gray-400">Aún no hay semanas guardadas en este mes.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-xs text-gray-500">
-                      <th className="th">Indicador</th>
-                      {d.semanas.map((s) => (
-                        <th key={s.fecha_inicio} className="th text-center">
-                          {dm(s.fecha_inicio)}–{dm(s.fecha_fin)}
-                          {s.en_vivo ? (
-                            <div className="text-[10px] text-sky-700 font-normal">en curso</div>
-                          ) : s.origen === 'reconstruido' ? (
-                            <div className="text-[10px] text-gray-400 font-normal">reconstruida</div>
-                          ) : null}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(
-                      [
-                        ['Comprometidas en la semana', (m: MetricasSemana) => m.comprometidas],
-                        [
-                          'A tiempo (fecha original)',
-                          (m: MetricasSemana) => (m.pct_a_tiempo_original === null ? '—' : `${m.pct_a_tiempo_original}%`),
-                        ],
-                        [
-                          'A tiempo (fecha vigente)',
-                          (m: MetricasSemana) => (m.pct_a_tiempo_vigente === null ? '—' : `${m.pct_a_tiempo_vigente}%`),
-                        ],
-                        [
-                          'Plan operativo cumplido',
-                          (m: MetricasSemana) =>
-                            m.pct_plan === null ? 'sin plan' : `${m.pct_plan}% (${m.plan_cumplidas}/${m.plan_tareas})`,
-                        ],
-                        ['Arrastre a la semana siguiente', (m: MetricasSemana) => m.arrastre],
-                        ['Cerradas', (m: MetricasSemana) => m.cerradas],
-                        ['Reprocesos', (m: MetricasSemana) => m.reprocesos],
-                        [
-                          'Reprogramaciones (equipo / cliente)',
-                          (m: MetricasSemana) => `${m.reprogramaciones} (${m.reprogramaciones_equipo} / ${m.reprogramaciones_cliente})`,
-                        ],
-                        ['Señales críticas y altas', (m: MetricasSemana) => m.senales_criticas + m.senales_altas],
-                        ['Acuerdos cumplidos a tiempo', (m: MetricasSemana) => `${m.acuerdos_a_tiempo} de ${m.acuerdos}`],
-                        [
-                          'Dailies publicados (apertura / cierre)',
-                          (m: MetricasSemana) => `${m.dailies_apertura} / ${m.dailies_cierre} de ${m.dias_habiles}`,
-                        ],
-                      ] as [string, (m: MetricasSemana) => string | number][]
-                    ).map(([k, f]) => (
-                      <tr key={k} className="border-t border-gray-100">
-                        <td className="td text-gray-700">{k}</td>
+          {vista === 'semanal' && (
+            <Tarjeta titulo="Semana a semana (weekly)">
+              {d.semanas.length === 0 ? (
+                <p className="text-sm text-gray-400">Aún no hay semanas guardadas en este mes.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-xs text-gray-500">
+                        <th className="th">Indicador</th>
                         {d.semanas.map((s) => (
-                          <td key={s.fecha_inicio} className="td text-center tabular-nums">
-                            {f(s.metricas)}
-                          </td>
+                          <th key={s.fecha_inicio} className="th text-center">
+                            {dm(s.fecha_inicio)}–{dm(s.fecha_fin)}
+                            {s.en_vivo ? (
+                              <div className="text-[10px] text-sky-700 font-normal">en curso</div>
+                            ) : s.origen === 'reconstruido' ? (
+                              <div className="text-[10px] text-gray-400 font-normal">reconstruida</div>
+                            ) : null}
+                          </th>
                         ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <p className="text-[11px] text-gray-400 mt-2">
-                  Los acuerdos del weekly son de toda la agencia (no tienen mesa). La semana en curso se calcula en vivo y se congela el
-                  domingo a las 17:55.
-                </p>
-              </div>
-            )}
-          </Tarjeta>
+                    </thead>
+                    <tbody>
+                      {(
+                        [
+                          ['Comprometidas en la semana', (m: MetricasSemana) => m.comprometidas],
+                          [
+                            'A tiempo (fecha original)',
+                            (m: MetricasSemana) => (m.pct_a_tiempo_original === null ? '—' : `${m.pct_a_tiempo_original}%`),
+                          ],
+                          [
+                            'A tiempo (fecha vigente)',
+                            (m: MetricasSemana) => (m.pct_a_tiempo_vigente === null ? '—' : `${m.pct_a_tiempo_vigente}%`),
+                          ],
+                          [
+                            'Plan operativo cumplido',
+                            (m: MetricasSemana) =>
+                              m.pct_plan === null ? 'sin plan' : `${m.pct_plan}% (${m.plan_cumplidas}/${m.plan_tareas})`,
+                          ],
+                          ['Arrastre a la semana siguiente', (m: MetricasSemana) => m.arrastre],
+                          ['Cerradas', (m: MetricasSemana) => m.cerradas],
+                          ['Reprocesos', (m: MetricasSemana) => m.reprocesos],
+                          [
+                            'Reprogramaciones (equipo / cliente)',
+                            (m: MetricasSemana) => `${m.reprogramaciones} (${m.reprogramaciones_equipo} / ${m.reprogramaciones_cliente})`,
+                          ],
+                          ['Señales críticas y altas', (m: MetricasSemana) => m.senales_criticas + m.senales_altas],
+                          ['Acuerdos cumplidos a tiempo', (m: MetricasSemana) => `${m.acuerdos_a_tiempo} de ${m.acuerdos}`],
+                          [
+                            'Dailies publicados (apertura / cierre)',
+                            (m: MetricasSemana) => `${m.dailies_apertura} / ${m.dailies_cierre} de ${m.dias_habiles}`,
+                          ],
+                        ] as [string, (m: MetricasSemana) => string | number][]
+                      ).map(([k, f]) => (
+                        <tr key={k} className="border-t border-gray-100">
+                          <td className="td text-gray-700">{k}</td>
+                          {d.semanas.map((s) => (
+                            <td key={s.fecha_inicio} className="td text-center tabular-nums">
+                              {f(s.metricas)}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Tarjeta>
+          )}
         </>
       )}
     </div>

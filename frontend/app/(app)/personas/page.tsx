@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { Alert } from '@/components/ui/Alert';
+import { ComoSeCalcula } from '@/components/ui/ComoSeCalcula';
 import { iniciales } from '@/lib/format';
 import type { Area } from '@backio/shared';
 import { AREAS, AREA_LABEL } from '@backio/shared';
@@ -139,52 +140,34 @@ function Sparkline({ serie }: { serie: Persona['serie_30d'] }) {
   );
 }
 
-function BarrasHoras({ dias }: { dias: Persona['dias'] }) {
-  const max = Math.max(1, ...dias.map((d) => Math.max(d.horas, d.esperado)));
-  const w = Math.max(3, Math.min(10, Math.floor(120 / Math.max(dias.length, 1)) - 1));
-  return (
-    <svg viewBox="0 0 120 30" className="w-full h-8" preserveAspectRatio="none" aria-label="Horas por día vs. esperado">
-      {dias.map((d, i) => {
-        const x = i * (w + 1);
-        const hE = (d.esperado / max) * 26;
-        const hH = (d.horas / max) * 26;
-        const color = d.esperado === 0 ? '#e5e7eb' : d.horas === 0 ? '#c0392b' : d.horas < d.esperado * 0.6 ? '#d97706' : '#0073EA';
-        return (
-          <g key={d.fecha}>
-            <rect x={x} y={30 - hE} width={w} height={hE} fill="#eef2f7" rx={0.5} />
-            <rect x={x} y={30 - hH} width={w} height={hH} fill={color} rx={0.5} />
-            <title>
-              {d.fecha}: {d.horas} h de {d.esperado} esperadas{d.reunion ? ` · ${d.reunion} h en reuniones` : ''} · {d.entregados} entregas
-            </title>
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
+const FORMULA_PUNTAJE =
+  'Puntaje orientativo (0 a 100): 40 % cumplimiento sobre la fecha original, 30 % tareas sin atraso, 20 % bien a la primera, 10 % tareas con movimiento';
 
 function Anillo({ valor }: { valor: number }) {
   const r = 22;
   const c = 2 * Math.PI * r;
   const v = Math.max(0, Math.min(100, valor));
   return (
-    <svg width="56" height="56" viewBox="0 0 56 56" className="shrink-0">
-      <circle cx="28" cy="28" r={r} stroke="#e5e7eb" strokeWidth="6" fill="none" />
-      <circle
-        cx="28"
-        cy="28"
-        r={r}
-        stroke={anillo(v)}
-        strokeWidth="6"
-        fill="none"
-        strokeDasharray={`${(v / 100) * c} ${c}`}
-        strokeLinecap="round"
-        transform="rotate(-90 28 28)"
-      />
-      <text x="28" y="32" textAnchor="middle" fontSize="13" fontWeight="700" fill={anillo(v)}>
-        {v}
-      </text>
-    </svg>
+    <span className="shrink-0 flex flex-col items-center" title={FORMULA_PUNTAJE}>
+      <svg width="56" height="56" viewBox="0 0 56 56" role="img" aria-label={`Puntaje ${v} de 100`}>
+        <circle cx="28" cy="28" r={r} stroke="#e5e7eb" strokeWidth="6" fill="none" />
+        <circle
+          cx="28"
+          cy="28"
+          r={r}
+          stroke={anillo(v)}
+          strokeWidth="6"
+          fill="none"
+          strokeDasharray={`${(v / 100) * c} ${c}`}
+          strokeLinecap="round"
+          transform="rotate(-90 28 28)"
+        />
+        <text x="28" y="32" textAnchor="middle" fontSize="13" fontWeight="700" fill={anillo(v)}>
+          {v}
+        </text>
+      </svg>
+      <span className="text-[10px] text-gray-500">puntaje</span>
+    </span>
   );
 }
 
@@ -230,16 +213,22 @@ export default function PersonasPage() {
       <header className="flex items-end justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold">Personas</h1>
-          <p className="text-sm text-gray-500">
-            Rendimiento del equipo operativo por periodo (admin y gerencia no se miden aquí): entregas, cumplimiento sobre la fecha
-            original, horas de Basecamp, reprocesos y carga.{' '}
+          <div className="text-sm text-gray-500 flex flex-wrap items-baseline gap-x-3">
             {d && (
-              <span className="text-gray-400">
+              <span>
                 {d.etiqueta}: {fmt(d.desde)}
                 {d.desde !== d.hasta ? ` – ${fmt(d.hasta)}` : ''}
               </span>
             )}
-          </p>
+            <ComoSeCalcula>
+              <p>
+                Rendimiento del equipo operativo por periodo (admin y gerencia no se miden aquí): entregas, cumplimiento sobre la fecha
+                original, horas de Basecamp, reprocesos y carga.
+              </p>
+              <p>{FORMULA_PUNTAJE}.</p>
+              <p>Toca una persona para ver todo su detalle: el timesheet día a día, sus KPIs y sus clientes.</p>
+            </ComoSeCalcula>
+          </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <div className="inline-flex rounded-md border border-gray-200 bg-white p-0.5 text-sm">
@@ -318,88 +307,52 @@ export default function PersonasPage() {
                   {p.area && (
                     <span className="rounded-full px-2 py-0.5 bg-sky-50 text-sky-800 border border-sky-200">{AREA_LABEL[p.area]}</span>
                   )}
-                  <span className="text-gray-500">{p.capacidad_semanal} h/sem</span>
-                  {!p.basecamp_user_id && (
-                    <span className="text-amber-700" title="Sin vincular con Basecamp: no hay horas">
-                      sin Basecamp
-                    </span>
-                  )}
                 </div>
               </div>
               <Anillo valor={p.puntaje} />
             </div>
-            <div className="grid grid-cols-4 gap-2 text-center">
-              <div>
-                <div className="text-lg font-bold text-green-700">{p.entregados}</div>
-                <div className="text-[10px] uppercase text-gray-500">Entregados</div>
-              </div>
-              <div>
-                <div className={`text-lg font-bold ${tono(p.pct_a_tiempo_original ?? 100)}`}>{pct(p.pct_a_tiempo_original)}</div>
-                <div className="text-[10px] uppercase text-gray-500">A tiempo</div>
-              </div>
-              <div>
-                <div className="text-lg font-bold">{p.horas}</div>
-                <div className="text-[10px] uppercase text-gray-500">Horas{p.pct_capacidad !== null ? ` · ${p.pct_capacidad}%` : ''}</div>
-                {!!p.horas_reunion && (
-                  <div className="text-[10px] text-gray-500" title="Reuniones y visitas de los calendarios, aparte del timesheet">
-                    + {p.horas_reunion} en reuniones
-                  </div>
-                )}
-              </div>
+            <div className="grid grid-cols-3 gap-2 text-center">
               <div>
                 <div className={`text-lg font-bold ${p.atrasados ? 'text-red-700' : 'text-gray-700'}`}>
                   {p.atrasados}
                   <span className="text-xs text-gray-400 font-normal">/{p.activos}</span>
                 </div>
-                <div className="text-[10px] uppercase text-gray-500">Atrasados</div>
+                <div className="text-[10px] uppercase text-gray-500">Atrasadas</div>
               </div>
-            </div>
-            <div>
-              <div className="flex justify-between text-[10px] uppercase text-gray-500">
-                <span>Timesheet {d?.etiqueta.toLowerCase()}</span>
-                <span
-                  className={
-                    p.dias_laborables && p.dias_con_horas === p.dias_laborables
-                      ? 'text-green-700'
-                      : p.dias_con_horas === 0
-                        ? 'text-red-700 font-semibold'
-                        : 'text-amber-600'
-                  }
+              <div>
+                <div className={`text-lg font-bold ${tono(p.pct_a_tiempo_original ?? 100)}`}>{pct(p.pct_a_tiempo_original)}</div>
+                <div className="text-[10px] uppercase text-gray-500">A tiempo · {p.entregados} entregas</div>
+              </div>
+              <div>
+                <div
+                  className={`text-lg font-bold tabular-nums ${
+                    !p.basecamp_user_id
+                      ? 'text-gray-400'
+                      : p.dias_laborables && p.dias_con_horas === p.dias_laborables
+                        ? 'text-green-700'
+                        : p.dias_con_horas === 0
+                          ? 'text-red-700'
+                          : 'text-amber-600'
+                  }`}
                 >
-                  {p.dias_con_horas}/{p.dias_laborables} días · {p.horas}/{p.horas_esperadas} h
-                </span>
+                  {p.basecamp_user_id ? `${p.dias_con_horas}/${p.dias_laborables}` : '—'}
+                </div>
+                <div className="text-[10px] uppercase text-gray-500">
+                  {p.basecamp_user_id ? `días con timesheet · ${p.horas} h` : 'sin Basecamp'}
+                </div>
+                {!!p.horas_reunion && <div className="text-[10px] text-gray-500">más {p.horas_reunion} h en reuniones</div>}
               </div>
-              <BarrasHoras dias={p.dias} />
             </div>
-            <div className="flex flex-wrap gap-1 text-[11px]">
-              {p.dias_sin_horas.length > 0 && p.basecamp_user_id && (
-                <span className="rounded-full bg-red-50 text-red-700 px-2 py-0.5 font-semibold" title={p.dias_sin_horas.join(', ')}>
-                  ⏱ {p.dias_sin_horas.length} {p.dias_sin_horas.length === 1 ? 'día' : 'días'} sin timesheet
-                </span>
-              )}
-              {!p.basecamp_user_id && (
-                <span className="rounded-full bg-gray-100 text-gray-600 px-2 py-0.5">⏱ sin timesheet (no vinculado a Basecamp)</span>
-              )}
-              {p.reprocesos > 0 && (
-                <span className="rounded-full bg-red-50 text-red-700 px-2 py-0.5">
-                  ⟲ {p.reprocesos} reproceso{p.reprocesos > 1 ? 's' : ''}
-                </span>
-              )}
-              {p.reprogramaciones_equipo > 0 && (
-                <span className="rounded-full bg-amber-50 text-amber-700 px-2 py-0.5">↺ {p.reprogramaciones_equipo} reprog. equipo</span>
-              )}
-              {p.bloqueados > 0 && (
-                <span className="rounded-full bg-red-50 text-red-700 px-2 py-0.5">
-                  {p.bloqueados} bloqueada{p.bloqueados > 1 ? 's' : ''}
-                </span>
-              )}
-              {p.sin_movimiento_7 > 0 && (
-                <span className="rounded-full bg-gray-100 text-gray-600 px-2 py-0.5">{p.sin_movimiento_7} sin mover +7d</span>
-              )}
-              {p.esperando_cliente > 0 && (
-                <span className="rounded-full bg-blue-50 text-blue-700 px-2 py-0.5">{p.esperando_cliente} espera cliente</span>
-              )}
-            </div>
+            {(p.bloqueados > 0 || p.reprocesos > 0) && (
+              <div className="text-xs text-red-700">
+                {[
+                  p.bloqueados > 0 && `${p.bloqueados} bloqueada${p.bloqueados > 1 ? 's' : ''}`,
+                  p.reprocesos > 0 && `${p.reprocesos} reproceso${p.reprocesos > 1 ? 's' : ''}`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </div>
+            )}
           </button>
         ))}
         {d && personas.length === 0 && <div className="card p-6 text-gray-500">Sin personas con actividad en este periodo.</div>}
@@ -443,8 +396,7 @@ export default function PersonasPage() {
             ) : (
               <>
                 <p className="text-xs text-gray-500">
-                  Puntaje orientativo: 40 % cumplimiento sobre fecha original, 30 % tareas sin atraso, 20 % bien a la primera, 10 % tareas
-                  con movimiento. {d?.etiqueta}.
+                  {FORMULA_PUNTAJE}. {d?.etiqueta}.
                 </p>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
                   {[

@@ -156,6 +156,41 @@ function TareaCard({ tarea }: { tarea: Tarea }) {
   );
 }
 
+/** Rehace las fotos del evolutivo desde la auditoría (antes era un botón dentro del evolutivo). */
+function ReconstruirEvolutivo() {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
+  return (
+    <section className="card p-5 space-y-3">
+      <div>
+        <h2 className="font-semibold">Reconstruir el evolutivo</h2>
+        <p className="text-sm text-gray-500">
+          Rehace los días y semanas del evolutivo desde el 21/09 con la auditoría. No pisa las fotos tomadas en vivo. Escribe solo en
+          BackIO.
+        </p>
+      </div>
+      {msg && <Alert tipo={msg.tipo}>{msg.texto}</Alert>}
+      <button
+        className="btn-secondary"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setMsg(null);
+          try {
+            const x = await api<{ dias: number; semanas: number }>('/evolutivo/reconstruir', { method: 'POST' });
+            setMsg({ tipo: 'ok', texto: `Reconstruidos ${x.dias} días y ${x.semanas} semanas.` });
+          } catch (e) {
+            setMsg({ tipo: 'error', texto: e instanceof ApiError ? e.message : 'No se pudo reconstruir' });
+          }
+          setBusy(false);
+        }}
+      >
+        {busy ? 'Reconstruyendo…' : 'Reconstruir desde el 21/09'}
+      </button>
+    </section>
+  );
+}
+
 export default function MantenimientoPage() {
   const [tareas, setTareas] = useState<Tarea[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -179,6 +214,7 @@ export default function MantenimientoPage() {
       {tareas?.map((t) => (
         <TareaCard key={t.id} tarea={t} />
       ))}
+      <ReconstruirEvolutivo />
     </div>
   );
 }
