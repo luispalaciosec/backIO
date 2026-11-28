@@ -137,9 +137,11 @@ export default async function WeeklyPage({
         .map((c) => ({ ...c, en_riesgo: c.en_riesgo?.filter((t) => misClientesIds.includes(t.cliente_id)) }))
     : capacidad;
   const nombre = (id: string) => nombres[id] ?? '—';
-  const enRiesgo = (c: CapacidadPersona) =>
-    !!c.en_riesgo?.length ||
-    (c.horas_estimadas !== undefined && c.capacidad_restante !== undefined && c.horas_estimadas > c.capacidad_restante);
+  // En riesgo = tareas que no entran en lo que queda de la semana. El backend no marca ninguna si no quedan días hábiles
+  // (fin de semana): ahí nadie está en riesgo aunque tenga horas pendientes contra 0 h disponibles.
+  const enRiesgo = (c: CapacidadPersona) => !!c.en_riesgo?.length;
+  const diaSemana = new Date(`${hoyLocal()}T12:00:00Z`).getUTCDay();
+  const finDeSemana = (diaSemana === 0 || diaSemana === 6) && hoyLocal() >= semana.fecha_inicio && hoyLocal() <= semana.fecha_fin;
   const capacidadRiesgo = capacidadVista.filter(enRiesgo);
   const capacidadHolgura = capacidadVista.filter((c) => !enRiesgo(c));
   const reunionesVista = reuniones?.clientes.filter((r) => !cuentas || misClientesIds.includes(r.cliente_id));
@@ -256,10 +258,7 @@ export default async function WeeklyPage({
                       </thead>
                       <tbody>
                         {capacidadRiesgo.map((c) => {
-                          const exceso =
-                            c.horas_estimadas !== undefined &&
-                            c.capacidad_restante !== undefined &&
-                            c.horas_estimadas > c.capacidad_restante;
+                          const exceso = enRiesgo(c);
                           return (
                             <Fragment key={c.usuario_id}>
                               <tr>
@@ -316,7 +315,11 @@ export default async function WeeklyPage({
                               <details>
                                 <summary className="cursor-pointer text-sm text-gray-600">
                                   {capacidadHolgura.length} {capacidadHolgura.length === 1 ? 'persona' : 'personas'} con holgura
-                                  {capacidadRiesgo.length === 0 ? ': nadie en riesgo esta semana' : ''}
+                                  {capacidadRiesgo.length === 0
+                                    ? finDeSemana
+                                      ? ': fin de semana, ya no quedan días hábiles'
+                                      : ': nadie en riesgo esta semana'
+                                    : ''}
                                 </summary>
                                 <ul className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2 text-sm">
                                   {capacidadHolgura.map((c) => (
