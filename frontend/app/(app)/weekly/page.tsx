@@ -247,7 +247,7 @@ export default async function WeeklyPage({
                   />
                   <div className="overflow-x-auto">
                     <table className="w-full">
-                      <thead>
+                      <thead className={capacidadRiesgo.length ? '' : 'sr-only'}>
                         <tr>
                           <th className="th">Persona</th>
                           <th className="th text-right">Tareas</th>
@@ -314,12 +314,9 @@ export default async function WeeklyPage({
                             <td className="td" colSpan={5}>
                               <details>
                                 <summary className="cursor-pointer text-sm text-gray-600">
-                                  {capacidadHolgura.length} {capacidadHolgura.length === 1 ? 'persona' : 'personas'} con holgura
-                                  {capacidadRiesgo.length === 0
-                                    ? finDeSemana
-                                      ? ': fin de semana, ya no quedan días hábiles'
-                                      : ': nadie en riesgo esta semana'
-                                    : ''}
+                                  {capacidadRiesgo.length === 0 && finDeSemana
+                                    ? `Fin de semana: ya no quedan días hábiles y nadie está en riesgo. Ver las ${capacidadHolgura.length} ${capacidadHolgura.length === 1 ? 'persona' : 'personas'} con tareas`
+                                    : `${capacidadHolgura.length} ${capacidadHolgura.length === 1 ? 'persona' : 'personas'} con holgura${capacidadRiesgo.length === 0 ? ': nadie en riesgo esta semana' : ''}`}
                                 </summary>
                                 <ul className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2 text-sm">
                                   {capacidadHolgura.map((c) => (
