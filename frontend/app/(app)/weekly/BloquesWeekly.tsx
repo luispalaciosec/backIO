@@ -64,7 +64,7 @@ export function BloquesWeekly({
       <>
         <div className="flex justify-end -mt-3">
           <button
-            className="btn-secondary text-sm"
+            className="btn-primary"
             onClick={() => {
               setI(0);
               setReunion(true);

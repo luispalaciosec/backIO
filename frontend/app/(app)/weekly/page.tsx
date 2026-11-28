@@ -10,6 +10,7 @@ import { ProyectosWeeklyVista } from './ProyectosWeekly';
 import { PlanSemana } from './PlanSemana';
 import { BloquesWeekly } from './BloquesWeekly';
 import { AcumuladoWeekly } from './AcumuladoWeekly';
+import { ComoSeCalcula } from '@/components/ui/ComoSeCalcula';
 import { meServer, puedeEscribir } from '@/lib/me.server';
 import { hoyLocal, nombrePersona } from '@backio/shared';
 import { USUARIOS_CON_INACTIVOS } from '@/lib/personas';
@@ -136,6 +137,11 @@ export default async function WeeklyPage({
         .map((c) => ({ ...c, en_riesgo: c.en_riesgo?.filter((t) => misClientesIds.includes(t.cliente_id)) }))
     : capacidad;
   const nombre = (id: string) => nombres[id] ?? '—';
+  const enRiesgo = (c: CapacidadPersona) =>
+    !!c.en_riesgo?.length ||
+    (c.horas_estimadas !== undefined && c.capacidad_restante !== undefined && c.horas_estimadas > c.capacidad_restante);
+  const capacidadRiesgo = capacidadVista.filter(enRiesgo);
+  const capacidadHolgura = capacidadVista.filter((c) => !enRiesgo(c));
   const reunionesVista = reuniones?.clientes.filter((r) => !cuentas || misClientesIds.includes(r.cliente_id));
   const hoy = hoyLocal();
   const vencidos = abiertos.filter((a) => a.fecha_compromiso < hoy);
@@ -214,14 +220,19 @@ export default async function WeeklyPage({
             contenido: (
               <div className="space-y-6">
                 <section className="card">
-                  <div className="px-4 py-3 border-b border-gray-200">
+                  <div className="px-4 py-3 border-b border-gray-200 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                     <div className="font-semibold">3. Equipo: capacidad y riesgo de la semana</div>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                      Horas estimadas con lo que cada persona tarda de verdad en una tarea (timesheet de las últimas 12 semanas), en todas
-                      sus mesas. Disponibles: lo que registra en una semana fuerte, por los días hábiles que quedan, menos lo que las
-                      reuniones de cada día no dejan de su jornada (sin timesheet suficiente, lo del equipo). Lo que no entra, por fecha,
-                      queda en riesgo.
-                    </p>
+                    <ComoSeCalcula>
+                      <p>
+                        <b>Horas estimadas:</b> lo que cada persona tarda de verdad en una tarea (timesheet de las últimas 12 semanas), en
+                        todas sus mesas.
+                      </p>
+                      <p>
+                        <b>Disponibles:</b> lo que registra en una semana fuerte, por los días hábiles que quedan, menos lo que las
+                        reuniones de cada día no dejan de su jornada. Sin timesheet suficiente, lo del equipo.
+                      </p>
+                      <p>Lo que no entra, por fecha, queda en riesgo.</p>
+                    </ComoSeCalcula>
                   </div>
                   <PlanSemana
                     key={mesa?.id ?? 'todas'}
@@ -244,7 +255,7 @@ export default async function WeeklyPage({
                         </tr>
                       </thead>
                       <tbody>
-                        {capacidadVista.map((c) => {
+                        {capacidadRiesgo.map((c) => {
                           const exceso =
                             c.horas_estimadas !== undefined &&
                             c.capacidad_restante !== undefined &&
@@ -299,6 +310,30 @@ export default async function WeeklyPage({
                             </Fragment>
                           );
                         })}
+                        {capacidadHolgura.length > 0 && (
+                          <tr>
+                            <td className="td" colSpan={5}>
+                              <details>
+                                <summary className="cursor-pointer text-sm text-gray-600">
+                                  {capacidadHolgura.length} {capacidadHolgura.length === 1 ? 'persona' : 'personas'} con holgura
+                                  {capacidadRiesgo.length === 0 ? ': nadie en riesgo esta semana' : ''}
+                                </summary>
+                                <ul className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2 text-sm">
+                                  {capacidadHolgura.map((c) => (
+                                    <li key={c.usuario_id} className="flex justify-between gap-3 tabular-nums">
+                                      <span>{c.nombre}</span>
+                                      <span className="text-gray-500">
+                                        {c.tareas} {c.tareas === 1 ? 'tarea' : 'tareas'}
+                                        {c.horas_estimadas !== undefined ? ` · ${Math.round(c.horas_estimadas)} h` : ''}
+                                        {c.capacidad_restante !== undefined ? ` de ${Math.round(c.capacidad_restante)} h` : ''}
+                                      </span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </details>
+                            </td>
+                          </tr>
+                        )}
                         {capacidadVista.length === 0 && (
                           <tr>
                             <td className="td text-gray-400" colSpan={5}>
@@ -309,30 +344,27 @@ export default async function WeeklyPage({
                       </tbody>
                     </table>
                   </div>
+                  {reunionesVista && reunionesVista.length > 0 && (
+                    <details className="border-t border-gray-100">
+                      <summary className="cursor-pointer px-4 py-2 text-sm text-gray-600">
+                        Reuniones y visitas con clientes: {h1(reunionesVista.reduce((t, r) => t + r.horas, 0))}
+                        {!cuentas && !!reuniones?.internas && ` · además ${h1(reuniones.internas)} internas`} (ya descontadas)
+                      </summary>
+                      <ul className="divide-y divide-gray-100 text-sm">
+                        {reunionesVista.map((r) => (
+                          <li key={r.cliente_id} className="px-4 py-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+                            <span className="font-medium">{nombreCliente[r.cliente_id] ?? 'Cliente'}</span>
+                            <span className="text-xs text-gray-500">
+                              {r.personas.map((p) => `${nombre(p.usuario_id).split(' ')[0]} ${h1(p.horas)}`).join(' · ')}
+                            </span>
+                            <span className="tabular-nums font-semibold ml-auto">{h1(r.horas)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
                 </section>
-                {reunionesVista && reunionesVista.length > 0 && (
-                  <section className="card">
-                    <div className="px-4 py-3 border-b border-gray-200">
-                      <div className="font-semibold">Reuniones y visitas con clientes</div>
-                      <p className="text-xs text-gray-500 mt-0.5">
-                        De los calendarios de Basecamp y Google, incluidas las que faltan esta semana. Ya se descuentan de lo disponible de
-                        cada persona.
-                        {!cuentas && !!reuniones?.internas && ` Además, ${h1(reuniones.internas)} en reuniones internas.`}
-                      </p>
-                    </div>
-                    <ul className="divide-y divide-gray-100 text-sm">
-                      {reunionesVista.map((r) => (
-                        <li key={r.cliente_id} className="px-4 py-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
-                          <span className="font-medium">{nombreCliente[r.cliente_id] ?? 'Cliente'}</span>
-                          <span className="text-xs text-gray-500">
-                            {r.personas.map((p) => `${nombre(p.usuario_id).split(' ')[0]} ${h1(p.horas)}`).join(' · ')}
-                          </span>
-                          <span className="tabular-nums font-semibold ml-auto">{h1(r.horas)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
+
                 <SenalesWeekly
                   titulo="Otras señales: personas y cuentas"
                   senales={agenda.otras_senales}

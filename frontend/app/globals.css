@@ -74,3 +74,16 @@ body {
   scrollbar-width: thin;
   scrollbar-color: #9ca3af #f3f4f6;
 }
+
+/*
+ * Popover pegado a su botón (menús y «¿Cómo se calcula?»): con anchor positioning, debajo del botón y volteando si no
+ * cabe; sin soporte, el popover queda centrado (posición por defecto del navegador).
+ */
+@supports (position-area: bottom) {
+  [popover].anclado {
+    inset: auto;
+    margin: 0.25rem 0 0;
+    position-area: bottom span-left;
+    position-try-fallbacks: flip-block, flip-inline;
+  }
+}

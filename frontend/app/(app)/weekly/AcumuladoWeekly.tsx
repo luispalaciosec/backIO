@@ -5,6 +5,7 @@ import { api, ApiError } from '@/lib/api';
 import { fecha } from '@/lib/format';
 import { Alert } from '@/components/ui/Alert';
 import { hrefExterno } from '@/lib/url';
+import { ComoSeCalcula } from '@/components/ui/ComoSeCalcula';
 
 type Estado = 'terminada' | 'revision' | 'ajustes' | 'no_cumplida' | 'nueva' | 'en_curso';
 type Color = 'verde' | 'amarillo' | 'rojo';
@@ -147,10 +148,15 @@ export function AcumuladoWeekly({ mesaId, dia, puedePublicar }: { mesaId: string
             </li>
           ))}
         </ul>
-        <p className="mt-3 text-xs text-gray-500">
-          Cumplimiento: entregadas (✅ terminadas y 🔎 en revisión del cliente) ÷ todo lo que tocaba entregar en la semana (además, ⚠️
-          ajustes y ❌ no cumplidas). Cada tarea cuenta una vez; las nuevas y las en curso no entran. Verde desde 90 %, amarillo desde 70 %.
-        </p>
+        <div className="mt-3">
+          <ComoSeCalcula>
+            <p>
+              <b>Cumplimiento:</b> entregadas (✅ terminadas y 🔎 en revisión del cliente) ÷ todo lo que tocaba entregar en la semana
+              (además, ⚠️ ajustes y ❌ no cumplidas).
+            </p>
+            <p>Cada tarea cuenta una vez; las nuevas y las en curso no entran. Verde desde 90 %, amarillo desde 70 %.</p>
+          </ComoSeCalcula>
+        </div>
       </section>
 
       {d.equipos.map((e) => {

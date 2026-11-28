@@ -1,5 +1,6 @@
 'use client';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { ancla } from '@/components/ui/ancla';
 import { useRouter } from 'next/navigation';
 import type { Acta, WeeklyIA } from '@backio/shared';
 import { api } from '@/lib/api';
@@ -17,8 +18,19 @@ export function WeeklyActions({ semanaId, mesa }: { semanaId: string; mesa: stri
   const [agenda, setAgenda] = useState<WeeklyIA | null>(null);
   const [pub, setPub] = useState<{ url: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const menuId = useId();
+  const a = ancla(menuId);
+  const menu = useRef<HTMLDivElement>(null);
+  // Sin Popover API (navegadores viejos) el menú se muestra abierto, como antes.
+  const [nativo, setNativo] = useState(true);
+  useEffect(() => setNativo(Object.hasOwn(HTMLElement.prototype, 'popover')), []);
   const q = `?${mesa ? `mesa=${mesa}&` : ''}${ia && conIA ? 'ia=1' : ''}`;
 
+  /** Cierra el menú y corre la acción: el resultado (plan, acta, agenda) se abre encima. */
+  function elegir(nombre: string, fn: () => Promise<void>) {
+    if (nativo) menu.current?.hidePopover();
+    void run(nombre, fn);
+  }
   async function run(nombre: string, fn: () => Promise<void>) {
     setBusy(nombre);
     setErr(null);
@@ -31,68 +43,75 @@ export function WeeklyActions({ semanaId, mesa }: { semanaId: string; mesa: stri
     setBusy(null);
   }
   return (
-    <div className="flex flex-wrap gap-2 items-center">
-      <button
-        className="btn-secondary"
-        disabled={!!busy}
-        onClick={() =>
-          run('senales', async () => {
-            await api(`/semanas/${semanaId}/senales/recalcular`, { method: 'POST' });
-          })
-        }
-      >
-        ↻ Recalcular señales
-      </button>
-      {ia && (
-        <button
-          className="btn-secondary"
-          disabled={!!busy}
-          title="Status narrado + agenda agrupada por causa con una pregunta de decisión por grupo"
-          onClick={() =>
-            run('agenda', async () =>
-              setAgenda(await api<WeeklyIA>('/ia/weekly', { method: 'POST', json: { semana_id: semanaId, mesa_id: mesa || null } })),
-            )
-          }
-        >
-          {busy === 'agenda' ? 'Redactando…' : '✨ Agenda IA'}
-        </button>
-      )}
+    <div className="flex flex-wrap gap-3 items-center justify-end">
       {busy && (
         <span className="text-xs text-blue-800 flex items-center gap-2">
-          <span className="inline-block h-3 w-3 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
+          <span className="inline-block h-3 w-3 rounded-full border-2 border-blue-600 border-t-transparent animate-spin motion-reduce:animate-none" />
           {busy === 'agenda' || (conIA && ia && (busy === 'plan' || busy === 'acta')) ? 'La IA está redactando…' : 'Trabajando…'}
         </span>
       )}
       {err && <span className="text-xs text-red-700 w-full">{err}</span>}
-      {ia && (
-        <label className="text-xs text-gray-600 flex items-center gap-1">
-          <input type="checkbox" checked={conIA} onChange={(e) => setConIA(e.target.checked)} /> incluir resumen IA en los documentos
-        </label>
+      {nativo && (
+        <button type="button" className="btn-secondary" popoverTarget={menuId} style={a.boton} disabled={!!busy}>
+          Documentos ▾
+        </button>
       )}
-      <button
-        className="btn-primary"
-        disabled={!!busy}
-        onClick={() =>
-          run('plan', async () => {
-            setPub(null);
-            setActa(await api<Acta>(`/semanas/${semanaId}/plan${q}`, { method: 'POST' }));
-          })
-        }
+      <div
+        id={menuId}
+        ref={menu}
+        popover={nativo ? 'auto' : undefined}
+        style={a.panel}
+        className="anclado w-80 rounded-lg border border-gray-200 bg-white p-2 shadow-lg"
       >
-        {busy === 'plan' ? '⏳ Generando plan…' : '📋 Generar Plan Operativo'}
-      </button>
-      <button
-        className="btn-success"
-        disabled={!!busy}
-        onClick={() =>
-          run('acta', async () => {
-            setPub(null);
-            setActa(await api<Acta>(`/semanas/${semanaId}/acta${q}`, { method: 'POST' }));
-          })
-        }
-      >
-        {busy === 'acta' ? '⏳ Generando acta…' : '✅ Generar Acta de Cierre'}
-      </button>
+        <div role="menu" aria-label="Documentos del weekly" className="flex flex-col">
+          <ItemMenu
+            titulo="Plan Operativo"
+            detalle="Al empezar: lo que se acordó hacer en la semana"
+            onClick={() =>
+              elegir('plan', async () => {
+                setPub(null);
+                setActa(await api<Acta>(`/semanas/${semanaId}/plan${q}`, { method: 'POST' }));
+              })
+            }
+          />
+          <ItemMenu
+            titulo="Acta de cierre"
+            detalle="Al terminar la reunión: acuerdos y decisiones"
+            onClick={() =>
+              elegir('acta', async () => {
+                setPub(null);
+                setActa(await api<Acta>(`/semanas/${semanaId}/acta${q}`, { method: 'POST' }));
+              })
+            }
+          />
+          {ia && (
+            <ItemMenu
+              titulo="Agenda con IA"
+              detalle="Status narrado y agenda agrupada por causa, con una pregunta de decisión por grupo"
+              onClick={() =>
+                elegir('agenda', async () =>
+                  setAgenda(await api<WeeklyIA>('/ia/weekly', { method: 'POST', json: { semana_id: semanaId, mesa_id: mesa || null } })),
+                )
+              }
+            />
+          )}
+          <ItemMenu
+            titulo="Recalcular señales"
+            detalle="Vuelve a correr el motor de señales con los datos de ahora"
+            onClick={() =>
+              elegir('senales', async () => {
+                await api(`/semanas/${semanaId}/senales/recalcular`, { method: 'POST' });
+              })
+            }
+          />
+          {ia && (
+            <label className="mt-1 border-t border-gray-100 px-3 pt-2 pb-1 text-xs text-gray-600 flex items-center gap-2">
+              <input type="checkbox" checked={conIA} onChange={(e) => setConIA(e.target.checked)} /> Incluir el resumen de la IA en el plan
+              y el acta
+            </label>
+          )}
+        </div>
+      </div>
       {agenda && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-6 z-50" onClick={() => setAgenda(null)}>
           <div className="card max-w-3xl w-full max-h-[85vh] overflow-auto p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
@@ -266,5 +285,19 @@ export function AcuerdoForm({
       {err && <p className="text-xs text-red-600">{err}</p>}
       <button className="btn-primary w-full">Guardar acuerdo de {mesaNombre}</button>
     </form>
+  );
+}
+
+function ItemMenu({ titulo, detalle, onClick }: { titulo: string; detalle: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={onClick}
+      className="rounded-md px-3 py-2 text-left hover:bg-gray-50 focus-visible:bg-gray-50 focus-visible:outline-none"
+    >
+      <span className="block text-sm font-medium">{titulo}</span>
+      <span className="block text-xs text-gray-500">{detalle}</span>
+    </button>
   );
 }

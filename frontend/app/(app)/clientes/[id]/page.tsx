@@ -148,7 +148,8 @@ export default async function FichaClientePage({ params: pP }: { params: Promise
   }
   const i = f.indicadores;
   const enCurso = f.proyectos.filter((p) => !['completado', 'cancelado'].includes(p.estado));
-  const cerrados = f.proyectos.length - enCurso.length;
+  const cerrados = f.proyectos.filter((p) => ['completado', 'cancelado'].includes(p.estado));
+  const cotizado = enCurso.reduce((s, p) => s + (p.valor_cotizado ?? 0), 0);
   const color = f.cliente.color_primario ?? '#0073EA';
 
   return (
@@ -260,76 +261,6 @@ export default async function FichaClientePage({ params: pP }: { params: Promise
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
-        <section className="card p-4 space-y-3">
-          <div className="flex items-baseline justify-between">
-            <span className="font-semibold">Entregas por mes</span>
-            <span className="text-xs text-gray-500 tabular-nums">
-              % a tiempo según la fecha original · {i.horas_30d} h de timesheet en 30 días
-            </span>
-          </div>
-          <Mensual serie={f.mensual} />
-          <p className="text-xs text-gray-500">
-            El % a tiempo se mide desde el 21/09/2026, cuando empezó la operación en BackIO. Lo pedido antes es historia importada de
-            Basecamp: cuenta en las entregas, pero no en el porcentaje (barra gris).
-          </p>
-        </section>
-        <Sugerencias clienteId={f.cliente.id} />
-      </div>
-
-      <InformeParaCliente clienteId={f.cliente.id} />
-
-      {/* Montos y sueldos: solo gerencia y admin (el backend responde 403 a los demás). */}
-      {(me.rol === 'admin' || me.rol === 'gerencia') && <RentabilidadCliente clienteId={f.cliente.id} />}
-
-      <section className="card">
-        <div className="px-4 py-3 border-b border-gray-200 font-semibold flex justify-between">
-          <span>Proyectos</span>
-          <span className="text-xs text-gray-500 font-normal">
-            {enCurso.length} en curso{cerrados ? ` · ${cerrados} cerrados` : ''}
-          </span>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr>
-                <th className="th text-left">Proyecto</th>
-                <th className="th text-left w-40">Avance</th>
-                <th className="th text-right">Activas</th>
-                <th className="th text-right">Atrasadas</th>
-                <th className="th text-right">Horas 30 d</th>
-                <th className="th text-right">Entrega</th>
-              </tr>
-            </thead>
-            <tbody>
-              {f.proyectos.slice(0, 30).map((p) => (
-                <tr key={p.id} className={`hover:bg-gray-50 ${['completado', 'cancelado'].includes(p.estado) ? 'text-gray-400' : ''}`}>
-                  <td className="td">
-                    <Link className="hover:underline" href={`/proyectos/${p.id}`}>
-                      {p.nombre}
-                    </Link>
-                  </td>
-                  <td className="td">
-                    <AvanceBar valor={p.avance} color={color} alto="h-2" />
-                  </td>
-                  <td className="td text-right tabular-nums">{p.activos || ''}</td>
-                  <td className={`td text-right tabular-nums ${p.atrasados ? 'text-red-600 font-semibold' : ''}`}>{p.atrasados || ''}</td>
-                  <td className="td text-right tabular-nums">{p.horas_30d || ''}</td>
-                  <td className="td text-right">{fecha(p.fecha_entrega)}</td>
-                </tr>
-              ))}
-              {f.proyectos.length === 0 && (
-                <tr>
-                  <td className="td text-gray-400" colSpan={6}>
-                    Sin proyectos.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
       <div className="grid gap-4 lg:grid-cols-3">
         <ListaTareas
           titulo="Atrasadas (sin las bloqueadas)"
@@ -346,6 +277,73 @@ export default async function FichaClientePage({ params: pP }: { params: Promise
           detalle={(t) => `${t.dias_sin_movimiento} d quieta`}
         />
       </div>
+
+      <section className="card">
+        <div className="px-4 py-3 border-b border-gray-200 font-semibold flex justify-between">
+          <span>Proyectos</span>
+          <span className="text-xs text-gray-500 font-normal tabular-nums">
+            {enCurso.length} en curso
+            {cotizado > 0 &&
+              ` · cotizado $${cotizado.toLocaleString('es-EC')}${i.horas_30d ? ` · $${Math.round(cotizado / i.horas_30d).toLocaleString('es-EC')} por hora de timesheet (30 d)` : ''}`}
+          </span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr>
+                <th className="th text-left">Proyecto</th>
+                <th className="th text-left w-40">Avance</th>
+                <th className="th text-right">Activas</th>
+                <th className="th text-right">Atrasadas</th>
+                <th className="th text-right">Horas 30 d</th>
+                <th className="th text-right">Entrega</th>
+              </tr>
+            </thead>
+            <tbody>
+              {enCurso.map((p) => (
+                <tr key={p.id} className="hover:bg-gray-50">
+                  <td className="td">
+                    <Link className="hover:underline" href={`/proyectos/${p.id}`}>
+                      {p.nombre}
+                    </Link>
+                  </td>
+                  <td className="td">
+                    <AvanceBar valor={p.avance} color={color} alto="h-2" />
+                  </td>
+                  <td className="td text-right tabular-nums">{p.activos || ''}</td>
+                  <td className={`td text-right tabular-nums ${p.atrasados ? 'text-red-600 font-semibold' : ''}`}>{p.atrasados || ''}</td>
+                  <td className="td text-right tabular-nums">{p.horas_30d || ''}</td>
+                  <td className="td text-right">{fecha(p.fecha_entrega)}</td>
+                </tr>
+              ))}
+              {enCurso.length === 0 && (
+                <tr>
+                  <td className="td text-gray-400" colSpan={6}>
+                    Sin proyectos en curso.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        {cerrados.length > 0 && (
+          <details className="border-t border-gray-100">
+            <summary className="cursor-pointer px-4 py-2 text-sm text-brand hover:underline">
+              {cerrados.length} {cerrados.length === 1 ? 'proyecto cerrado' : 'proyectos cerrados'}
+            </summary>
+            <ul className="divide-y divide-gray-100 text-sm">
+              {cerrados.slice(0, 30).map((p) => (
+                <li key={p.id} className="px-4 py-2 flex justify-between gap-3 text-gray-500">
+                  <Link className="hover:underline" href={`/proyectos/${p.id}`}>
+                    {p.nombre}
+                  </Link>
+                  <span className="tabular-nums">{fecha(p.fecha_entrega)}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
 
       <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
         <section className="card">
@@ -389,6 +387,49 @@ export default async function FichaClientePage({ params: pP }: { params: Promise
           </ul>
         </section>
       </div>
+      <details className="group">
+        <summary className="cursor-pointer list-none py-2 flex flex-wrap items-baseline justify-between gap-x-6 border-b border-gray-200">
+          <span className="font-semibold">
+            <span className="inline-block transition-transform group-open:rotate-90 motion-reduce:transition-none">›</span> Con IA:
+            sugerencias e informe para el cliente
+          </span>
+          <span className="text-sm text-gray-500">se generan al pedirlos</span>
+        </summary>
+        <div className="pt-4 space-y-4">
+          <Sugerencias clienteId={f.cliente.id} />
+          <InformeParaCliente clienteId={f.cliente.id} />
+        </div>
+      </details>
+      <details className="group">
+        <summary className="cursor-pointer list-none py-2 flex flex-wrap items-baseline justify-between gap-x-6 border-b border-gray-200">
+          <span className="font-semibold">
+            <span className="inline-block transition-transform group-open:rotate-90 motion-reduce:transition-none">›</span> Histórico
+          </span>
+          <span className="text-sm text-gray-500">
+            entregas por mes{me.rol === 'admin' || me.rol === 'gerencia' ? ' y rentabilidad' : ''}
+          </span>
+        </summary>
+        <div className="pt-4 space-y-4">
+          <div>
+            <section className="card p-4 space-y-3">
+              <div className="flex items-baseline justify-between">
+                <span className="font-semibold">Entregas por mes</span>
+                <span className="text-xs text-gray-500 tabular-nums">
+                  % a tiempo según la fecha original · {i.horas_30d} h de timesheet en 30 días
+                </span>
+              </div>
+              <Mensual serie={f.mensual} />
+              <p className="text-xs text-gray-500">
+                El % a tiempo se mide desde el 21/09/2026, cuando empezó la operación en BackIO. Lo pedido antes es historia importada de
+                Basecamp: cuenta en las entregas, pero no en el porcentaje (barra gris).
+              </p>
+            </section>
+          </div>
+
+          {/* Montos y sueldos: solo gerencia y admin (el backend responde 403 a los demás). */}
+          {(me.rol === 'admin' || me.rol === 'gerencia') && <RentabilidadCliente clienteId={f.cliente.id} />}
+        </div>
+      </details>
       {!f.cliente.activo && (
         <p className="text-xs text-gray-500">Este cliente está dado de baja: no aparece en el backlog ni en los rituales.</p>
       )}
