@@ -170,7 +170,7 @@ export default async function DailyPage({ searchParams: spP }: { searchParams: P
             </div>
           )}
           {/* Celular: una columna a la vez, se desliza de lado. Escritorio: las cinco en una grilla, como siempre. */}
-          <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory -mx-4 px-4 pb-1 md:mx-0 md:px-0 md:pb-0 md:grid md:grid-cols-5 md:gap-4 md:overflow-visible flex-1 min-h-0">
+          <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory -mx-4 px-4 pb-1 md:mx-0 md:px-0 md:pb-0 items-start md:items-stretch md:grid md:grid-cols-5 md:gap-4 md:overflow-visible flex-1 min-h-0">
             <Col
               titulo="🎯 Hoy se trabaja"
               items={d.hoy_se_trabaja}
