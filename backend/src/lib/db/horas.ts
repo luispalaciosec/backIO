@@ -1,6 +1,7 @@
 /** Horas del timesheet de Basecamp (`horas`): solo números e ids, nunca la descripción. */
 import { type DbCtx, type FilaInsert, throwIf } from './client';
 import { paginar } from './paginar';
+import { enCache } from './cache';
 
 /** Requerimientos enlazados a un to-do (id y to-do). Paginado: PostgREST corta en 1000 filas. */
 export async function listRequerimientosConTodo(ctx: DbCtx): Promise<{ id: string; basecamp_todo_id: number }[]> {
@@ -32,6 +33,13 @@ export interface FilaHoras {
 
 /** Horas desde una fecha (YYYY-MM-DD), con el proyecto de su requerimiento; opcionalmente de ciertos clientes. */
 export async function listHorasDesde(ctx: DbCtx, desde: string, clienteIds?: string[]): Promise<FilaHoras[]> {
+  // En caché (lib/db/cache.ts): son miles de filas en páginas de 1000. Se borra cuando se escriben horas; el proyecto del
+  // requerimiento que viene pegado puede tardar hasta 60 s en reflejar un cambio, y casi nunca cambia.
+  const clave = `horas:${desde}:${[...(clienteIds ?? [])].sort().join(',')}`;
+  return enCache(ctx.tenantId, clave, ['horas'], () => leerHorasDesde(ctx, desde, clienteIds));
+}
+
+async function leerHorasDesde(ctx: DbCtx, desde: string, clienteIds?: string[]): Promise<FilaHoras[]> {
   // Paginado: 30 días de horas de todo el equipo pasan pronto de 1000 filas y los totales salían bajos sin aviso.
   return paginar<FilaHoras>((a, b) => {
     let q = ctx.db
@@ -65,6 +73,12 @@ export interface FilaHorasTarea {
 
 /** Horas desde una fecha (YYYY-MM-DD) con su día y, si tienen tarea, su estado y tipo de pieza (riesgo de la semana). */
 export async function listHorasConTarea(ctx: DbCtx, desde: string): Promise<FilaHorasTarea[]> {
+  // En caché como listHorasDesde: el estado y el tipo de pieza de la tarea pueden tardar hasta 60 s en verse aquí, lo que
+  // solo afecta a la estimación de horas (medianas de semanas).
+  return enCache(ctx.tenantId, `horasTarea:${desde}`, ['horas'], () => leerHorasConTarea(ctx, desde));
+}
+
+async function leerHorasConTarea(ctx: DbCtx, desde: string): Promise<FilaHorasTarea[]> {
   return paginar<FilaHorasTarea>((a, b) =>
     ctx.db
       .from('horas')

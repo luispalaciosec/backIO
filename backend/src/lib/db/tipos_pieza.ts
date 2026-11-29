@@ -1,12 +1,15 @@
 import type { TipoPieza, PasoPieza } from '@backio/shared';
 import { type DbCtx, throwIf, DbError } from './client';
+import { enCache } from './cache';
 
 export async function listTiposPieza(ctx: DbCtx, incluirInactivos = false): Promise<TipoPieza[]> {
-  let q = ctx.db.from('tipos_pieza').select('*').eq('tenant_id', ctx.tenantId).order('esfuerzo');
-  if (!incluirInactivos) q = q.eq('activo', true);
-  const { data, error } = await q;
-  throwIf(error);
-  return ((data ?? []) as TipoPieza[]).map((t) => ({ ...t, esfuerzo: Number(t.esfuerzo) }));
+  return enCache(ctx.tenantId, `tiposPieza:${incluirInactivos}`, ['tipos_pieza'], async () => {
+    let q = ctx.db.from('tipos_pieza').select('*').eq('tenant_id', ctx.tenantId).order('esfuerzo');
+    if (!incluirInactivos) q = q.eq('activo', true);
+    const { data, error } = await q;
+    throwIf(error);
+    return ((data ?? []) as TipoPieza[]).map((t) => ({ ...t, esfuerzo: Number(t.esfuerzo) }));
+  });
 }
 
 export async function upsertTipoPieza(
