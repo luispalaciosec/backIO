@@ -73,119 +73,256 @@ export function BacklogTable({
     });
 
   return (
-    <div className="space-y-6 min-w-[1840px]">
-      {grupos.map(({ cliente, color, reqs }) => {
-        const cerrado = colapsados.has(cliente.id);
-        return (
-          <section key={cliente.id}>
-            <div
-              className="flex items-center gap-3 mb-1 sticky left-0 z-20 bg-[#f6f8fb] py-1"
-              style={{ width: 'max-content', maxWidth: 'calc(100vw - 20rem)' }}
-            >
-              <button
-                type="button"
-                onClick={() => toggle(cliente.id)}
-                className="flex items-center gap-2 text-lg font-semibold"
-                style={{ color }}
-              >
-                <span className={`inline-block transition-transform ${cerrado ? '' : 'rotate-90'}`}>▸</span>
-                {cliente.nombre}{' '}
-                <span className="text-sm font-normal text-gray-400">
-                  {reqs.length} {reqs.length === 1 ? 'requerimiento' : 'requerimientos'}
-                </span>
-              </button>
-              <Link
-                href={`/clientes/${cliente.id}`}
-                className="btn-ghost text-xs py-1"
-                title="Ficha del cliente: salud, ejecutiva, proyectos y atrasos"
-              >
-                Ficha
+    <>
+      {/* Celular: tarjetas con lo esencial (pedido de Luis, 29/11: «solo en el celular; en escritorio, tal cual»). */}
+      <div className="md:hidden space-y-5">
+        {grupos.map(({ cliente, color, reqs }) => (
+          <section key={cliente.id} aria-label={cliente.nombre}>
+            <div className="flex items-baseline justify-between gap-3 mb-2">
+              <Link href={`/clientes/${cliente.id}`} className="font-semibold" style={{ color }}>
+                {cliente.nombre}
               </Link>
-              <Link
-                href={`/informes/estatus?cliente=${cliente.id}`}
-                className="btn-ghost text-xs py-1"
-                title="Hoja de estatus para la reunión con el cliente: tareas, estado y última observación"
+              <span className="text-xs text-gray-500 tabular-nums">{reqs.length}</span>
+            </div>
+            <ul className="space-y-2">
+              {reqs.map((r) => (
+                <TarjetaMovil
+                  key={r.id}
+                  r={r}
+                  color={color}
+                  usuarios={usuarios}
+                  onPatch={onPatch}
+                  bloqueada={puedeEditar ? !puedeEditar(r) : false}
+                  proyecto={r.proyecto_id ? proyectos[r.proyecto_id] : undefined}
+                />
+              ))}
+            </ul>
+          </section>
+        ))}
+        {grupos.length === 0 && <div className="card p-6 text-gray-500">Sin requerimientos con estos filtros.</div>}
+      </div>
+      <div className="hidden md:block space-y-6 min-w-[1840px]">
+        {grupos.map(({ cliente, color, reqs }) => {
+          const cerrado = colapsados.has(cliente.id);
+          return (
+            <section key={cliente.id}>
+              <div
+                className="flex items-center gap-3 mb-1 sticky left-0 z-20 bg-[#f6f8fb] py-1"
+                style={{ width: 'max-content', maxWidth: 'calc(100vw - 20rem)' }}
               >
-                📝 Estatus
-              </Link>
-              {onSincronizar && cliente.basecamp_project_id && (
                 <button
                   type="button"
-                  className="btn-ghost text-xs py-1"
-                  disabled={sincronizando !== null}
-                  title="Trae de Basecamp los to-dos nuevos y actualiza títulos, listas, grupos, responsables y eliminados"
-                  onClick={async () => {
-                    setSincronizando(cliente.id);
-                    await onSincronizar(cliente);
-                    setSincronizando(null);
-                  }}
+                  onClick={() => toggle(cliente.id)}
+                  className="flex items-center gap-2 text-lg font-semibold"
+                  style={{ color }}
                 >
-                  {sincronizando === cliente.id ? '⏳ Sincronizando…' : '↻ Sincronizar Basecamp'}
+                  <span className={`inline-block transition-transform ${cerrado ? '' : 'rotate-90'}`}>▸</span>
+                  {cliente.nombre}{' '}
+                  <span className="text-sm font-normal text-gray-400">
+                    {reqs.length} {reqs.length === 1 ? 'requerimiento' : 'requerimientos'}
+                  </span>
                 </button>
-              )}
-            </div>
-            {!cerrado && (
-              <div className="rounded-md border border-gray-200 bg-white overflow-hidden w-max min-w-full">
-                <div className={`grid ${COLS} text-xs font-medium text-gray-500 border-b border-gray-200 bg-gray-50 sticky top-0 z-10`}>
-                  <div className="flex sticky left-0 z-10 bg-gray-50">
-                    <span className="w-1.5 shrink-0" style={{ backgroundColor: color }} />
-                    <span className="px-3 py-2">Requerimiento</span>
-                  </div>
-                  {[
-                    'Proyecto',
-                    'Owner agencia',
-                    'Fecha pedido',
-                    'Fecha entrega',
-                    'Prioridad',
-                    'Estado',
-                    'Aprobación',
-                    'Planificación',
-                    'Piezas',
-                    'Tipo de pieza',
-                    'Tipo',
-                    'Clase',
-                    'Atraso',
-                    'Sin mov.',
-                    'Horas',
-                    'Observación',
-                    'Basecamp',
-                    'Última act.',
-                  ].map((h) => (
-                    <div key={h} className="px-2 py-2 text-center border-l border-gray-100 truncate">
-                      {h}
-                    </div>
-                  ))}
-                </div>
-                {reqs.map((r) => (
-                  <Fila
-                    key={r.id}
-                    r={r}
-                    color={color}
-                    usuarios={usuarios}
-                    onPatch={onPatch}
-                    horas={horas[r.id]}
-                    nota={notas[r.id]}
-                    bloqueada={puedeEditar ? !puedeEditar(r) : false}
-                    proyecto={r.proyecto_id ? proyectos[r.proyecto_id] : undefined}
-                    onCambio={onCambio}
-                    tiposPieza={tiposPieza}
-                  />
-                ))}
-                {onCrear && (
-                  <NuevaFila
-                    color={color}
-                    usuarios={usuarios}
-                    proyectos={proyectosCliente[cliente.id] ?? []}
-                    onCrear={(d) => onCrear(cliente.id, d)}
-                  />
+                <Link
+                  href={`/clientes/${cliente.id}`}
+                  className="btn-ghost text-xs py-1"
+                  title="Ficha del cliente: salud, ejecutiva, proyectos y atrasos"
+                >
+                  Ficha
+                </Link>
+                <Link
+                  href={`/informes/estatus?cliente=${cliente.id}`}
+                  className="btn-ghost text-xs py-1"
+                  title="Hoja de estatus para la reunión con el cliente: tareas, estado y última observación"
+                >
+                  📝 Estatus
+                </Link>
+                {onSincronizar && cliente.basecamp_project_id && (
+                  <button
+                    type="button"
+                    className="btn-ghost text-xs py-1"
+                    disabled={sincronizando !== null}
+                    title="Trae de Basecamp los to-dos nuevos y actualiza títulos, listas, grupos, responsables y eliminados"
+                    onClick={async () => {
+                      setSincronizando(cliente.id);
+                      await onSincronizar(cliente);
+                      setSincronizando(null);
+                    }}
+                  >
+                    {sincronizando === cliente.id ? '⏳ Sincronizando…' : '↻ Sincronizar Basecamp'}
+                  </button>
                 )}
               </div>
+              {!cerrado && (
+                <div className="rounded-md border border-gray-200 bg-white overflow-hidden w-max min-w-full">
+                  <div className={`grid ${COLS} text-xs font-medium text-gray-500 border-b border-gray-200 bg-gray-50 sticky top-0 z-10`}>
+                    <div className="flex sticky left-0 z-10 bg-gray-50">
+                      <span className="w-1.5 shrink-0" style={{ backgroundColor: color }} />
+                      <span className="px-3 py-2">Requerimiento</span>
+                    </div>
+                    {[
+                      'Proyecto',
+                      'Owner agencia',
+                      'Fecha pedido',
+                      'Fecha entrega',
+                      'Prioridad',
+                      'Estado',
+                      'Aprobación',
+                      'Planificación',
+                      'Piezas',
+                      'Tipo de pieza',
+                      'Tipo',
+                      'Clase',
+                      'Atraso',
+                      'Sin mov.',
+                      'Horas',
+                      'Observación',
+                      'Basecamp',
+                      'Última act.',
+                    ].map((h) => (
+                      <div key={h} className="px-2 py-2 text-center border-l border-gray-100 truncate">
+                        {h}
+                      </div>
+                    ))}
+                  </div>
+                  {reqs.map((r) => (
+                    <Fila
+                      key={r.id}
+                      r={r}
+                      color={color}
+                      usuarios={usuarios}
+                      onPatch={onPatch}
+                      horas={horas[r.id]}
+                      nota={notas[r.id]}
+                      bloqueada={puedeEditar ? !puedeEditar(r) : false}
+                      proyecto={r.proyecto_id ? proyectos[r.proyecto_id] : undefined}
+                      onCambio={onCambio}
+                      tiposPieza={tiposPieza}
+                    />
+                  ))}
+                  {onCrear && (
+                    <NuevaFila
+                      color={color}
+                      usuarios={usuarios}
+                      proyectos={proyectosCliente[cliente.id] ?? []}
+                      onCrear={(d) => onCrear(cliente.id, d)}
+                    />
+                  )}
+                </div>
+              )}
+            </section>
+          );
+        })}
+        {grupos.length === 0 && <div className="card p-6 text-gray-500">Sin requerimientos con estos filtros.</div>}
+      </div>
+    </>
+  );
+}
+
+/** Una tarea en el celular: título, proyecto, responsables, entrega, estado y prioridad editables, atraso y quietud. */
+function TarjetaMovil({
+  r,
+  color,
+  usuarios,
+  onPatch,
+  bloqueada,
+  proyecto,
+}: {
+  r: RequerimientoMetricas;
+  color: string;
+  usuarios: Usuario[];
+  onPatch: BacklogTableProps['onPatch'];
+  bloqueada?: boolean;
+  proyecto?: string;
+}) {
+  const p = (patch: ActualizarRequerimientoInput) => onPatch(r.id, patch);
+  const hecho = r.estado_operativo === 'completado' || r.estado_operativo === 'cancelado';
+  const hoy = hoyLocal();
+  return (
+    <li
+      className={`card overflow-hidden flex ${hecho ? 'opacity-70' : ''} ${bloqueada ? 'pointer-events-none' : ''}`}
+      title={bloqueada ? 'Tarea de otra persona: solo lectura' : undefined}
+    >
+      <span className="w-1.5 shrink-0" style={{ backgroundColor: color }} aria-hidden />
+      <div className="flex-1 min-w-0 p-3 space-y-2">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <div className={`font-medium break-words ${hecho ? 'line-through text-gray-500' : ''}`}>{r.titulo_interno}</div>
+            {r.proyecto_id && (
+              <Link href={`/proyectos/${r.proyecto_id}`} className="block text-xs text-gray-500 truncate">
+                {proyecto ?? 'Proyecto'}
+              </Link>
             )}
-          </section>
-        );
-      })}
-      {grupos.length === 0 && <div className="card p-6 text-gray-500">Sin requerimientos con estos filtros.</div>}
-    </div>
+          </div>
+          {!hecho && (
+            <button
+              type="button"
+              aria-pressed={r.daily_fecha === hoy}
+              className={`shrink-0 rounded-md border px-2 py-1 text-xs ${r.daily_fecha === hoy ? 'border-amber-400 bg-amber-100 text-amber-900' : 'border-gray-200 text-gray-500'}`}
+              onClick={() => void p({ daily_fecha: r.daily_fecha === hoy ? null : hoy })}
+            >
+              {r.daily_fecha === hoy ? 'Hoy ✓' : 'Para hoy'}
+            </button>
+          )}
+          {r.basecamp_url && (
+            <a
+              href={hrefExterno(r.basecamp_url)}
+              target="_blank"
+              rel="noreferrer"
+              className="shrink-0 rounded-md border border-gray-200 px-2 py-1 text-xs font-semibold text-emerald-700"
+              aria-label="Abrir el to-do en Basecamp"
+            >
+              Bc↗
+            </a>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-2 text-xs">
+          <label className="block">
+            <span className="text-gray-500">Entrega</span>
+            <div className="rounded-md border border-gray-200">
+              <CeldaFecha valor={r.fecha_entrega} onChange={(v) => p({ fecha_entrega: v })} alerta={r.dias_atraso > 0} />
+            </div>
+          </label>
+          <label className="block">
+            <span className="text-gray-500">Estado</span>
+            <div className="rounded-md border border-gray-200 overflow-hidden">
+              <CeldaSelect
+                valor={r.estado_operativo}
+                opciones={ESTADOS}
+                colores={COLOR_ESTADO}
+                labels={ESTADO_LABEL}
+                disabledValues={r.basecamp_todo_id ? ['completado'] : []}
+                disabledLabel={r.basecamp_todo_id ? '· se marca en Basecamp' : undefined}
+                onChange={(v) => p({ estado_operativo: v as RequerimientoMetricas['estado_operativo'] })}
+              />
+            </div>
+          </label>
+          <label className="block">
+            <span className="text-gray-500">Prioridad</span>
+            <div className="rounded-md border border-gray-200 overflow-hidden">
+              <CeldaSelect
+                valor={r.prioridad}
+                opciones={PRIOS}
+                colores={COLOR_PRIORIDAD}
+                labels={PRIORIDAD_LABEL}
+                onChange={(v) => p({ prioridad: v as RequerimientoMetricas['prioridad'] })}
+              />
+            </div>
+          </label>
+          <div>
+            <span className="text-gray-500">Responsables</span>
+            <div className="rounded-md border border-gray-200">
+              <CeldaOwners ids={r.owner_agencia} usuarios={usuarios} onChange={(ids) => p({ owner_agencia: ids })} />
+            </div>
+          </div>
+        </div>
+        {(r.dias_atraso > 0 || r.dias_sin_movimiento > 7) && !hecho && (
+          <div className="flex flex-wrap gap-2 text-xs">
+            {r.dias_atraso > 0 && <span className="text-red-700 font-semibold">{r.dias_atraso} d de atraso</span>}
+            {r.dias_sin_movimiento > 7 && <span className="text-amber-700">{r.dias_sin_movimiento} d sin movimiento</span>}
+          </div>
+        )}
+      </div>
+    </li>
   );
 }
 

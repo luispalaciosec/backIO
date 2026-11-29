@@ -468,7 +468,7 @@ function BacklogInner() {
       {loading && <div className="text-sm text-gray-500">Cargando…</div>}
 
       {!loading && vista === 'tabla' && (
-        <div className="overflow-auto pb-4 tablero" style={{ maxHeight: 'calc(100vh - 8.5rem)' }}>
+        <div className="pb-4 tablero md:overflow-auto md:max-h-[calc(100vh-8.5rem)]">
           <BacklogTable
             items={itemsOrdenados}
             clientes={clientesVisibles.length ? clientesVisibles : clientes}

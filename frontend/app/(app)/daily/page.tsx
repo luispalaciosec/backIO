@@ -66,7 +66,7 @@ export default async function DailyPage({ searchParams: spP }: { searchParams: P
     : [];
   const motivo = (v: string | null) => MOTIVOS_REPROGRAMACION.find((x) => x.valor === v)?.label ?? null;
   const Col = ({ titulo, items, vacio }: { titulo: string; items: DailyView['fechas_cambiadas']; vacio: string }) => (
-    <section className="card flex flex-col min-h-0">
+    <section className="card flex flex-col min-h-0 w-[85%] max-h-[65dvh] shrink-0 snap-start md:w-auto md:max-h-none">
       <div className="px-4 py-3 border-b border-gray-200 font-semibold flex justify-between">
         <span>{titulo}</span>
         <span className="text-gray-400">{items.length}</span>
@@ -104,7 +104,7 @@ export default async function DailyPage({ searchParams: spP }: { searchParams: P
     </div>
   );
   return (
-    <div className="h-[calc(100vh-3rem)] flex flex-col gap-4">
+    <div className="md:h-[calc(100vh-3rem)] flex flex-col gap-4">
       <header className="flex items-center justify-between gap-4 flex-wrap">
         <h1 className="text-2xl font-bold">
           Daily · {new Intl.DateTimeFormat('es-EC', { timeZone: ZONA, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}
@@ -169,7 +169,8 @@ export default async function DailyPage({ searchParams: spP }: { searchParams: P
               </a>
             </div>
           )}
-          <div className="grid grid-cols-5 gap-4 flex-1 min-h-0">
+          {/* Celular: una columna a la vez, se desliza de lado. Escritorio: las cinco en una grilla, como siempre. */}
+          <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory -mx-4 px-4 pb-1 md:mx-0 md:px-0 md:pb-0 md:grid md:grid-cols-5 md:gap-4 md:overflow-visible flex-1 min-h-0">
             <Col
               titulo="🎯 Hoy se trabaja"
               items={d.hoy_se_trabaja}
