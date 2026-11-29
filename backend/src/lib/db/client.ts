@@ -12,6 +12,7 @@ import type { Database } from './database.types';
 import { fetchConDisyuntor } from './disyuntor';
 import { fetchConRelojTolerante } from '../auth/reloj';
 import { fetchMedido } from './medicion';
+import { fetchQueInvalida } from './cache';
 
 /** Cliente tipado con el esquema real (database.types.ts, generado con `pnpm db:types`). */
 export type Db = SupabaseClient<Database>;
@@ -35,7 +36,7 @@ export function serviceClient(): Db {
   const e = env();
   service = createClient<Database>(e.SUPABASE_URL, e.SUPABASE_SERVICE_ROLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
-    global: { fetch: fetchMedido(fetchConDisyuntor(fetchConRelojTolerante())) },
+    global: { fetch: fetchQueInvalida(fetchMedido(fetchConDisyuntor(fetchConRelojTolerante()))) },
   });
   return service;
 }
@@ -44,7 +45,10 @@ export function userClient(jwt: string): Db {
   const e = env();
   return createClient<Database>(e.SUPABASE_URL, e.SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { Authorization: `Bearer ${jwt}` }, fetch: fetchMedido(fetchConDisyuntor(fetchConRelojTolerante())) },
+    global: {
+      headers: { Authorization: `Bearer ${jwt}` },
+      fetch: fetchQueInvalida(fetchMedido(fetchConDisyuntor(fetchConRelojTolerante()))),
+    },
   });
 }
 

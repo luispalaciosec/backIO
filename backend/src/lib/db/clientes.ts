@@ -1,12 +1,15 @@
 import type { Cliente } from '@backio/shared';
 import { type DbCtx, type FilaInsert, serviceClient, throwIf } from './client';
+import { enCache } from './cache';
 
 export async function listClientes(ctx: DbCtx, opts: { incluirInactivos?: boolean } = {}): Promise<Cliente[]> {
-  let q = ctx.db.from('clientes').select('*').eq('tenant_id', ctx.tenantId).is('deleted_at', null).order('nombre');
-  if (!opts.incluirInactivos) q = q.eq('activo', true);
-  const { data, error } = await q;
-  throwIf(error);
-  return (data ?? []) as Cliente[];
+  return enCache(ctx.tenantId, `clientes:${!!opts.incluirInactivos}`, ['clientes'], async () => {
+    let q = ctx.db.from('clientes').select('*').eq('tenant_id', ctx.tenantId).is('deleted_at', null).order('nombre');
+    if (!opts.incluirInactivos) q = q.eq('activo', true);
+    const { data, error } = await q;
+    throwIf(error);
+    return (data ?? []) as Cliente[];
+  });
 }
 
 export async function getCliente(ctx: DbCtx, id: string): Promise<Cliente | null> {
@@ -137,9 +140,12 @@ export async function ponerLogoSiFalta(ctx: DbCtx, clienteId: string, logoUrl: s
  * dashboard, KPIs ni informes. Si la columna todavía no existe (migración sin aplicar), no excluye a nadie.
  */
 export async function idsClientesDePrueba(ctx: DbCtx): Promise<Set<string>> {
-  const { data, error } = await ctx.db.from('clientes').select('id').eq('tenant_id', ctx.tenantId).eq('es_prueba', true);
-  // Solo se tolera que la columna no exista todavía (migración 34 sin aplicar); otro error no deja pasar a los de prueba.
-  if (error?.code === '42703') return new Set();
-  throwIf(error);
-  return new Set((data ?? []).map((c) => c.id));
+  const ids = await enCache(ctx.tenantId, 'clientes:prueba', ['clientes'], async () => {
+    const { data, error } = await ctx.db.from('clientes').select('id').eq('tenant_id', ctx.tenantId).eq('es_prueba', true);
+    // Solo se tolera que la columna no exista todavía (migración 34 sin aplicar); otro error no deja pasar a los de prueba.
+    if (error?.code === '42703') return [] as string[];
+    throwIf(error);
+    return (data ?? []).map((c) => c.id);
+  });
+  return new Set(ids);
 }

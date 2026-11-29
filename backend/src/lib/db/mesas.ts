@@ -1,11 +1,14 @@
 import type { Mesa } from '@backio/shared';
 import { idsClientesDePrueba } from './clientes';
 import { type DbCtx, throwIf, DbError } from './client';
+import { enCache } from './cache';
 
 export async function listMesas(ctx: DbCtx): Promise<Mesa[]> {
-  const { data, error } = await ctx.db.from('mesas').select('*').eq('tenant_id', ctx.tenantId).order('nombre');
-  throwIf(error);
-  return (data ?? []) as Mesa[];
+  return enCache(ctx.tenantId, 'mesas', ['mesas'], async () => {
+    const { data, error } = await ctx.db.from('mesas').select('*').eq('tenant_id', ctx.tenantId).order('nombre');
+    throwIf(error);
+    return (data ?? []) as Mesa[];
+  });
 }
 
 export async function getMesa(ctx: DbCtx, id: string): Promise<Mesa | null> {
@@ -54,6 +57,16 @@ export async function alcanceMesa(
   ctx: DbCtx,
   mesaId: string,
   opts: { sinPrueba?: boolean } = {},
+): Promise<{ clienteIds: string[]; proyectoIds: string[] }> {
+  return enCache(ctx.tenantId, `alcance:${mesaId}:${!!opts.sinPrueba}`, ['clientes', 'proyectos'], () =>
+    calcularAlcanceMesa(ctx, mesaId, opts),
+  );
+}
+
+async function calcularAlcanceMesa(
+  ctx: DbCtx,
+  mesaId: string,
+  opts: { sinPrueba?: boolean },
 ): Promise<{ clienteIds: string[]; proyectoIds: string[] }> {
   const [{ data: cl, error: e1 }, { data: pr, error: e2 }, prueba] = await Promise.all([
     ctx.db.from('clientes').select('id').eq('tenant_id', ctx.tenantId).eq('mesa_id', mesaId).is('deleted_at', null),

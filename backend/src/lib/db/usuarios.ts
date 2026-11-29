@@ -1,16 +1,19 @@
 import type { Usuario } from '@backio/shared';
 import { type DbCtx, serviceClient, throwIf } from './client';
+import { enCache } from './cache';
 
 /**
  * Personas del tenant. Por defecto solo las activas: son las que se pueden elegir y asignar.
  * `incluirInactivos` es para mostrar nombres e historia: quien se fue sigue siendo autor de lo que hizo.
  */
 export async function listUsuarios(ctx: DbCtx, opts: { incluirInactivos?: boolean } = {}): Promise<Usuario[]> {
-  let q = ctx.db.from('usuarios').select('*').eq('tenant_id', ctx.tenantId);
-  if (!opts.incluirInactivos) q = q.eq('activo', true);
-  const { data, error } = await q.order('nombre');
-  throwIf(error);
-  return (data ?? []) as Usuario[];
+  return enCache(ctx.tenantId, `usuarios:${!!opts.incluirInactivos}`, ['usuarios'], async () => {
+    let q = ctx.db.from('usuarios').select('*').eq('tenant_id', ctx.tenantId);
+    if (!opts.incluirInactivos) q = q.eq('activo', true);
+    const { data, error } = await q.order('nombre');
+    throwIf(error);
+    return (data ?? []) as Usuario[];
+  });
 }
 
 export async function getUsuarioByEmail(ctx: DbCtx, email: string): Promise<Usuario | null> {
