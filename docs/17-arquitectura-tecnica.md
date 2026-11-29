@@ -289,6 +289,15 @@ datos de negocio. Fechas en UTC en la base, se muestran en Guayaquil.
 
 ---
 
+### Celular e instalación (PWA, 29/11/2026)
+
+- **Se instala como app:** `app/manifest.ts` (abre en Mi día, a pantalla completa), íconos en `public/` (`icon-192.png`,
+  `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`) y `viewport`/`appleWebApp` en `app/layout.tsx`. No hay
+  service worker todavía: no se guarda nada sin conexión.
+- **Por debajo de 768 px** (`md` de Tailwind) el menú lateral se cambia por `NavMovil`: una barra abajo (Mi día, Daily,
+  Weekly, Backlog y Más) y el menú completo en un cajón (`<dialog>`). El backlog pasa a tarjetas (`TarjetaMovil` en
+  `BacklogTable.tsx`) y el daily muestra una columna a la vez, deslizando. **En escritorio todo se ve igual que antes.**
+
 ## 6. Pruebas
 
 Tres suites de `vitest` (shared, backend, frontend) que corren en el CI en cada push. Por área:
