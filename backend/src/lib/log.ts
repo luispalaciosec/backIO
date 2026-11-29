@@ -5,7 +5,7 @@
  */
 import type { MiddlewareHandler } from 'hono';
 import { log } from './logger';
-import { conMedicion } from './db/medicion';
+import { conMedicion, resumenTablas } from './db/medicion';
 
 const SECRETOS_EN_RUTA: [RegExp, string][] = [
   [/^(\/api\/webhooks\/basecamp\/)[^/]+/, '$1[redactado]'],
@@ -28,5 +28,8 @@ export const logPeticiones: MiddlewareHandler = async (c, next) => {
   } catch {
     /* respuesta con cabeceras inmutables: solo queda el log */
   }
-  log.info(`${c.req.method} ${redactarRuta(c.req.path)} ${c.res.status} ${ms}ms · ${m.consultas} consultas (${base}ms en base)`);
+  const repetidas = m.consultas >= 8 ? resumenTablas(m) : '';
+  log.info(
+    `${c.req.method} ${redactarRuta(c.req.path)} ${c.res.status} ${ms}ms · ${m.consultas} consultas (${base}ms en base)${repetidas ? ` [${repetidas}]` : ''}`,
+  );
 };

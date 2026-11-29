@@ -8,13 +8,15 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 export interface Medicion {
   consultas: number;
   msBase: number;
+  /** Consultas por tabla (o función RPC), para ver qué se repite. */
+  porTabla: Map<string, number>;
 }
 
 const als = new AsyncLocalStorage<Medicion>();
 
 /** Corre `fn` midiendo sus consultas. */
 export function conMedicion<T>(fn: () => Promise<T>): Promise<{ resultado: T; medicion: Medicion }> {
-  const medicion: Medicion = { consultas: 0, msBase: 0 };
+  const medicion: Medicion = { consultas: 0, msBase: 0, porTabla: new Map() };
   return als.run(medicion, async () => ({ resultado: await fn(), medicion }));
 }
 
@@ -29,6 +31,18 @@ export function fetchMedido(base: typeof fetch): typeof fetch {
     } finally {
       m.consultas += 1;
       m.msBase += performance.now() - inicio;
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const tabla = url.match(/\/(?:rest|auth)\/v1\/((?:rpc\/)?[^/?]+)/)?.[1] ?? 'otra';
+      m.porTabla.set(tabla, (m.porTabla.get(tabla) ?? 0) + 1);
     }
   };
+}
+
+/** «requerimientos×6, horas×4» con las tablas más consultadas (solo las que se repiten). */
+export function resumenTablas(m: Medicion): string {
+  return [...m.porTabla.entries()]
+    .filter(([, n]) => n > 1)
+    .sort((a, b) => b[1] - a[1])
+    .map(([t, n]) => `${t}×${n}`)
+    .join(', ');
 }
