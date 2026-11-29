@@ -98,23 +98,32 @@ export default async function WeeklyPage({
     );
   }
   const deLaMesa = (a: Acuerdo) => !mesa || a.mesa_id === mesa.id;
-  const [agenda, { items: acuerdosTodos }, { items: abiertosTodos }, { items: capacidad }, { items: usuarios }, { items: clientes }] =
-    await Promise.all([
-      apiServer<ProyectosWeekly>(
-        `/semanas/${semana.id}/proyectos${mesa ? `?mesa=${mesa.id}` : cuentas && me.usuario_id ? `?ejecutiva=${me.usuario_id}` : ''}`,
-      ),
-      apiServer<{ items: Acuerdo[] }>(`/semanas/${semana.id}/acuerdos`),
-      apiServer<{ items: Acuerdo[] }>('/semanas/acuerdos/abiertos'),
-      apiServer<{ items: CapacidadPersona[] }>(`/semanas/${semana.id}/capacidad${mesa ? `?mesa=${mesa.id}` : ''}`),
-      apiServer<{ items: Usuario[] }>(USUARIOS_CON_INACTIVOS),
-      apiServer<{ items: Pick<Cliente, 'id' | 'nombre' | 'ejecutiva_id' | 'mesa_id'>[] }>('/clientes'),
-    ]);
-  // Reuniones y visitas de la semana (docs/23): si falla, el weekly sigue sin esa sección.
-  const reuniones = await apiServer<ReunionesSemana>(`/semanas/${semana.id}/reuniones${mesa ? `?mesa=${mesa.id}` : ''}`).catch(() => null);
+  // Todo en paralelo (rendimiento, 29/11): antes las reuniones y las tareas se pedían después, una tras otra.
+  const [
+    agenda,
+    { items: acuerdosTodos },
+    { items: abiertosTodos },
+    { items: capacidad },
+    { items: usuarios },
+    { items: clientes },
+    reuniones,
+    { items: reqs },
+  ] = await Promise.all([
+    apiServer<ProyectosWeekly>(
+      `/semanas/${semana.id}/proyectos${mesa ? `?mesa=${mesa.id}` : cuentas && me.usuario_id ? `?ejecutiva=${me.usuario_id}` : ''}`,
+    ),
+    apiServer<{ items: Acuerdo[] }>(`/semanas/${semana.id}/acuerdos`),
+    apiServer<{ items: Acuerdo[] }>('/semanas/acuerdos/abiertos'),
+    apiServer<{ items: CapacidadPersona[] }>(`/semanas/${semana.id}/capacidad${mesa ? `?mesa=${mesa.id}` : ''}`),
+    apiServer<{ items: Usuario[] }>(USUARIOS_CON_INACTIVOS),
+    apiServer<{ items: Pick<Cliente, 'id' | 'nombre' | 'ejecutiva_id' | 'mesa_id'>[] }>('/clientes'),
+    // Reuniones y visitas de la semana (docs/23): si falla, el weekly sigue sin esa sección.
+    apiServer<ReunionesSemana>(`/semanas/${semana.id}/reuniones${mesa ? `?mesa=${mesa.id}` : ''}`).catch(() => null),
+    apiServer<{ items: RequerimientoMetricas[] }>('/requerimientos?activos=1'),
+  ]);
   const misClientes = clientes.filter((c) => !!me.usuario_id && c.ejecutiva_id === me.usuario_id);
   const misClientesIds = misClientes.map((c) => c.id);
   const tieneCuentas = misClientes.length > 0;
-  const { items: reqs } = await apiServer<{ items: RequerimientoMetricas[] }>('/requerimientos?activos=1');
   const deMisCuentas = (a: Acuerdo) =>
     a.responsable_id === me.usuario_id ||
     (!!a.requerimiento_id && misClientesIds.includes(reqs.find((r) => r.id === a.requerimiento_id)?.cliente_id ?? '')) ||
