@@ -5,6 +5,7 @@
  */
 import type { MiddlewareHandler } from 'hono';
 import { log } from './logger';
+import { conMedicion } from './db/medicion';
 
 const SECRETOS_EN_RUTA: [RegExp, string][] = [
   [/^(\/api\/webhooks\/basecamp\/)[^/]+/, '$1[redactado]'],
@@ -18,6 +19,14 @@ export function redactarRuta(path: string): string {
 
 export const logPeticiones: MiddlewareHandler = async (c, next) => {
   const inicio = Date.now();
-  await next();
-  log.info(`${c.req.method} ${redactarRuta(c.req.path)} ${c.res.status} ${Date.now() - inicio}ms`);
+  const { medicion: m } = await conMedicion(() => next());
+  const ms = Date.now() - inicio;
+  const base = Math.round(m.msBase);
+  // Server-Timing: se ve en las herramientas del navegador (consultas y tiempo en la base de cada petición).
+  try {
+    if (m.consultas) c.res.headers.append('Server-Timing', `db;dur=${base};desc="${m.consultas} consultas"`);
+  } catch {
+    /* respuesta con cabeceras inmutables: solo queda el log */
+  }
+  log.info(`${c.req.method} ${redactarRuta(c.req.path)} ${c.res.status} ${ms}ms · ${m.consultas} consultas (${base}ms en base)`);
 };
