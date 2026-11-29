@@ -6,6 +6,7 @@ import type {
   ActualizarRequerimientoInput,
 } from '@backio/shared';
 import { type DbCtx, throwIf, DbError, serviceClient } from './client';
+import { enCache } from './cache';
 import { paginar } from './paginar';
 
 export interface FiltroBacklog {
@@ -31,6 +32,35 @@ export interface FiltroBacklog {
  */
 export async function listBacklog(ctx: DbCtx, f: FiltroBacklog = {}): Promise<RequerimientoMetricas[]> {
   if (f.mesa && f.mesa.clienteIds.length === 0 && f.mesa.proyectoIds.length === 0) return [];
+  // Las activas del tenant (unas pocas centenas) se piden en casi cada pantalla con filtros distintos: se leen una vez,
+  // quedan en caché (lib/db/cache.ts; se borra con cualquier escritura a requerimientos) y se filtran aquí con las
+  // mismas reglas que la consulta. La búsqueda por texto sigue yendo a la base.
+  if (f.solo_activos && !f.query) {
+    const activas = await enCache(ctx.tenantId, 'backlog:activas', ['requerimientos'], () => leerBacklog(ctx, { solo_activos: true }));
+    return activas.filter((r) => cumpleFiltro(r, f));
+  }
+  return leerBacklog(ctx, f);
+}
+
+/** El mismo filtro de `consultaBacklog`, en memoria (sin la búsqueda por texto). */
+export function cumpleFiltro(r: RequerimientoMetricas, f: FiltroBacklog): boolean {
+  if (f.cliente_id && r.cliente_id !== f.cliente_id) return false;
+  if (f.proyecto_id && r.proyecto_id !== f.proyecto_id) return false;
+  if (f.owner && !(r.owner_agencia ?? []).includes(f.owner)) return false;
+  if (f.estado && !(Array.isArray(f.estado) ? f.estado.includes(r.estado_operativo) : r.estado_operativo === f.estado)) return false;
+  if (f.solo_activos && (r.estado_operativo === 'completado' || r.estado_operativo === 'cancelado')) return false;
+  // Como en SQL: una comparación con un valor nulo no pasa.
+  if (f.min_dias_atraso !== undefined && !(r.dias_atraso !== null && r.dias_atraso >= f.min_dias_atraso)) return false;
+  if (f.desde && !(r.fecha_entrega && r.fecha_entrega >= f.desde)) return false;
+  if (f.hasta && !(r.fecha_entrega && r.fecha_entrega <= f.hasta)) return false;
+  if (f.original_desde && !(r.fecha_entrega_original && r.fecha_entrega_original >= f.original_desde)) return false;
+  if (f.original_hasta && !(r.fecha_entrega_original && r.fecha_entrega_original <= f.original_hasta)) return false;
+  if (f.mesa && !(f.mesa.clienteIds.includes(r.cliente_id) || (!!r.proyecto_id && f.mesa.proyectoIds.includes(r.proyecto_id))))
+    return false;
+  return true;
+}
+
+async function leerBacklog(ctx: DbCtx, f: FiltroBacklog): Promise<RequerimientoMetricas[]> {
   const filas = await paginar<RequerimientoMetricas>((desde, hasta) =>
     consultaBacklog(ctx, f)
       .order('fecha_entrega', { ascending: true, nullsFirst: false })
