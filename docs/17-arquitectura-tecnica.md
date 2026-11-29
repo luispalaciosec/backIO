@@ -155,6 +155,30 @@ de Supabase (el conector MCP perdió permisos de SQL el 07/09). Procedimiento en
 
 ---
 
+### Caché y medición de consultas (29/11/2026)
+
+**Medición.** Cada petición cuenta sus consultas a Supabase y el tiempo que esperó a la base (`lib/db/medicion.ts`, en el
+fetch del cliente). El log de Railway lo muestra en cada línea («`GET /api/v1/dashboard 200 812ms · 9 consultas (940ms en
+base)`»), y si hay 8 o más, qué tablas se repitieron. También va en la cabecera `Server-Timing`.
+
+**Caché** (`lib/db/cache.ts`). En memoria del backend, por tenant, 60 segundos:
+
+| Lectura | Se borra al escribir en |
+|---|---|
+| `listUsuarios`, `listClientes`, `idsClientesDePrueba`, `listMesas`, `alcanceMesa` | `usuarios`, `clientes`, `mesas`, `proyectos` |
+| `listTiposPieza` | `tipos_pieza` |
+| `listHorasDesde`, `listHorasConTarea` (miles de filas paginadas) | `horas` |
+| `listBacklog` con `solo_activos` (las activas del tenant; cada pantalla las filtra en memoria con `cumpleFiltro`) | `requerimientos` |
+
+- Solo entran tablas cuya RLS de lectura es únicamente el tenant, así que lo guardado es lo mismo que cualquier usuario del
+  tenant ya podía leer.
+- Cualquier escritura de este proceso a la tabla, incluidas las funciones RPC, borra lo que depende de ella en el
+  momento. Se detecta en el fetch del cliente de Supabase, así que no hace falta acordarse de invalidar a mano.
+- Lo que se cambie por fuera de BackIO (SQL a mano) se ve como máximo un minuto después.
+- Las horas traen pegados datos de su tarea (estado, tipo de pieza, proyecto). Esos pueden tardar hasta 60 segundos en
+  reflejarse en las estimaciones.
+- Cada llamada recibe su copia; dos pedidos simultáneos comparten una sola consulta, y un error no se guarda.
+
 ## 3. Integraciones
 
 ### 3.1 Basecamp (`src/lib/basecamp/`)
