@@ -35,6 +35,7 @@ const TRAZOS = {
   basecamp: 'M3 18c3-6 6-9 9-9s6 3 9 9M3 18h18',
   calendario: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
   mas: 'M12 5v14M5 12h14',
+  menu: 'M4 6h16M4 12h16M4 18h16',
   flecha: 'M9 6l6 6-6 6',
   expandir: 'M13 6l6 6-6 6M5 6l6 6-6 6',
   contraer: 'M11 6l-6 6 6 6M19 6l-6 6 6 6',

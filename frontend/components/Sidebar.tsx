@@ -93,11 +93,13 @@ const ADMIN_GRUPOS: Grupo[] = [
 const KEY_ABIERTOS = 'backio:sidebar:abiertos'; // preferencia de UI
 const KEY = 'backio:sidebar:colapsado'; // preferencia de UI, no dato de negocio
 
-export function Sidebar({ email, rol }: { email: string; rol: Rol | null }) {
+/** `cajon`: el menú completo dentro del cajón del celular (NavMovil): siempre expandido y sin el botón de ocultar. */
+export function Sidebar({ email, rol, cajon = false }: { email: string; rol: Rol | null; cajon?: boolean }) {
   const esAdmin = rol === 'admin';
   const escribe = puedeEscribir(rol);
   const veRentabilidad = rol === 'admin' || rol === 'gerencia';
-  const [colapsado, setColapsado] = useState(false);
+  const [colapsadoGuardado, setColapsado] = useState(false);
+  const colapsado = !cajon && colapsadoGuardado;
   const pathname = usePathname();
   const [abiertos, setAbiertos] = useState<Set<string>>(new Set());
   useEffect(() => {
@@ -186,7 +188,7 @@ export function Sidebar({ email, rol }: { email: string; rol: Rol | null }) {
 
   return (
     <aside
-      className={`${colapsado ? 'w-16' : 'w-60'} shrink-0 border-r border-gray-200 bg-white flex flex-col transition-[width] duration-200`}
+      className={`${cajon ? 'w-full h-full' : `${colapsado ? 'w-16' : 'w-60'} border-r border-gray-200 transition-[width] duration-200`} shrink-0 bg-white flex flex-col`}
     >
       <div className={`flex items-center gap-3 border-b border-gray-200 ${colapsado ? 'justify-center px-2 py-3' : 'px-4 py-3'}`}>
         <Link href="/backlog" className="flex items-center gap-3 min-w-0">
@@ -241,7 +243,7 @@ export function Sidebar({ email, rol }: { email: string; rol: Rol | null }) {
         )}
       </nav>
       <div
-        className={`p-2 border-t border-gray-200 text-xs text-gray-500 flex items-center gap-2 ${colapsado ? 'flex-col' : 'justify-between'}`}
+        className={`p-2 border-t border-gray-200 text-xs text-gray-500 flex items-center gap-2 ${colapsado ? 'flex-col' : 'justify-between'} ${cajon ? 'flex-wrap pb-[max(0.5rem,env(safe-area-inset-bottom))]' : ''}`}
       >
         {!colapsado && (
           <span className="truncate flex-1" title={rol ? `Rol: ${rol}` : ''}>
@@ -256,14 +258,16 @@ export function Sidebar({ email, rol }: { email: string; rol: Rol | null }) {
           {colapsado ? <Icono nombre="calendario" titulo="Mi Calendar" /> : 'Mi Calendar'}
         </Link>
         <SignOutButton />
-        <button
-          onClick={toggle}
-          className="btn-ghost px-2 py-1"
-          title={colapsado ? 'Expandir panel' : 'Ocultar panel'}
-          aria-label="Alternar panel"
-        >
-          <Icono nombre={colapsado ? 'expandir' : 'contraer'} className="w-4 h-4" />
-        </button>
+        {!cajon && (
+          <button
+            onClick={toggle}
+            className="btn-ghost px-2 py-1"
+            title={colapsado ? 'Expandir panel' : 'Ocultar panel'}
+            aria-label="Alternar panel"
+          >
+            <Icono nombre={colapsado ? 'expandir' : 'contraer'} className="w-4 h-4" />
+          </button>
+        )}
       </div>
     </aside>
   );

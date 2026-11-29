@@ -4,6 +4,7 @@ import { Sidebar } from '@/components/Sidebar';
 import { meServer } from '@/lib/me.server';
 import { AvisoBasecamp } from '@/components/AvisoBasecamp';
 import { Campana } from '@/components/Campana';
+import { NavMovil } from '@/components/NavMovil';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { data } = await (await supabaseServer()).auth.getUser();
@@ -11,13 +12,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const me = await meServer();
   return (
     <div className="min-h-screen flex">
-      <Sidebar email={data.user.email ?? ''} rol={me.rol} />
-      {/* pr-16: espacio para la campana fija de arriba a la derecha; sin él tapaba los botones de cada pantalla. */}
-      <main className="flex-1 min-w-0 p-6 pr-16">
+      {/* En el celular el menú lateral se cambia por la barra de abajo (NavMovil); en escritorio queda igual. */}
+      <div className="hidden md:flex">
+        <Sidebar email={data.user.email ?? ''} rol={me.rol} />
+      </div>
+      {/* pr-16: espacio para la campana fija de arriba a la derecha; sin él tapaba los botones de cada pantalla.
+          En el celular: arriba, espacio para la campana; abajo, para la barra de navegación. */}
+      <main className="flex-1 min-w-0 px-4 pt-14 pb-24 md:p-6 md:pr-16">
         <Campana />
         <AvisoBasecamp />
         {children}
       </main>
+      <NavMovil email={data.user.email ?? ''} rol={me.rol} />
     </div>
   );
 }
