@@ -84,6 +84,7 @@ const ADMIN_GRUPOS: Grupo[] = [
     items: [
       { href: '/admin/integraciones', label: 'Integraciones', icon: 'integraciones' },
       { href: '/admin/api-keys', label: 'API keys', icon: 'llave' },
+      { href: '/admin/avisos', label: 'Avisos push', icon: 'campana' },
       { href: '/admin/servicios', label: 'Servicios', icon: 'servicios' },
       { href: '/admin/auditoria', label: 'Auditoría', icon: 'auditoria' },
       { href: '/admin/mantenimiento', label: 'Mantenimiento', icon: 'mantenimiento' },
@@ -253,6 +254,9 @@ export function Sidebar({ email, rol, cajon = false }: { email: string; rol: Rol
         )}
         <Link href="/mi-basecamp" className="btn-ghost px-2 py-1" title="Mi Basecamp: lo que haces aquí sale a tu nombre en Basecamp">
           {colapsado ? <Icono nombre="basecamp" titulo="Mi Basecamp" /> : 'Mi Basecamp'}
+        </Link>
+        <Link href="/mi-avisos" className="btn-ghost px-2 py-1" title="Mis avisos: recíbelos en el celular o la computadora">
+          {colapsado ? <Icono nombre="campana" titulo="Mis avisos" /> : 'Mis avisos'}
         </Link>
         <Link href="/mi-google" className="btn-ghost px-2 py-1" title="Mi Google Calendar: tus reuniones cuentan como trabajo">
           {colapsado ? <Icono nombre="calendario" titulo="Mi Calendar" /> : 'Mi Calendar'}

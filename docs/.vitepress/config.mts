@@ -38,6 +38,7 @@ export default withMermaid(
             { text: 'Clientes: ejecutiva y ficha', link: '/21-clientes' },
             { text: 'Mi día y avisos', link: '/22-avisos' },
             { text: 'Reuniones y visitas', link: '/23-reuniones' },
+            { text: 'Avisos push', link: '/24-avisos-push' },
             { text: 'Builder de proyectos', link: '/03-builder' },
             { text: 'Portal del cliente', link: '/06-portal-cliente' },
             { text: 'Capa de IA', link: '/15-ia' },

@@ -27,6 +27,11 @@ const schema = z.object({
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   GOOGLE_REDIRECT_URI: z.string().url().optional(),
+  // Avisos push (Web Push, docs/24). Sin las dos claves no se ofrece activar avisos. Se generan con
+  // `npx web-push generate-vapid-keys`; la privada solo vive en el servidor.
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().optional(),
   SENTRY_DSN: z.string().url().optional(), // sin DSN no se envía nada a Sentry
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
 });

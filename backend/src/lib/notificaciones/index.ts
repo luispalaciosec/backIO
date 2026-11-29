@@ -19,6 +19,7 @@ import {
 import { frontendOrigins } from '../../config/env';
 import { emailHabilitado, plantillaHtml, sendEmail, textoPlano, type CorreoRico } from './email';
 import { log } from '../logger';
+import { enviarPush, type TipoPush } from '../push';
 
 export interface Notificacion {
   tipo: string;
@@ -122,7 +123,8 @@ export async function notificar(
   ctx: Pick<DbCtx, 'tenantId'>,
   n: Notificacion,
   destino: Destino,
-  opts: { soloCampana?: boolean } = {},
+  /** `push`: además, aviso al celular o navegador de cada destinatario (lib/push.ts; respeta horario y configuración). */
+  opts: { soloCampana?: boolean; push?: TipoPush } = {},
 ): Promise<number> {
   const destinatarios = await resolverDestinatarios(ctx.tenantId, destino);
   if (destinatarios.length === 0) return 0;
@@ -145,6 +147,13 @@ export async function notificar(
   );
   // Envío inmediato en segundo plano; los fallos quedan para el reintento.
   if (!opts.soloCampana) void procesarPendientes(ctx.tenantId).catch(() => undefined);
+  if (opts.push)
+    void enviarPush(
+      ctx.tenantId,
+      destinatarios.map((u) => u.id),
+      opts.push,
+      { titulo: n.titulo, cuerpo: n.cuerpo, ruta: rutaPermitida(n.ruta) },
+    );
   return data.length;
 }
 

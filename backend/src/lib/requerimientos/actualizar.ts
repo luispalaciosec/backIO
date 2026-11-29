@@ -14,6 +14,7 @@ import { marcarDueOnVisto } from '../db/requerimientos';
 import { cerrarReproceso, registrarReproceso } from '../cumplimiento';
 import { archivarTodo, pushDueDate, pushResponsables } from '../basecamp/write';
 import { log } from '../logger';
+import { avisarAprobacion } from '../avisos_push';
 
 export class ReglaError extends Error {
   constructor(
@@ -130,6 +131,13 @@ export async function actualizarRequerimiento(
     entidad_id: id,
     detalle: { ...(reprogramado ? { de: previo.fecha_entrega, a: patch.fecha_entrega, ...patch } : cambios), ...opts.auditoriaExtra },
   });
+
+  // El cliente decidió sobre algo que esperaba su respuesta: aviso a los responsables (campana y push, docs/24).
+  if (
+    previo.estado_aprobacion === 'pendiente_cliente' &&
+    (patch.estado_aprobacion === 'aprobado' || patch.estado_aprobacion === 'rechazado')
+  )
+    void avisarAprobacion(ctx, r, patch.estado_aprobacion);
 
   // La fecha baja a Basecamp de inmediato; el resultado se informa y, si falla, queda en la auditoría.
   let basecamp_due_on: ResultadoBasecampDueOn = 'sin_todo';

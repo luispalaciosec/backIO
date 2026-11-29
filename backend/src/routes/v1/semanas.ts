@@ -71,6 +71,7 @@ import { serviceClient } from '../../lib/db/client';
 import { hoyLocal, inicioDiaLocal, horaLocal, sumarDias } from '@backio/shared';
 import { log } from '../../lib/logger';
 import { reunionesDeSemana } from '../../lib/reuniones';
+import { avisarPublicacion } from '../../lib/avisos_push';
 
 export const semanas = new Hono();
 
@@ -131,6 +132,7 @@ semanas.post('/acumulado/publicar', requireScope('write:actas'), zValidator('jso
     entidad_id: r.mesa.id,
     detalle: { semana: r.semana.inicio, message_id: r.destino.mensaje, comment_id: com.id, url: com.url },
   });
+  void avisarPublicacion(ctx, r.mesa, 'acumulado');
   return c.json({ ok: true, url: com.url });
 });
 
@@ -396,6 +398,10 @@ semanas.post('/actas/:actaId/publicar', requireScope('write:actas'), async (c) =
   try {
     const r = await publicarActaEnBasecamp(ctx, acta);
     await audit(ctx, { accion: 'publicar_acta', entidad: 'acta', entidad_id: acta.id, detalle: r });
+    if (acta.mesa_id) {
+      const mesaActa = await getMesa(ctx, acta.mesa_id);
+      if (mesaActa) void avisarPublicacion(ctx, mesaActa, acta.tipo === 'plan_operativo' ? 'plan_operativo' : 'acta');
+    }
     return c.json(r);
   } catch (err) {
     return c.json({ error: err instanceof Error ? err.message : String(err) }, 422);
@@ -679,6 +685,8 @@ semanas.post(
           entidad_id: mesa.id,
           detalle: { message_id: r.id, url: r.url, ...huellaDaily(m) },
         });
+        // Aviso al equipo de la mesa (campana y push, docs/24); en segundo plano.
+        void avisarPublicacion(ctx, mesa, b.tipo);
         // Evolutivo: el cierre publicado deja la foto del día (no bloquea la respuesta si falla).
         if (b.tipo === 'cierre')
           await fotoDaily({ ...ctx, db: serviceClient() }, mesa, undefined, 'cierre').catch((e: Error) =>

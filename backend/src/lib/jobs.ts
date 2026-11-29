@@ -32,6 +32,7 @@ import { miDia, resumenMiDia } from './mi_dia';
 import { listClientes } from './db/clientes';
 import { usuariosParaMiDia } from './db/usuarios';
 import { log } from './logger';
+import { avisarKpisListos, avisarSinHoras } from './avisos_push';
 
 /** Instante en hora de Guayaquil. dia: 0 domingo … 6 sábado. clave: YYYY-MM-DD. */
 export interface Momento {
@@ -175,6 +176,13 @@ export const JOBS: Job[] = [
       }),
   },
   {
+    // Avisa a quien tiene tareas en curso y no puso horas hoy en el timesheet (pedido de Luis, 29/11; docs/24).
+    nombre: 'sin_horas',
+    descripcion: 'Aviso de «no has puesto horas hoy», lunes a viernes 17:30',
+    ventana: aLas(17, 30, { cuando: esLaborable }),
+    ejecutar: () => porTenant((ctx) => avisarSinHoras(ctx)),
+  },
+  {
     nombre: 'horas',
     descripcion: 'Horas de Basecamp, cada 6 h',
     ventana: cada(360),
@@ -240,6 +248,8 @@ export const JOBS: Job[] = [
       return porTenant(async (ctx) => {
         const out: Record<string, number> = {};
         for (const p of periodos) out[p] = await congelarPeriodo(ctx, p);
+        // Aviso a cada persona: campana y push (docs/24). Si el día 1 cae en fin de semana, solo campana.
+        await avisarKpisListos(ctx, mesLegible(mes));
         return out;
       });
     },

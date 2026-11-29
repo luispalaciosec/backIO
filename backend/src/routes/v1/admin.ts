@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { requireScope, ctxOf, hashApiKey, olvidarSesiones } from '../../lib/auth/middleware';
 import { listUsuarios, audit, serviceClient } from '../../lib/db';
 import { frontendOrigins } from '../../config/env';
+import { pushAdmin } from './push';
 import { verificarSalud } from '../../lib/salud';
 import { ejecutarJob, jobPorNombre, momentoLocal } from '../../lib/jobs';
 import { conCandado } from '../../lib/candado';
@@ -31,6 +32,7 @@ import {
 
 export const admin = new Hono();
 admin.use('*', requireScope('admin'));
+admin.route('/push', pushAdmin);
 
 const ROLES = ['admin', 'gerencia', 'operaciones', 'ejecutiva', 'lider', 'colaborador'] as const;
 

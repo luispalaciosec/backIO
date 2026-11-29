@@ -5,6 +5,7 @@ import { meServer } from '@/lib/me.server';
 import { AvisoBasecamp } from '@/components/AvisoBasecamp';
 import { Campana } from '@/components/Campana';
 import { NavMovil } from '@/components/NavMovil';
+import { AvisosPush } from '@/components/AvisosPush';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { data } = await (await supabaseServer()).auth.getUser();
@@ -21,6 +22,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <main className="flex-1 min-w-0 px-4 pt-14 pb-24 md:p-6 md:pr-16">
         <Campana />
         <AvisoBasecamp />
+        {/* Invitación a activar los avisos push en este dispositivo; desaparece al activarlos o con «Ahora no». */}
+        <div className="mb-4 empty:hidden">
+          <AvisosPush compacto />
+        </div>
         {children}
       </main>
       <NavMovil email={data.user.email ?? ''} rol={me.rol} />

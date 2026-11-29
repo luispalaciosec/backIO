@@ -9,6 +9,7 @@ const PUBLICAS = [
   /^\/robots\.txt/,
   /^\/_next\//,
   /^\/favicon/,
+  /^\/sw\.js$/, // service worker de los avisos push (docs/24): el navegador no lo acepta si redirige al login
   /\.(svg|png|jpg|jpeg|ico|webp|txt|xml|webmanifest)$/,
 ];
 

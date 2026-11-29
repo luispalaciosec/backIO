@@ -1055,6 +1055,57 @@ export type Database = {
           },
         ];
       };
+      push_suscripciones: {
+        Row: {
+          id: string;
+          tenant_id: string;
+          usuario_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          dispositivo: string | null;
+          created_at: string;
+          ultimo_envio: string | null;
+        };
+        Insert: {
+          id?: string;
+          tenant_id: string;
+          usuario_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          dispositivo?: string | null;
+          created_at?: string;
+          ultimo_envio?: string | null;
+        };
+        Update: {
+          id?: string;
+          tenant_id?: string;
+          usuario_id?: string;
+          endpoint?: string;
+          p256dh?: string;
+          auth?: string;
+          dispositivo?: string | null;
+          created_at?: string;
+          ultimo_envio?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'push_suscripciones_usuario_id_fkey';
+            columns: ['usuario_id'];
+            isOneToOne: false;
+            referencedRelation: 'usuarios';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'push_suscripciones_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'tenants';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       horas: {
         Row: {
           id: string;
