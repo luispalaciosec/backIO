@@ -67,11 +67,8 @@ const CSP_DOCS = [
 ].join('; ');
 
 export async function middleware(req: NextRequest) {
-  if (req.nextUrl.pathname === '/docs' || req.nextUrl.pathname.startsWith('/docs/')) {
-    const r = NextResponse.next();
-    r.headers.set('Content-Security-Policy', CSP_DOCS);
-    return r;
-  }
+  // La documentación (/docs) solo con sesión iniciada (pedido de Luis, 3/12/2026). Sin sesión, al login, y de vuelta aquí.
+  if (req.nextUrl.pathname === '/docs' || req.nextUrl.pathname.startsWith('/docs/')) return documentacion(req);
   const nonce = btoa(crypto.randomUUID());
   const csp = politicaCsp(nonce);
   // Next lee el nonce de la cabecera CSP de la petición y lo pone en sus propios scripts.
@@ -116,6 +113,35 @@ export async function middleware(req: NextRequest) {
     return conCsp(NextResponse.redirect(new URL('/backlog', req.url)));
   }
   return conCsp(res);
+}
+
+async function documentacion(req: NextRequest): Promise<NextResponse> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  let res = NextResponse.next();
+  if (url && anon) {
+    const supabase = createServerClient(url, anon, {
+      cookies: {
+        getAll: () => req.cookies.getAll(),
+        setAll: (list: { name: string; value: string; options: CookieOptions }[]) => {
+          list.forEach(({ name, value }) => req.cookies.set(name, value));
+          res = NextResponse.next({ request: { headers: req.headers } });
+          list.forEach(({ name, value, options }) => res.cookies.set(name, value, options));
+        },
+      },
+    });
+    const { data } = await supabase.auth.getUser();
+    if (data.user) {
+      res.headers.set('Content-Security-Policy', CSP_DOCS);
+      res.headers.set('Cache-Control', 'private, no-store');
+      return res;
+    }
+  }
+  const login = req.nextUrl.clone();
+  login.pathname = '/login';
+  login.search = '';
+  login.searchParams.set('next', req.nextUrl.pathname);
+  return NextResponse.redirect(login);
 }
 
 export const config = { matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'] };

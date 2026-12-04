@@ -35,7 +35,10 @@ function LoginForm() {
     }
     // Solo rutas internas: un `next` externo convertía el login en un redirector abierto (phishing).
     // Se resuelve como lo haría el navegador; la regex anterior dejaba pasar «/\t/evil.com» (auditoría run-1).
-    router.replace(rutaInterna(params.get('next')));
+    const destino = rutaInterna(params.get('next'));
+    // La documentación (/docs) son páginas estáticas, no de la app: se abre con una carga completa.
+    if (destino === '/docs' || destino.startsWith('/docs/')) return window.location.assign(destino);
+    router.replace(destino);
     router.refresh();
   }
 
