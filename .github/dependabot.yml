@@ -19,6 +19,12 @@ updates:
       # 5/12/2026). Se revisa a mano cuando lo soporten.
       - dependency-name: 'typescript'
         update-types: ['version-update:semver-major']
+      # Next 16 quita `next lint` y ESLint 10 no lo soporta: subirlos es migrar el lint al CLI de ESLint (codemod
+      # next-lint-to-eslint-cli), un trabajo aparte. PRs #20 y #21 cerrados el 5/12/2026.
+      - dependency-name: 'next'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'eslint'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:

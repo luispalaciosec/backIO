@@ -8,7 +8,8 @@
  * - Administración prende o apaga cada tipo y elige el ícono (Admin → Avisos push). Por defecto, todos prendidos.
  * - Solo títulos cortos y un enlace: nunca texto de Basecamp (regla 1).
  */
-import webpush from 'web-push';
+// web-push 4 es solo ESM y sin export por defecto: se importa la función por nombre.
+import { sendNotification } from 'web-push';
 import { env, frontendOrigins } from '../config/env';
 import { log } from './logger';
 import { borrarSuscripcionVencida, leerConfigPush, marcarEnvio, suscripcionesDe } from './db/push';
@@ -96,7 +97,7 @@ export async function enviarPush(
     await Promise.all(
       subs.map(async (s) => {
         try {
-          await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, {
+          await sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, {
             TTL: 4 * 3600,
             vapidDetails: vapid,
             urgency: 'normal',
