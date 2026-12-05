@@ -12,18 +12,10 @@ updates:
       menores:
         update-types: [minor, patch]
     ignore:
-      # @types/node sigue a la versión de Node con la que corre BackIO (22 en CI y en Railway), no a la última.
-      - dependency-name: '@types/node'
-        update-types: ['version-update:semver-major']
-      # TypeScript 7 (el compilador nuevo) todavía no lo soportan typescript-eslint ni Next; el CI falló con él (PR #7,
-      # 5/12/2026). Se revisa a mano cuando lo soporten.
-      - dependency-name: 'typescript'
-        update-types: ['version-update:semver-major']
-      # Next 16 quita `next lint` y ESLint 10 no lo soporta: subirlos es migrar el lint al CLI de ESLint (codemod
-      # next-lint-to-eslint-cli), un trabajo aparte. PRs #20 y #21 cerrados el 5/12/2026.
-      - dependency-name: 'next'
-        update-types: ['version-update:semver-major']
-      - dependency-name: 'eslint'
+      # Ninguna versión mayor por Dependabot (5/12/2026): cada una pide migrar algo (Next 16 quita `next lint`, ESLint 10,
+      # Tailwind 4, Vitest 5, TypeScript 7, SDK de Anthropic 1.x…) y se planifica como trabajo aparte. Las menores y los
+      # parches siguen llegando cada lunes en un solo PR. @types/node sigue a Node 22, la versión con la que corre BackIO.
+      - dependency-name: '*'
         update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
