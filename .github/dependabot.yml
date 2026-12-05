@@ -11,6 +11,14 @@ updates:
     groups:
       menores:
         update-types: [minor, patch]
+    ignore:
+      # @types/node sigue a la versión de Node con la que corre BackIO (22 en CI y en Railway), no a la última.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # TypeScript 7 (el compilador nuevo) todavía no lo soportan typescript-eslint ni Next; el CI falló con él (PR #7,
+      # 5/12/2026). Se revisa a mano cuando lo soporten.
+      - dependency-name: 'typescript'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
