@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@backio/shared": "workspace:*",
-    "@sentry/nextjs": "^11.21.0",
+    "@sentry/nextjs": "^11.22.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "canvas-confetti": "1.9.4",
@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "@types/canvas-confetti": "1.9.0",
-    "@types/node": "^22.10.2",
+    "@types/node": "^22.20.7",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.7.1",
