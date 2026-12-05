@@ -17,7 +17,7 @@
     "docs:api": "tsx scripts/gen_docs_api.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.39.0",
+    "@anthropic-ai/sdk": "^0.137.0",
     "@backio/shared": "workspace:*",
     "@hono/node-server": "^2.1.11",
     "@hono/zod-validator": "^0.9.1",
