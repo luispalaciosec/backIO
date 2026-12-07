@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@backio/shared": "workspace:*",
-    "@sentry/nextjs": "^11.22.0",
+    "@sentry/nextjs": "^11.23.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "canvas-confetti": "1.9.4",
