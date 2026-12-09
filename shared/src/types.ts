@@ -82,6 +82,8 @@ export interface Usuario {
   fecha_salida?: string | null;
   /** Equipo funcional: define qué KPIs le aplican (migración 22). */
   area?: Area | null;
+  /** Mesa que eligió por última vez en la barra de mesa y período (migración 57). Null = toda la agencia. */
+  mesa_preferida?: string | null;
 }
 
 export interface Plantilla {

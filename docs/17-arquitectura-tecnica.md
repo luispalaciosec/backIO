@@ -289,6 +289,16 @@ datos de negocio. Fechas en UTC en la base, se muestran en Guayaquil.
 
 ---
 
+### Barra de mesa y período (08/12/2026)
+
+`components/ui/BarraContexto.tsx` es la barra común de las pantallas de análisis: `MesaChips` (mesas en botones),
+`PasoMes` / `PasoSemana` (← → y «Hoy», nunca pasan del período actual) y `OpcionesPeriodo` (ventanas fijas). Todo se
+escribe en la dirección (`?mesa=`, `?mes=`, `?dia=`, `?dias=`), así se comparte y sobrevive al recargar; `?mesa=todas` es
+la elección explícita de toda la agencia. Sin `?mesa=`, la pantalla usa `usuarios.mesa_preferida` (migración 57), que
+devuelve `GET /usuarios/me` y guarda `PUT /usuarios/me/mesa` al elegir una mesa. El Dashboard acepta `?dias=7|30|90`
+(los campos `_30d` miden esa ventana; `ventana_dias` la informa). El Backlog guarda la mesa en sus filtros, pero no en el
+respaldo local, para que al volver mande la mesa preferida. Daily y Mi día no usan la barra.
+
 ### Celular e instalación (PWA, 29/11/2026)
 
 - **Se instala como app:** `app/manifest.ts` (abre en Mi día, a pantalla completa), íconos en `public/` (`icon-192.png`,

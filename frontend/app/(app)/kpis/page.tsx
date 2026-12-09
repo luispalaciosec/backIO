@@ -1,20 +1,12 @@
 'use client';
 import { Suspense, useEffect, useState } from 'react';
+import { BarraContexto, PasoMes } from '@/components/ui/BarraContexto';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { Usuario } from '@backio/shared';
 import { api, ApiError, BACKEND, descargar } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
 import { Alert } from '@/components/ui/Alert';
-import {
-  VistaEquipo,
-  FichaPersona,
-  DetalleKpi,
-  useTableroKpis,
-  mesActual,
-  moverMes,
-  nombreMes,
-  type Seleccion,
-} from '@/components/kpis/Kpis';
+import { VistaEquipo, FichaPersona, DetalleKpi, useTableroKpis, mesActual, type Seleccion } from '@/components/kpis/Kpis';
 import { useAvisosCarga } from '@/lib/useAvisosCarga';
 import { AvisoCarga } from '@/components/ui/AvisoCarga';
 import { USUARIOS_CON_INACTIVOS, conNombrePersona } from '@/lib/personas';
@@ -64,16 +56,8 @@ function Kpis() {
               Así se mide tu trabajo este mes, con tus propias tareas. Abajo está la explicación de cada indicador.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <button className="btn-ghost" onClick={() => ir({ mes: moverMes(mes, -1) })}>
-              ‹
-            </button>
-            <div className="text-sm font-medium w-36 text-center capitalize">{nombreMes(mes)}</div>
-            <button className="btn-ghost" onClick={() => ir({ mes: moverMes(mes, 1) })} disabled={mes >= mesActual()}>
-              ›
-            </button>
-          </div>
         </header>
+        <BarraContexto periodo={<PasoMes mes={mes} />} />
         {error && <Alert tipo="error">{error}</Alert>}
         <AvisoCarga fallos={fallos} />
         {!tablero && !error && <p className="text-sm text-gray-400">Calculando tus KPIs…</p>}
@@ -120,13 +104,6 @@ function Kpis() {
               ))}
             </select>
           )}
-          <button className="btn-ghost" onClick={() => ir({ mes: moverMes(mes, -1) })} title="Mes anterior">
-            ‹
-          </button>
-          <div className="text-sm font-medium w-36 text-center capitalize">{nombreMes(mes)}</div>
-          <button className="btn-ghost" onClick={() => ir({ mes: moverMes(mes, 1) })} title="Mes siguiente" disabled={mes >= mesActual()}>
-            ›
-          </button>
           <button
             type="button"
             className="btn-secondary text-xs"
@@ -141,6 +118,7 @@ function Kpis() {
           </button>
         </div>
       </header>
+      <BarraContexto periodo={<PasoMes mes={mes} />} />
       {error && <Alert tipo="error">{error}</Alert>}
       {tablero && (
         <>

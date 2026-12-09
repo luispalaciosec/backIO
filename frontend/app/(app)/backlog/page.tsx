@@ -1,6 +1,7 @@
 'use client';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { MesaChips } from '@/components/ui/BarraContexto';
 import type { RequerimientoMetricas, Cliente, EstadoOperativo, ActualizarRequerimientoInput, Bitacora } from '@backio/shared';
 import { api, ApiError } from '@/lib/api';
 import { useMe } from '@/lib/useMe';
@@ -235,6 +236,10 @@ function BacklogInner() {
       </header>
 
       <div className="card sticky top-0 z-30 shadow-sm">
+        {/* Barra de mesa (08/12/2026): la misma de las demás pantallas; el resto de filtros sigue en el panel. */}
+        <div className="px-3 pt-2">
+          <MesaChips valor={filtro.mesa} mesas={mesas} onElegir={(id) => setFiltro({ ...filtro, mesa: id, cliente: '' })} />
+        </div>
         <button
           type="button"
           className="w-full flex items-center justify-between gap-3 px-3 py-2 text-sm"
@@ -242,7 +247,6 @@ function BacklogInner() {
         >
           <span className="flex items-center gap-2 flex-wrap">
             <span className="font-medium">{panel ? '▾' : '▸'} Buscar, filtrar y ordenar</span>
-            {filtro.mesa && <Chip>Mesa {mesas.find((m) => m.id === filtro.mesa)?.nombre}</Chip>}
             {filtro.ejecutiva && <Chip>Cuentas de {nombres[filtro.ejecutiva]}</Chip>}
             {filtro.cliente && <Chip>{clientes.find((c) => c.id === filtro.cliente)?.nombre}</Chip>}
             {filtro.owner && <Chip>{nombres[filtro.owner]}</Chip>}
@@ -261,17 +265,6 @@ function BacklogInner() {
         </button>
         {panel && (
           <div className="px-3 pb-3 flex flex-wrap gap-3 items-end border-t border-gray-100 pt-3">
-            <div className="min-w-40">
-              <label className="label">Mesa</label>
-              <select className="input" value={filtro.mesa} onChange={(e) => setFiltro({ ...filtro, mesa: e.target.value, cliente: '' })}>
-                <option value="">Todas</option>
-                {mesas.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.nombre}
-                  </option>
-                ))}
-              </select>
-            </div>
             <div className="min-w-44">
               <label className="label">Ejecutiva de cuenta</label>
               <select

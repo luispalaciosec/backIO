@@ -11,6 +11,7 @@ import { PlanSemana } from './PlanSemana';
 import { BloquesWeekly } from './BloquesWeekly';
 import { AcumuladoWeekly } from './AcumuladoWeekly';
 import { ComoSeCalcula } from '@/components/ui/ComoSeCalcula';
+import { BarraContexto, MesaChips, PasoSemana } from '@/components/ui/BarraContexto';
 import { meServer, puedeEscribir } from '@/lib/me.server';
 import { hoyLocal, nombrePersona } from '@backio/shared';
 import { USUARIOS_CON_INACTIVOS } from '@/lib/personas';
@@ -45,16 +46,18 @@ export default async function WeeklyPage({
   // El weekly es de una mesa: señales, acuerdos y compromisos son los suyos (migración 35). «todas» = toda la agencia.
   const activas = mesas.filter((m) => m.activa);
   // «Mis cuentas»: las cuentas de la ejecutiva, de cualquier mesa. Es para revisar y actuar; los documentos salen por mesa.
-  const cuentas = searchParams.mesa === 'cuentas';
-  const todas = searchParams.mesa === 'todas' || cuentas;
-  const mesa = todas ? null : (activas.find((m) => m.id === searchParams.mesa) ?? activas[0] ?? null);
+  // Sin ?mesa=, la que la persona eligió por última vez en cualquier pantalla (barra de mesa y período, 08/12/2026).
+  const pedida = searchParams.mesa ?? me.mesa_preferida ?? undefined;
+  const cuentas = pedida === 'cuentas';
+  const todas = pedida === 'todas' || cuentas;
+  const mesa = todas ? null : (activas.find((m) => m.id === pedida) ?? activas[0] ?? null);
   // Vistas del weekly (27/11): «Reunión» (por proyecto) y «Acumulado» (todo lo de la semana, con piezas). Cambia la forma,
   // no la medición: las dos salen de la misma regla del cierre del daily.
   const acumulado = searchParams.vista === 'acumulado';
   const vistas = (
     <nav className="inline-flex rounded-md border border-gray-200 bg-white p-0.5 text-sm" aria-label="Vista del weekly">
       {[
-        { id: 'reunion', nombre: 'Reunión', href: `/weekly?mesa=${searchParams.mesa ?? mesa?.id ?? ''}` },
+        { id: 'reunion', nombre: 'Reunión', href: `/weekly?mesa=${pedida ?? mesa?.id ?? ''}` },
         { id: 'acumulado', nombre: 'Acumulado', href: `/weekly?mesa=${mesa?.id ?? activas[0]?.id ?? ''}&vista=acumulado` },
       ].map((v) => (
         <a
@@ -77,18 +80,11 @@ export default async function WeeklyPage({
             <h1 className="text-2xl font-bold">Weekly acumulado · {m?.nombre ?? 'sin mesa'}</h1>
             {vistas}
           </div>
-          <nav className="flex flex-wrap gap-1.5 text-xs" aria-label="Mesa">
-            {activas.map((x) => (
-              <a
-                key={x.id}
-                href={`/weekly?mesa=${x.id}&vista=acumulado`}
-                className={`rounded-full px-3 py-1 border ${m?.id === x.id ? 'bg-brand text-white border-brand' : 'border-gray-300 hover:bg-gray-50'}`}
-              >
-                {x.nombre}
-              </a>
-            ))}
-          </nav>
         </header>
+        <BarraContexto
+          mesa={<MesaChips valor={m?.id ?? ''} mesas={activas} todas={false} />}
+          periodo={<PasoSemana dia={searchParams.dia ?? hoyLocal()} />}
+        />
         {m ? (
           <AcumuladoWeekly key={`${m.id}-${searchParams.dia ?? ''}`} mesaId={m.id} dia={searchParams.dia ?? null} puedePublicar={escribe} />
         ) : (
@@ -168,31 +164,6 @@ export default async function WeeklyPage({
           <p className="text-sm text-gray-500">
             {fecha(semana.fecha_inicio)} – {fecha(semana.fecha_fin)} · agenda generada por el motor de señales
           </p>
-          <nav className="mt-2 flex flex-wrap gap-1.5 text-xs" aria-label="Mesa">
-            {activas.map((m) => (
-              <a
-                key={m.id}
-                href={`/weekly?mesa=${m.id}`}
-                className={`rounded-full px-3 py-1 border ${mesa?.id === m.id ? 'bg-brand text-white border-brand' : 'border-gray-300 hover:bg-gray-50'}`}
-              >
-                {m.nombre}
-              </a>
-            ))}
-            <a
-              href="/weekly?mesa=todas"
-              className={`rounded-full px-3 py-1 border ${todas && !cuentas ? 'bg-brand text-white border-brand' : 'border-gray-300 hover:bg-gray-50'}`}
-            >
-              Toda la agencia
-            </a>
-            {tieneCuentas && (
-              <a
-                href="/weekly?mesa=cuentas"
-                className={`rounded-full px-3 py-1 border ${cuentas ? 'bg-brand text-white border-brand' : 'border-gray-300 hover:bg-gray-50'}`}
-              >
-                Mis cuentas
-              </a>
-            )}
-          </nav>
         </div>
         {cuentas ? (
           <span className="text-xs text-gray-400">Los documentos se generan desde el weekly de cada mesa</span>
@@ -202,6 +173,16 @@ export default async function WeeklyPage({
           <span className="text-xs text-gray-400">Solo lectura · los documentos los genera operaciones</span>
         )}
       </header>
+      <BarraContexto
+        mesa={
+          <MesaChips
+            valor={cuentas ? 'cuentas' : (mesa?.id ?? '')}
+            mesas={activas}
+            extras={tieneCuentas ? [{ id: 'cuentas', nombre: 'Mis cuentas' }] : []}
+          />
+        }
+        periodo={<span className="text-sm font-medium text-gray-700">Semana {semana.numero_iso} · en curso</span>}
+      />
 
       <BloquesWeekly
         semanaId={semana.id}
@@ -215,7 +196,7 @@ export default async function WeeklyPage({
             titulo: 'Proyectos',
             contenido: (
               <ProyectosWeeklyVista
-                key={searchParams.mesa ?? ''}
+                key={pedida ?? ''}
                 datos={agenda}
                 semanaId={semana.id}
                 mesaId={mesa?.id ?? null}

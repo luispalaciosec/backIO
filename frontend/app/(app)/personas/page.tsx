@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { Alert } from '@/components/ui/Alert';
 import { ComoSeCalcula } from '@/components/ui/ComoSeCalcula';
+import { BarraContexto, OpcionesPeriodo } from '@/components/ui/BarraContexto';
 import { iniciales } from '@/lib/format';
 import type { Area } from '@backio/shared';
 import { AREAS, AREA_LABEL } from '@backio/shared';
@@ -231,17 +232,6 @@ export default function PersonasPage() {
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="inline-flex rounded-md border border-gray-200 bg-white p-0.5 text-sm">
-            {(['dia', 'semana', 'mes'] as Periodo[]).map((p) => (
-              <button
-                key={p}
-                onClick={() => setPeriodo(p)}
-                className={`px-3 py-1.5 rounded ${periodo === p ? 'bg-brand text-white' : 'text-gray-600 hover:bg-gray-100'}`}
-              >
-                {p === 'dia' ? 'Hoy' : p === 'semana' ? 'Semana' : 'Mes'}
-              </button>
-            ))}
-          </div>
           <select className="input w-44" value={area} onChange={(e) => setArea(e.target.value as Area | '')}>
             <option value="">Todas las áreas</option>
             {AREAS.map((a) => (
@@ -260,6 +250,19 @@ export default function PersonasPage() {
           </select>
         </div>
       </header>
+      <BarraContexto
+        periodo={
+          <OpcionesPeriodo
+            valor={periodo}
+            opciones={[
+              { id: 'dia', nombre: 'Hoy' },
+              { id: 'semana', nombre: 'Semana' },
+              { id: 'mes', nombre: 'Mes' },
+            ]}
+            onElegir={setPeriodo}
+          />
+        }
+      />
       {error && <Alert tipo="error">{error}</Alert>}
       {totales && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

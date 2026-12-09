@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import type { Mesa } from '@backio/shared';
 import { api, ApiError } from '@/lib/api';
 import { Alert } from '@/components/ui/Alert';
 import { Barras, Kpi, Semaforo } from '@/components/dashboard/Charts';
@@ -10,9 +10,11 @@ import { COLOR_ESTADO } from '@/components/backlog/colores';
 import { useAvisosCarga } from '@/lib/useAvisosCarga';
 import { AvisoCarga } from '@/components/ui/AvisoCarga';
 import { ComoSeCalcula } from '@/components/ui/ComoSeCalcula';
+import { BarraContexto, MesaChips, OpcionesPeriodo, useIrA, useMesaElegida } from '@/components/ui/BarraContexto';
 
 interface Dashboard {
   generado_at: string;
+  ventana_dias?: number;
   mesa: { id: string; nombre: string } | null;
   kpis: Record<string, number>;
   por_cliente: {
@@ -72,22 +74,24 @@ interface Dashboard {
 
 export default function DashboardPage() {
   const [d, setD] = useState<Dashboard | null>(null);
-  const [mesas, setMesas] = useState<Mesa[]>([]);
-  const { fallos, avisar } = useAvisosCarga();
-  const [mesa, setMesa] = useState('');
+  const { fallos } = useAvisosCarga();
+  const sp = useSearchParams();
+  const ir = useIrA();
+  // Barra de mesa y período (08/12/2026): la mesa sale de la dirección o de la preferida; la ventana, de ?dias=.
+  const mesa = useMesaElegida();
+  const dias = (['7', '90'].includes(sp.get('dias') ?? '') ? sp.get('dias') : '30') as '7' | '30' | '90';
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api<{ items: Mesa[] }>('/mesas')
-      .then((r) => setMesas(r.items.filter((m) => m.activa)))
-      .catch(avisar('las mesas'));
-  }, [avisar]);
-  useEffect(() => {
+    if (mesa === null) return;
     setD(null);
-    api<Dashboard>(`/dashboard${mesa ? `?mesa=${mesa}` : ''}`)
+    const q = new URLSearchParams({ dias });
+    if (mesa) q.set('mesa', mesa);
+    api<Dashboard>(`/dashboard?${q.toString()}`)
       .then(setD)
       .catch((e) => setError(e instanceof ApiError ? e.message : 'Error'));
-  }, [mesa]);
+  }, [mesa, dias]);
+  const ventana = `${dias} días`;
 
   if (error) return <Alert tipo="error">{error}</Alert>;
   const k = d?.kpis;
@@ -103,24 +107,30 @@ export default function DashboardPage() {
           <ComoSeCalcula>
             <p>Todo sale del backlog y del timesheet de Basecamp, no de lo que cada quien declara.</p>
             <p>
-              <b>Sin movimiento:</b> tareas activas sin ningún cambio en más de 14 días. <b>A tiempo:</b> entregas de los últimos 30 días
-              hechas hasta su fecha original (y hasta la vigente, después de reprogramar).
+              <b>Sin movimiento:</b> tareas activas sin ningún cambio en más de 14 días. <b>A tiempo:</b> entregas de la ventana elegida (7,
+              30 o 90 días) hechas hasta su fecha original (y hasta la vigente, después de reprogramar).
             </p>
             <p>
               <b>Requiere acción:</b> el arrastre (reprogramadas o vencidas, las más reincidentes primero) y los clientes en rojo o
               amarillo, con el porqué.
             </p>
           </ComoSeCalcula>
-          <select className="input w-52" value={mesa} onChange={(e) => setMesa(e.target.value)}>
-            <option value="">Toda la agencia</option>
-            {mesas.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.nombre}
-              </option>
-            ))}
-          </select>
         </div>
       </header>
+      <BarraContexto
+        mesa={<MesaChips valor={mesa ?? ''} />}
+        periodo={
+          <OpcionesPeriodo
+            valor={dias}
+            opciones={[
+              { id: '7', nombre: '7 días' },
+              { id: '30', nombre: '30 días' },
+              { id: '90', nombre: '90 días' },
+            ]}
+            onElegir={(id) => ir({ dias: id === '30' ? null : id })}
+          />
+        }
+      />
 
       {k && (
         <section aria-label="Resumen" className="grid gap-3 grid-cols-2 lg:grid-cols-5">
@@ -133,7 +143,7 @@ export default function DashboardPage() {
           />
           <Kpi etiqueta="Atrasadas" valor={k.atrasados!} tono={k.atrasados! > 0 ? 'bad' : 'ok'} sub={`de ${k.activos} activas`} />
           <Kpi
-            etiqueta="A tiempo · 30 días"
+            etiqueta={`A tiempo · ${ventana}`}
             valor={
               k.pct_a_tiempo_original_30d === null || k.pct_a_tiempo_original_30d === undefined ? '—' : `${k.pct_a_tiempo_original_30d}%`
             }
@@ -175,7 +185,7 @@ export default function DashboardPage() {
           <summary className="cursor-pointer list-none px-4 py-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
             <span className="font-semibold">
               <span className="inline-block transition-transform group-open:rotate-90 motion-reduce:transition-none">›</span> Producción ·
-              últimos 30 días
+              últimos {ventana}
             </span>
             <span className="text-sm text-gray-500 tabular-nums">
               {k.completados_30d} entregadas · {k.piezas_completadas_30d} piezas · {Math.round(k.horas_30d!)} h de timesheet
@@ -201,7 +211,7 @@ export default function DashboardPage() {
               <Dato
                 etiqueta="Reprogramadas 2 veces o más"
                 valor={k.reprogramados_2mas!}
-                sub={`${k.reprogramaciones_30d ?? 0} reprogramaciones en el mes`}
+                sub={`${k.reprogramaciones_30d ?? 0} reprogramaciones en ${ventana}`}
               />
               <Dato etiqueta="Reprocesos" valor={k.reprocesos_30d ?? 0} sub={`${k.horas_reproceso_30d ?? 0} h de reproceso`} />
               <Dato etiqueta="Bloqueadas" valor={k.bloqueados!} />
@@ -266,7 +276,7 @@ export default function DashboardPage() {
                   <th className="th text-right">Atrasadas</th>
                   <th className="th text-right">Esperan al cliente</th>
                   <th className="th text-right">Días sin movimiento (máx.)</th>
-                  <th className="th text-right" title="Entregadas a tiempo sobre la fecha original, 30 días">
+                  <th className="th text-right" title={`Entregadas a tiempo sobre la fecha original, ${ventana}`}>
                     A tiempo
                   </th>
                 </tr>

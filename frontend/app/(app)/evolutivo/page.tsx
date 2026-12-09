@@ -6,6 +6,7 @@ import { useMe } from '@/lib/useMe';
 import { Alert } from '@/components/ui/Alert';
 import { ComoSeCalcula } from '@/components/ui/ComoSeCalcula';
 import { Icono } from '@/components/ui/Icono';
+import { BarraContexto, MesaChips, PasoMes, useMesaElegida } from '@/components/ui/BarraContexto';
 import { semaforo } from '@backio/shared';
 import { Tarjeta, BarrasDobles, Lineas } from '@/components/informe/Graficas';
 
@@ -96,14 +97,7 @@ interface Evolutivo {
   resumen_anterior: Resumen | null;
 }
 
-const KEY = 'backio:daily:mesa'; // misma mesa recordada que el Daily (preferencia de UI)
 const mesActual = () => new Date(Date.now() - 5 * 3600_000).toISOString().slice(0, 7);
-const moverMes = (m: string, n: number) => {
-  const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + n, 1));
-  return d.toISOString().slice(0, 7);
-};
-const nombreMes = (m: string) =>
-  new Intl.DateTimeFormat('es-EC', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${m}-15T12:00:00Z`));
 const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const diaSemana = (iso: string) =>
   new Intl.DateTimeFormat('es-EC', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
@@ -145,26 +139,16 @@ function EvolutivoVista() {
   const router = useRouter();
   const me = useMe();
   const mes = sp.get('mes') && /^\d{4}-\d{2}$/.test(sp.get('mes')!) ? sp.get('mes')! : mesActual();
-  const [mesa, setMesa] = useState<string>(sp.get('mesa') ?? '');
+  // Barra de mesa y período (08/12/2026): la mesa de la dirección o la preferida; sin ninguna, el backend elige la primera.
+  const mesa = useMesaElegida();
   const [d, setD] = useState<Evolutivo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [abierto, setAbierto] = useState<string | null>(null);
-  useEffect(() => {
-    if (!mesa) {
-      try {
-        setMesa(localStorage.getItem(KEY) ?? '');
-      } catch {
-        /* sin storage */
-      }
-    }
-  }, [mesa]);
   const cargar = () => {
+    if (mesa === null) return;
     setError(null);
     api<Evolutivo>(`/evolutivo?mes=${mes}${mesa ? `&mesa=${mesa}` : ''}`)
-      .then((r) => {
-        setD(r);
-        if (!mesa) setMesa(r.mesa.id);
-      })
+      .then(setD)
       .catch((e) => setError(e instanceof ApiError ? e.message : 'Error'));
   };
   useEffect(() => {
@@ -178,15 +162,6 @@ function EvolutivoVista() {
       else q.set(k, v);
     }
     router.replace(`/evolutivo?${q.toString()}`);
-  };
-  const elegirMesa = (id: string) => {
-    setMesa(id);
-    try {
-      localStorage.setItem(KEY, id);
-    } catch {
-      /* sin storage */
-    }
-    ir({ mesa: id });
   };
   const r = d?.resumen,
     a = d?.resumen_anterior;
@@ -213,35 +188,21 @@ function EvolutivoVista() {
             </ComoSeCalcula>
           </div>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <select className="input w-44" value={d?.mesa.id ?? mesa} onChange={(e) => elegirMesa(e.target.value)}>
-            {(d?.mesas ?? []).map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.nombre}
-              </option>
-            ))}
-          </select>
-          <button className="btn-ghost" onClick={() => ir({ mes: moverMes(mes, -1) })}>
-            ‹
-          </button>
-          <div className="text-sm font-medium w-36 text-center capitalize">{nombreMes(mes)}</div>
-          <button className="btn-ghost" onClick={() => ir({ mes: moverMes(mes, 1) })} disabled={mes >= mesActual()}>
-            ›
-          </button>
-          {d && (
-            <button
-              className="btn-secondary text-xs"
-              onClick={() =>
-                descargar(`/evolutivo/export?mesa=${d.mesa.id}&mes=${mes}`, `evolutivo-${mes}.csv`).catch((e) =>
-                  setError(e instanceof ApiError ? `No se pudo descargar: ${e.message}` : 'No se pudo descargar el CSV'),
-                )
-              }
-            >
-              <Icono nombre="descargar" className="w-4 h-4" /> CSV
-            </button>
-          )}
-        </div>
       </header>
+      <BarraContexto mesa={d && <MesaChips valor={d.mesa.id} mesas={d.mesas} todas={false} />} periodo={<PasoMes mes={mes} />}>
+        {d && (
+          <button
+            className="btn-secondary text-xs"
+            onClick={() =>
+              descargar(`/evolutivo/export?mesa=${d.mesa.id}&mes=${mes}`, `evolutivo-${mes}.csv`).catch((e) =>
+                setError(e instanceof ApiError ? `No se pudo descargar: ${e.message}` : 'No se pudo descargar el CSV'),
+              )
+            }
+          >
+            <Icono nombre="descargar" className="w-4 h-4" /> CSV
+          </button>
+        )}
+      </BarraContexto>
       {error && <Alert tipo="error">{error}</Alert>}
       {!d && !error && <p className="text-sm text-gray-400">Cargando…</p>}
       {d && r && (

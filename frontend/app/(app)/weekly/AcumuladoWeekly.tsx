@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { hoyLocal, sumarDias } from '@backio/shared';
+import { hoyLocal } from '@backio/shared';
 import { api, ApiError } from '@/lib/api';
 import { fecha } from '@/lib/format';
 import { Alert } from '@/components/ui/Alert';
@@ -100,26 +100,15 @@ export function AcumuladoWeekly({ mesaId, dia, puedePublicar }: { mesaId: string
   const r = d.resumen;
   const icono = Object.fromEntries(d.estados.map((e) => [e.estado, e]));
   const actual = d.semana.inicio <= hoyLocal() && hoyLocal() <= d.semana.fin;
-  const ir = (n: number) => `/weekly?mesa=${mesaId}&vista=acumulado&dia=${sumarDias(d.semana.inicio, n)}`;
   const estadosConDatos = d.estados.filter((e) => r.por_estado[e.estado]);
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-sm">
-          <a className="btn-ghost text-sm py-1" href={ir(-7)} aria-label="Semana anterior">
-            ← Anterior
-          </a>
-          <span className="font-medium">
-            {fecha(d.semana.inicio)} – {fecha(d.semana.fin)}
-            {actual && <span className="ml-1.5 text-xs text-sky-700">en curso</span>}
-          </span>
-          {!actual && (
-            <a className="btn-ghost text-sm py-1" href={ir(7)} aria-label="Semana siguiente">
-              Siguiente →
-            </a>
-          )}
-        </div>
+        <span className="text-sm text-gray-600">
+          {fecha(d.semana.inicio)} – {fecha(d.semana.fin)}
+          {actual && <span className="ml-1.5 text-xs text-sky-700">en curso</span>}
+        </span>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           <button type="button" className="btn-secondary text-sm" onClick={() => window.print()}>
             Imprimir

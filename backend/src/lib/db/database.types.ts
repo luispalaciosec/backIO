@@ -3222,6 +3222,7 @@ export type Database = {
           updated_at: string;
           area: string | null;
           fecha_salida: string | null;
+          mesa_preferida: string | null;
           motivo_salida: string | null;
           avisos_mi_dia: boolean;
         };
@@ -3239,6 +3240,7 @@ export type Database = {
           updated_at?: string;
           area?: string | null;
           fecha_salida?: string | null;
+          mesa_preferida?: string | null;
           motivo_salida?: string | null;
           avisos_mi_dia?: boolean;
         };
@@ -3256,6 +3258,7 @@ export type Database = {
           updated_at?: string;
           area?: string | null;
           fecha_salida?: string | null;
+          mesa_preferida?: string | null;
           motivo_salida?: string | null;
           avisos_mi_dia?: boolean;
         };

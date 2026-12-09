@@ -1,16 +1,39 @@
 import { Hono } from 'hono';
 import { requireScope, ctxOf } from '../../lib/auth/middleware';
-import { listUsuarios } from '../../lib/db';
+import { z } from 'zod';
+import { zValidator } from '../../lib/validacion';
+import { getMesa, listUsuarios } from '../../lib/db';
 
 export const usuarios = new Hono();
 
 /** `?incluir=inactivos` suma a quienes ya no tienen acceso (con `activo: false`), para mostrar nombres en la historia. */
 usuarios.get('/', requireScope('read:capacidad'), async (c) => {
   const items = await listUsuarios(ctxOf(c), { incluirInactivos: c.req.query('incluir') === 'inactivos' });
-  return c.json({ items: items.map(({ email: _e, ...u }) => u), total: items.length });
+  return c.json({ items: items.map(({ email: _e, mesa_preferida: _m, ...u }) => u), total: items.length });
 });
 
 usuarios.get('/me', async (c) => {
   const a = c.get('auth');
-  return c.json({ tipo: a.tipo, nombre: a.nombre, rol: a.rol, scopes: a.scopes, tenant_id: a.ctx.tenantId, usuario_id: a.ctx.usuarioId });
+  // Mesa preferida (migración 57): sale de la lista en caché, así /me no suma una consulta por pantalla.
+  const yo = a.ctx.usuarioId ? (await listUsuarios(ctxOf(c))).find((u) => u.id === a.ctx.usuarioId) : undefined;
+  return c.json({
+    tipo: a.tipo,
+    nombre: a.nombre,
+    rol: a.rol,
+    scopes: a.scopes,
+    tenant_id: a.ctx.tenantId,
+    usuario_id: a.ctx.usuarioId,
+    mesa_preferida: yo?.mesa_preferida ?? null,
+  });
+});
+
+/** La mesa que la persona eligió en la barra de mesa y período; las demás pantallas abren en ella. Null = toda la agencia. */
+usuarios.put('/me/mesa', zValidator('json', z.object({ mesa_id: z.string().uuid().nullable() })), async (c) => {
+  const ctx = ctxOf(c);
+  if (!ctx.usuarioId) return c.json({ error: 'Solo una persona tiene mesa preferida' }, 400);
+  const { mesa_id } = c.req.valid('json');
+  if (mesa_id && !(await getMesa(ctx, mesa_id))) return c.json({ error: 'Mesa no encontrada' }, 404);
+  const { error } = await ctx.db.from('usuarios').update({ mesa_preferida: mesa_id }).eq('tenant_id', ctx.tenantId).eq('id', ctx.usuarioId);
+  if (error) return c.json({ error: 'No se pudo guardar la mesa' }, 500);
+  return c.json({ ok: true });
 });

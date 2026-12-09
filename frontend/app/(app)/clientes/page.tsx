@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { BarraContexto, MesaChips } from '@/components/ui/BarraContexto';
 import type { Cliente, Mesa, Usuario } from '@backio/shared';
 import { nombrePersona } from '@backio/shared';
 import { apiServer } from '@/lib/api.server';
@@ -42,7 +43,9 @@ export default async function ClientesPage({ searchParams: spP }: { searchParams
   const esEjecutiva = !!me.usuario_id && reales.some((c) => c.ejecutiva_id === me.usuario_id);
   // Una ejecutiva abre en sus cuentas; «todas» las muestra todas.
   const ejecutiva = sp.ejecutiva === 'todas' ? '' : (sp.ejecutiva ?? (esEjecutiva ? me.usuario_id! : ''));
-  const mesa = sp.mesa ?? '';
+  // Barra de mesa y período (08/12/2026): sin ?mesa=, la preferida de la persona; «todas» = todas las mesas.
+  const pedida = sp.mesa ?? me.mesa_preferida ?? '';
+  const mesa = pedida === 'todas' ? '' : pedida;
   const salud = new Map(dash.por_cliente.map((f) => [f.cliente_id, f]));
   const persona = (id: string | null | undefined) => usuarios.find((u) => u.id === id);
   const ejecutivas = [...new Set(reales.map((c) => c.ejecutiva_id).filter((x): x is string => !!x))]
@@ -63,7 +66,7 @@ export default async function ClientesPage({ searchParams: spP }: { searchParams
     const q = new URLSearchParams();
     const m = cambios.mesa ?? mesa;
     const e = cambios.ejecutiva ?? (ejecutiva || (esEjecutiva ? 'todas' : ''));
-    if (m) q.set('mesa', m);
+    q.set('mesa', m || 'todas');
     if (e) q.set('ejecutiva', e);
     return `/clientes${q.size ? `?${q}` : ''}`;
   };
@@ -72,40 +75,28 @@ export default async function ClientesPage({ searchParams: spP }: { searchParams
 
   return (
     <div className="space-y-4">
-      <header className="space-y-3">
-        <div>
-          <h1 className="text-2xl font-bold">Clientes</h1>
-          <p className="text-sm text-gray-500">Salud de cada cuenta, quién la lleva y en qué mesa se produce.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {esEjecutiva && (
-            <Link href={href({ ejecutiva: me.usuario_id! })} className={chip(ejecutiva === me.usuario_id)}>
-              Mis cuentas
-            </Link>
-          )}
-          <Link href={href({ ejecutiva: 'todas' })} className={chip(!ejecutiva)}>
-            Todas
-          </Link>
-          {ejecutivas
-            .filter((u) => u.id !== me.usuario_id)
-            .map((u) => (
-              <Link key={u.id} href={href({ ejecutiva: u.id })} className={chip(ejecutiva === u.id)}>
-                {nombrePersona(u)}
-              </Link>
-            ))}
-          <span className="mx-2 h-5 border-l border-gray-200" />
-          <Link href={href({ mesa: '' })} className={chip(!mesa)}>
-            Todas las mesas
-          </Link>
-          {mesas
-            .filter((m) => m.activa)
-            .map((m) => (
-              <Link key={m.id} href={href({ mesa: m.id })} className={chip(mesa === m.id)}>
-                {m.nombre}
-              </Link>
-            ))}
-        </div>
+      <header>
+        <h1 className="text-2xl font-bold">Clientes</h1>
+        <p className="text-sm text-gray-500">Salud de cada cuenta, quién la lleva y en qué mesa se produce.</p>
       </header>
+      <BarraContexto mesa={<MesaChips valor={mesa} mesas={mesas.filter((m) => m.activa)} todas="Todas las mesas" />} />
+      <div className="flex flex-wrap items-center gap-2" aria-label="Ejecutiva">
+        {esEjecutiva && (
+          <Link href={href({ ejecutiva: me.usuario_id! })} className={chip(ejecutiva === me.usuario_id)}>
+            Mis cuentas
+          </Link>
+        )}
+        <Link href={href({ ejecutiva: 'todas' })} className={chip(!ejecutiva)}>
+          Todas
+        </Link>
+        {ejecutivas
+          .filter((u) => u.id !== me.usuario_id)
+          .map((u) => (
+            <Link key={u.id} href={href({ ejecutiva: u.id })} className={chip(ejecutiva === u.id)}>
+              {nombrePersona(u)}
+            </Link>
+          ))}
+      </div>
 
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">

@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { CampoOrden, Dir } from '@/lib/orden';
+import { leerMesaPreferida } from '@/lib/mesaPreferida';
 
 export type Vista = 'tabla' | 'kanban';
 
@@ -31,7 +32,7 @@ export function useFiltrosBacklog() {
         owner: src.owner ?? '',
         estado: src.estado ?? '',
         proyecto: src.proyecto ?? '',
-        mesa: src.mesa ?? '',
+        mesa: src.mesa === 'todas' ? '' : (src.mesa ?? ''),
         ejecutiva: src.ejecutiva ?? '',
         planificacion: src.planificacion ?? '',
         q: src.q ?? '',
@@ -39,6 +40,8 @@ export function useFiltrosBacklog() {
       },
       orden: { campo: (src.orden as CampoOrden) || 'fecha_entrega', dir: (src.dir as Dir) || 'asc' },
       vista: (src.vista === 'kanban' ? 'kanban' : 'tabla') as Vista,
+      // Sin mesa en la dirección ni en los filtros guardados: la preferida de la persona (barra de mesa, 08/12/2026).
+      mesaPendiente: src.mesa === undefined,
     };
   };
   const inicial = useRef(leerInicial());
@@ -46,11 +49,22 @@ export function useFiltrosBacklog() {
   const [filtro, setFiltro] = useState(inicial.current.filtro);
   const [orden, setOrden] = useState<{ campo: CampoOrden; dir: Dir }>(inicial.current.orden);
   useEffect(() => {
+    if (!inicial.current.mesaPendiente) return;
+    let vivo = true;
+    void leerMesaPreferida().then((m) => {
+      if (vivo && m) setFiltro((f) => (f.mesa ? f : { ...f, mesa: m }));
+    });
+    return () => {
+      vivo = false;
+    };
+  }, []);
+  useEffect(() => {
     const q: Record<string, string> = {};
     for (const [k, v] of Object.entries(filtro)) {
       if (k === 'activos') {
         if (!v) q.activos = '0';
-      } else if (v) q[k] = String(v);
+      } else if (k === 'mesa') q.mesa = v ? String(v) : 'todas';
+      else if (v) q[k] = String(v);
     }
     if (orden.campo !== 'fecha_entrega') q.orden = orden.campo;
     if (orden.dir !== 'asc') q.dir = orden.dir;
@@ -58,7 +72,9 @@ export function useFiltrosBacklog() {
     const qs = new URLSearchParams(q).toString();
     router.replace(qs ? `/backlog?${qs}` : '/backlog', { scroll: false });
     try {
-      localStorage.setItem('backio:backlog:filtros', JSON.stringify(q));
+      // La mesa no se guarda aquí: al volver sin dirección manda la mesa preferida del perfil.
+      const { mesa: _mesa, ...sinMesa } = q;
+      localStorage.setItem('backio:backlog:filtros', JSON.stringify(sinMesa));
     } catch {
       /* ignore */
     }

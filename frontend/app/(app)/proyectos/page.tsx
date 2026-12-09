@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { BarraContexto, MesaChips, useMesaElegida } from '@/components/ui/BarraContexto';
 import type { Proyecto, Cliente, Mesa, Usuario } from '@backio/shared';
 import { api, ApiError } from '@/lib/api';
 import { AvanceBar } from '@/components/ui/AvanceBar';
@@ -39,7 +40,9 @@ export default function ProyectosPage() {
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
-  const [f, setF] = useState({ q: '', cliente: '', estado: '', mesa: '', ejecutiva: '', portal: '', activos: true });
+  const [f, setF] = useState({ q: '', cliente: '', estado: '', ejecutiva: '', portal: '', activos: true });
+  // Barra de mesa (08/12/2026): la mesa vive en la dirección o en la preferida, igual que en las demás pantallas.
+  const mesa = useMesaElegida() ?? '';
   const [orden, setOrden] = useState<Orden>('entrega');
   const [dir, setDir] = useState<'asc' | 'desc'>('asc');
   const [vista, setVista] = useState<'tarjetas' | 'lista'>('tarjetas');
@@ -71,7 +74,7 @@ export default function ProyectosPage() {
       if (f.activos && (p.estado === 'completado' || p.estado === 'cancelado')) return false;
       if (f.cliente && p.cliente_id !== f.cliente) return false;
       if (f.estado && p.estado !== f.estado) return false;
-      if (f.mesa && (p.mesa_id ?? mesaDeCliente[p.cliente_id]) !== f.mesa) return false;
+      if (mesa && (p.mesa_id ?? mesaDeCliente[p.cliente_id]) !== mesa) return false;
       if (f.ejecutiva && p.owner_ejecutiva !== f.ejecutiva) return false;
       if (f.portal === 'activo' && !p.portal_activo) return false;
       if (f.portal === 'inactivo' && p.portal_activo) return false;
@@ -102,7 +105,7 @@ export default function ProyectosPage() {
         kb = key(b);
       return (ka < kb ? -1 : ka > kb ? 1 : 0) * m;
     });
-  }, [items, f, orden, dir, mesaDeCliente]);
+  }, [items, f, mesa, orden, dir, mesaDeCliente]);
 
   const resumen = useMemo(
     () => ({
@@ -146,6 +149,7 @@ export default function ProyectosPage() {
           </Link>
         </div>
       </header>
+      <BarraContexto mesa={<MesaChips valor={mesa} mesas={mesas.length ? mesas.filter((m) => m.activa) : undefined} />} />
 
       <div className="card">
         <button
@@ -157,7 +161,6 @@ export default function ProyectosPage() {
             <span className="font-medium">{panel ? '▾' : '▸'} Buscar, filtrar y ordenar</span>
             {f.q && <Chip>“{f.q}”</Chip>}
             {f.cliente && <Chip>{clientes.find((c) => c.id === f.cliente)?.nombre}</Chip>}
-            {f.mesa && <Chip>{mesas.find((m) => m.id === f.mesa)?.nombre}</Chip>}
             {f.ejecutiva && <Chip>{nombreU(f.ejecutiva)}</Chip>}
             {f.estado && <Chip>{ESTADO_LABEL[f.estado]}</Chip>}
             {f.portal && <Chip>portal {f.portal}</Chip>}
@@ -188,17 +191,6 @@ export default function ProyectosPage() {
                 {clientes.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.nombre}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="min-w-36">
-              <label className="label">Mesa</label>
-              <select className="input" value={f.mesa} onChange={(e) => setF({ ...f, mesa: e.target.value })}>
-                <option value="">Todas</option>
-                {mesas.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.nombre}
                   </option>
                 ))}
               </select>
@@ -280,7 +272,7 @@ export default function ProyectosPage() {
                 type="button"
                 className="ml-auto link-action text-xs"
                 onClick={() => {
-                  setF({ q: '', cliente: '', estado: '', mesa: '', ejecutiva: '', portal: '', activos: true });
+                  setF({ q: '', cliente: '', estado: '', ejecutiva: '', portal: '', activos: true });
                   setOrden('entrega');
                   setDir('asc');
                 }}

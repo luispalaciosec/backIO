@@ -125,6 +125,8 @@ export interface Arrastre {
 
 export interface Dashboard {
   generado_at: string;
+  /** Días que miden los campos `_30d` (7, 30 o 90). */
+  ventana_dias: number;
   mesa: { id: string; nombre: string } | null;
   kpis: DashboardKpis;
   por_cliente: FilaCliente[];
@@ -139,10 +141,15 @@ export interface Dashboard {
 const dias = (a: string, b: string) =>
   Math.round((new Date(`${b}T12:00:00Z`).getTime() - new Date(`${a}T12:00:00Z`).getTime()) / 86_400_000);
 
-export async function buildDashboard(ctx: DbCtx, mesaId?: string | null): Promise<Dashboard> {
+/** Ventanas que puede elegir el dashboard (barra de mesa y período, 08/12/2026). Los campos `_30d` se llaman así por
+ * compatibilidad, pero miden la ventana elegida (`ventana_dias`). */
+export const VENTANAS_DASHBOARD = [7, 30, 90] as const;
+
+export async function buildDashboard(ctx: DbCtx, mesaId?: string | null, ventanaDias = 30): Promise<Dashboard> {
   const hoy = hoyLocal();
   const lunes = lunesDe(hoy);
-  const hace30 = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  const ventana = (VENTANAS_DASHBOARD as readonly number[]).includes(ventanaDias) ? ventanaDias : 30;
+  const hace30 = new Date(Date.now() - ventana * 86_400_000).toISOString();
   const hace56 = new Date(Date.now() - 56 * 86_400_000).toISOString();
   // La salud de cada cliente mira las entregas de 90 días (saludCliente, igual que la ficha del cliente).
   const hace90 = new Date(Date.now() - SALUD_DIAS_ENTREGAS * 86_400_000).toISOString();
@@ -169,7 +176,7 @@ export async function buildDashboard(ctx: DbCtx, mesaId?: string | null): Promis
   const completados90 = completadosTodos.filter((r) => !prueba.has(r.cliente_id));
   const completados56 = completados90.filter((r) => r.completado_at && r.completado_at >= hace56);
   const huerfanosPend = await contarHuerfanosPendientes(ctx);
-  const completados30 = completados56.filter((r) => r.completado_at && r.completado_at >= hace30);
+  const completados30 = completados90.filter((r) => r.completado_at && r.completado_at >= hace30);
   // Reprogramaciones/reprocesos 30d acotados al alcance (por requerimiento visible en activos o completados).
   const reqIdsAlcance = new Set([...activos, ...completados90].map((r) => r.id));
   const reqPorId = new Map([...activos, ...completados90].map((r) => [r.id, r]));
@@ -368,6 +375,7 @@ export async function buildDashboard(ctx: DbCtx, mesaId?: string | null): Promis
 
   return {
     generado_at: new Date().toISOString(),
+    ventana_dias: ventana,
     mesa: mesa ? { id: mesa.id, nombre: mesa.nombre } : null,
     kpis,
     por_cliente,

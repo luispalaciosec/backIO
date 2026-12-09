@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ComoSeCalcula } from '@/components/ui/ComoSeCalcula';
+import { BarraContexto, PasoMes } from '@/components/ui/BarraContexto';
 import { Fragment } from 'react';
 import type { RentabilidadMes } from '@backio/shared';
 import { hoyLocal } from '@backio/shared';
@@ -11,10 +12,6 @@ export const dynamic = 'force-dynamic';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const nombreMes = (mes: string) => `${MESES[Number(mes.slice(5, 7)) - 1]} ${mes.slice(0, 4)}`;
-const sumarMeses = (mes: string, n: number) => {
-  const [a, m] = mes.split('-').map(Number) as [number, number];
-  return new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 7);
-};
 
 const quien = (personas: RentabilidadMes['clientes'][number]['personas']) =>
   personas
@@ -58,19 +55,12 @@ export default async function RentabilidadPage({ searchParams: spP }: { searchPa
           </div>
         </div>
         <nav className="flex items-center gap-2 text-sm">
-          <Link className="btn-secondary text-xs" href={`/rentabilidad?mes=${sumarMeses(mes, -1)}`}>
-            ← {nombreMes(sumarMeses(mes, -1))}
-          </Link>
-          {mes < actual && (
-            <Link className="btn-secondary text-xs" href={`/rentabilidad?mes=${sumarMeses(mes, 1)}`}>
-              {nombreMes(sumarMeses(mes, 1))} →
-            </Link>
-          )}
           <Link className="btn-primary text-xs" href="/rentabilidad/costos">
             Sueldos y fees
           </Link>
         </nav>
       </header>
+      <BarraContexto periodo={<PasoMes mes={mes} />} />
 
       <section className="grid gap-3 sm:grid-cols-3">
         {[
