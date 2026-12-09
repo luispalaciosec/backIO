@@ -431,6 +431,32 @@ export async function detectarBoardsMesa(
   return { daily, weekly, boards };
 }
 
+export interface MensajeElegible {
+  id: number;
+  asunto: string;
+  creado: string;
+  autor: string | null;
+  url: string;
+  tablero: string;
+}
+
+/**
+ * Mensajes recientes de los tableros del proyecto de la mesa, con la cuenta de Basecamp de quien publica (ve lo mismo
+ * que vería en Basecamp). Primero el tablero del weekly/status. Solo metadatos; el asunto no se guarda (D1c).
+ */
+export async function mensajesDeMesa(ctx: DbCtx, mesa: Mesa): Promise<MensajeElegible[]> {
+  if (!mesa.basecamp_project_id) throw new Error(`La mesa ${mesa.nombre} no tiene proyecto de Basecamp`);
+  const bc = await BasecampClient.forActor(ctx);
+  const dock = await bc.getDock(mesa.basecamp_project_id);
+  const boards = dock
+    .filter((d) => d.name === 'message_board' && d.enabled)
+    .sort((a, b) => Number(/weekly|semanal|status/i.test(b.title)) - Number(/weekly|semanal|status/i.test(a.title)));
+  const listas = await Promise.all(
+    boards.map(async (b) => (await bc.listMessagesSafe(mesa.basecamp_project_id as number, b.id)).map((m) => ({ ...m, tablero: b.title }))),
+  );
+  return listas.flat();
+}
+
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 

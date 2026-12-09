@@ -97,6 +97,10 @@ proyecto (`lib/basecamp/importar.ts`) y el cliente lo ve en su portal. Es el nom
 una conversación, y el portal necesita uno. Consecuencia para el equipo: en Basecamp, las listas se nombran como las
 vería el cliente.
 
+**Excepción D1c (aprobada por gerencia, 08/12/2026).** Al publicar el acumulado del weekly, el selector muestra el
+**asunto, la fecha y el autor** de los mensajes recientes del proyecto de la mesa (`listMessagesSafe`). Se leen con la
+cuenta de quien publica, se muestran solo a él y **no se guardan**; nunca entran el cuerpo ni los comentarios.
+
 ### Defensa 2 — Visibilidad heredada, monotónica (lógica)
 
 `visible_cliente` se hereda de `plantilla_tareas.visible_cliente_default`.

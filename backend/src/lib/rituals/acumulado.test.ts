@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { semaforo } from '@backio/shared';
-import { armarAcumulado, estadoEnSemana, mensajeDeEnlace, SIN_EQUIPO } from './acumulado';
+import { armarAcumulado, estadoEnSemana, mensajeDeEnlace, mensajeSugerido, SIN_EQUIPO } from './acumulado';
 import type { TareaEvo } from '../evolutivo';
 
 const SEMANA = { inicio: '2026-11-09', fin: '2026-11-15' };
@@ -153,5 +153,24 @@ describe('enlace del mensaje de Basecamp', () => {
     });
     expect(mensajeDeEnlace('https://3.basecamp.com/4186385/buckets/41904747/todos/1')).toBeNull();
     expect(mensajeDeEnlace('https://evil.com/4186385/buckets/1/messages/2')).toBeNull();
+  });
+});
+
+describe('mensaje sugerido para comentar el acumulado', () => {
+  const m = (id: number, asunto: string, creado: string, tablero = 'Status semanal') => ({ id, asunto, creado, tablero });
+  it('elige el status de esta semana, no el de la anterior ni otro mensaje', () => {
+    const lista = [
+      m(1, 'Status Semanal 23/11', '2026-11-23T13:00:00Z'),
+      m(2, 'Status Semanal 30/11', '2026-11-30T13:00:00Z'),
+      m(3, 'Aviso feriado', '2026-12-02T15:00:00Z'),
+      m(4, 'Apertura del día', '2026-12-03T13:00:00Z', 'Daily'),
+    ];
+    expect(mensajeSugerido(lista, '2026-11-30')).toBe(2);
+  });
+  it('sin mensaje con «status», el más reciente del tablero del weekly', () => {
+    expect(mensajeSugerido([m(5, 'Plan', '2026-12-01T10:00:00Z'), m(6, 'Otro', '2026-12-02T10:00:00Z')], '2026-11-30')).toBe(6);
+  });
+  it('si no hay nada de esta semana, no sugiere', () => {
+    expect(mensajeSugerido([m(1, 'Status Semanal', '2026-11-23T13:00:00Z')], '2026-11-30')).toBeNull();
   });
 });

@@ -395,8 +395,10 @@ agrupada por ejecutiva sin configurar nada; sin ejecutiva, va en «Sin equipo».
 sale por equipo → persona → tarea. Una tarea con dos responsables aparece en la lista de cada uno (la otra persona como «con
 ayuda de»), pero cuenta una vez en los totales del equipo.
 
-**Publicar:** se pega el enlace de un mensaje de Basecamp del proyecto de la mesa (por ejemplo, el status de la semana), se
-ve la vista previa y el acumulado se publica como **comentario** en ese mensaje, a nombre de quien lo publica. Si ya se
+**Publicar:** se elige de una lista el mensaje de Basecamp del proyecto de la mesa donde va el comentario. La lista trae
+los mensajes recientes de los tableros del proyecto (primero el del weekly o status), vistos con la cuenta de Basecamp de
+quien publica, y viene elegido el Status Semanal de esa semana si existe. Si Basecamp no responde, se puede pegar el
+enlace. Al elegir el mensaje se ve la vista previa y el acumulado se publica como **comentario** en ese mensaje, a nombre de quien lo publica. Si ya se
 publicó esa semana, pide confirmar antes de publicarlo de nuevo. Se puede ver cualquier semana anterior y se puede imprimir.
 
 **Límite conocido:** en una semana pasada, «revisión del cliente» y «ajustes» se leen del estado actual de la tarea, no del

@@ -240,6 +240,31 @@ export class BasecampClient {
     return p.dock.map((d) => ({ name: d.name, title: d.title, id: d.id, enabled: d.enabled }));
   }
 
+  /**
+   * Mensajes recientes de un tablero, para elegir dónde comentar el acumulado. SOLO id, asunto, fecha, autor y enlace:
+   * nunca el cuerpo ni los comentarios. El asunto se muestra en el selector y no se guarda (excepción D1c, 08/12/2026).
+   */
+  async listMessagesSafe(
+    projectId: number,
+    boardId: number,
+  ): Promise<{ id: number; asunto: string; creado: string; autor: string | null; url: string }[]> {
+    const raw = await this.requestAll<{
+      id: number;
+      subject?: string | null;
+      title?: string | null;
+      created_at: string;
+      creator?: { name?: string | null } | null;
+      app_url: string;
+    }>(`/buckets/${projectId}/message_boards/${boardId}/messages.json`, 1);
+    return raw.map((m) => ({
+      id: m.id,
+      asunto: (m.subject ?? m.title ?? '').slice(0, 200),
+      creado: m.created_at,
+      autor: m.creator?.name ?? null,
+      url: m.app_url,
+    }));
+  }
+
   /** Listas de to-dos del proyecto: solo id y nombre (para reutilizar por nombre). */
   /**
    * Todas las listas activas del proyecto, con todas sus páginas. Antes se pedía solo la primera página (15 listas):

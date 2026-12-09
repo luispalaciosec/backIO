@@ -52,6 +52,7 @@ import {
   cuerpoAcumulado,
   cuerpoAgregado,
   cuerpoDaily,
+  mensajesDeMesa,
   personasDelProyectoDaily,
   publicarActaEnBasecamp,
   publicarDailyEnBasecamp,
@@ -63,7 +64,8 @@ import { armarDailyMensaje, DailySinResponsable } from '../../lib/ia/daily';
 import { narrarWeekly, renderWeeklyIA } from '../../lib/ia/weekly';
 import { fotoDaily, semanaDe } from '../../lib/evolutivo';
 import { acumuladoDeMesa } from '../../lib/rituals/acumulado_datos';
-import { mensajeDeEnlace } from '../../lib/rituals/acumulado';
+import { mensajeDeEnlace, mensajeSugerido } from '../../lib/rituals/acumulado';
+import { BasecampSinConectar } from '../../lib/basecamp/client';
 import { acumuladoPublicado } from '../../lib/db/evolutivo';
 import { listAgregadosDaily, listPublicacionesDaily } from '../../lib/db/evolutivo';
 import { conCandado } from '../../lib/candado';
@@ -88,6 +90,21 @@ semanas.get('/acumulado', requireScope('read:senales'), async (c) => {
   const semana = semanaPedida(c.req.query('dia'));
   const [acumulado, publicado] = await Promise.all([acumuladoDeMesa(ctx, mesa, semana), acumuladoPublicado(ctx, mesa.id, semana.inicio)]);
   return c.json({ ...acumulado, mesa: { id: mesa.id, nombre: mesa.nombre }, publicado });
+});
+
+/** Mensajes del proyecto de Basecamp de la mesa para elegir dónde va el comentario, con el sugerido de la semana. */
+semanas.get('/acumulado/mensajes', requireScope('write:actas'), async (c) => {
+  const ctx = ctxOf(c);
+  const mesa = await getMesa(ctx, c.req.query('mesa') ?? '');
+  if (!mesa) return c.json({ error: 'Elige una mesa' }, 400);
+  if (!mesa.basecamp_project_id) return c.json({ error: `La mesa ${mesa.nombre} no tiene proyecto de Basecamp` }, 422);
+  try {
+    const mensajes = await mensajesDeMesa(ctx, mesa);
+    return c.json({ mensajes, sugerido: mensajeSugerido(mensajes, semanaPedida(c.req.query('dia')).inicio) });
+  } catch (err) {
+    if (err instanceof BasecampSinConectar) return c.json({ error: err.message }, 422);
+    throw err;
+  }
 });
 
 const CUERPO_ACUMULADO = z.object({

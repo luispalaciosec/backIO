@@ -184,3 +184,19 @@ export function mensajeDeEnlace(url: string): { proyecto: number; mensaje: numbe
   const m = /^https:\/\/3\.basecamp\.com\/\d+\/buckets\/(\d+)\/messages\/(\d+)/.exec(url.trim());
   return m ? { proyecto: Number(m[1]), mensaje: Number(m[2]) } : null;
 }
+
+/**
+ * Mensaje que se sugiere para comentar el acumulado: el más reciente del tablero de status creado desde el lunes de la
+ * semana (el Status Semanal); si no hay, el más reciente de ese tablero desde el lunes; si no, null y se elige a mano.
+ * `mensajes` viene con el tablero del weekly primero (mensajesDeMesa).
+ */
+export function mensajeSugerido(
+  mensajes: { id: number; asunto: string; creado: string; tablero: string }[],
+  inicioSemana: string,
+): number | null {
+  const desde = mensajes.filter((m) => m.creado.slice(0, 10) >= inicioSemana);
+  const recientes = (xs: typeof desde) => [...xs].sort((a, b) => b.creado.localeCompare(a.creado));
+  const tableroStatus = desde.filter((m) => /weekly|semanal|status/i.test(m.tablero));
+  const status = recientes(tableroStatus.length ? tableroStatus : desde);
+  return (status.find((m) => /status|semanal|weekly/i.test(m.asunto)) ?? status[0])?.id ?? null;
+}

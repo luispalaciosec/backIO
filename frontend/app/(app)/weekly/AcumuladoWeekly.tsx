@@ -9,6 +9,14 @@ import { ComoSeCalcula } from '@/components/ui/ComoSeCalcula';
 
 type Estado = 'terminada' | 'revision' | 'ajustes' | 'no_cumplida' | 'nueva' | 'en_curso';
 type Color = 'verde' | 'amarillo' | 'rojo';
+interface MensajeBc {
+  id: number;
+  asunto: string;
+  creado: string;
+  autor: string | null;
+  url: string;
+  tablero: string;
+}
 interface Conteo {
   total: number;
   piezas: number;
@@ -294,18 +302,50 @@ function Publicar({
   const [html, setHtml] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; texto: string; url?: string } | null>(null);
-  const cuerpo = (otraVez = false) => ({ mesa_id: mesaId, dia, mensaje_url: url.trim(), otra_vez: otraVez });
-  async function verPrevia() {
+  const [mensajes, setMensajes] = useState<MensajeBc[] | null>(null);
+  const [errorLista, setErrorLista] = useState<string | null>(null);
+  const [pegar, setPegar] = useState(false);
+  const cuerpo = (otraVez = false, enlace = url) => ({ mesa_id: mesaId, dia, mensaje_url: enlace.trim(), otra_vez: otraVez });
+  async function verPrevia(enlace = url) {
     setBusy(true);
     setMsg(null);
     try {
-      const r = await api<{ html: string }>('/semanas/acumulado/vista-previa', { method: 'POST', json: cuerpo() });
+      const r = await api<{ html: string }>('/semanas/acumulado/vista-previa', { method: 'POST', json: cuerpo(false, enlace) });
       setHtml(r.html);
     } catch (e) {
       setMsg({ ok: false, texto: e instanceof ApiError ? e.message : 'No se pudo armar la vista previa' });
     }
     setBusy(false);
   }
+  function elegir(enlace: string) {
+    setUrl(enlace);
+    setHtml(null);
+    if (enlace) void verPrevia(enlace);
+  }
+  // Al abrir: los mensajes del proyecto de la mesa y, si hay, el Status Semanal de esta semana ya elegido.
+  useEffect(() => {
+    if (!abierto || mensajes) return;
+    let vivo = true;
+    api<{ mensajes: MensajeBc[]; sugerido: number | null }>(
+      `/semanas/acumulado/mensajes?mesa=${encodeURIComponent(mesaId)}&dia=${encodeURIComponent(dia)}`,
+    )
+      .then((r) => {
+        if (!vivo) return;
+        setMensajes(r.mensajes);
+        const sug = r.mensajes.find((m) => m.id === r.sugerido);
+        if (sug && !url) elegir(sug.url);
+      })
+      .catch((e) => {
+        if (!vivo) return;
+        setErrorLista(e instanceof ApiError ? e.message : 'No se pudieron traer los mensajes de Basecamp');
+        setPegar(true);
+      });
+    return () => {
+      vivo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abierto]);
+  const tableros = mensajes ? [...new Set(mensajes.map((m) => m.tablero))] : [];
   async function publicar() {
     setBusy(true);
     try {
@@ -360,24 +400,59 @@ function Publicar({
           >
             <div className="px-5 py-4 border-b border-gray-200 space-y-2">
               <div className="font-semibold">Publicar el acumulado como comentario</div>
-              <label className="label" htmlFor="mensaje-url">
-                Enlace del mensaje de Basecamp donde va el comentario (por ejemplo, el Status Semanal del lunes)
+              <label className="label" htmlFor="mensaje-bc">
+                Mensaje de Basecamp donde va el comentario
               </label>
-              <div className="flex gap-2">
-                <input
-                  id="mensaje-url"
-                  className="input flex-1"
-                  placeholder="https://3.basecamp.com/…/buckets/…/messages/…"
-                  value={url}
-                  onChange={(e) => {
-                    setUrl(e.target.value);
-                    setHtml(null);
-                  }}
-                />
-                <button type="button" className="btn-secondary" disabled={busy || !url.trim()} onClick={verPrevia}>
-                  {busy && !html ? 'Armando…' : 'Vista previa'}
-                </button>
-              </div>
+              {!pegar ? (
+                <div className="flex gap-2 items-center">
+                  <select
+                    id="mensaje-bc"
+                    className="input flex-1"
+                    disabled={!mensajes || busy}
+                    value={url}
+                    onChange={(e) => elegir(e.target.value)}
+                  >
+                    <option value="">{mensajes ? 'Elige el mensaje…' : 'Trayendo los mensajes de Basecamp…'}</option>
+                    {tableros.map((t) => (
+                      <optgroup key={t} label={t}>
+                        {mensajes!
+                          .filter((m) => m.tablero === t)
+                          .map((m) => (
+                            <option key={m.id} value={m.url}>
+                              {m.asunto || 'Sin asunto'} · {fecha(m.creado.slice(0, 10))}
+                              {m.autor ? ` · ${m.autor}` : ''}
+                            </option>
+                          ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                  <button type="button" className="btn-ghost text-xs" onClick={() => setPegar(true)}>
+                    Pegar enlace
+                  </button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <input
+                    id="mensaje-bc"
+                    className="input flex-1"
+                    placeholder="https://3.basecamp.com/…/buckets/…/messages/…"
+                    value={url}
+                    onChange={(e) => {
+                      setUrl(e.target.value);
+                      setHtml(null);
+                    }}
+                  />
+                  <button type="button" className="btn-secondary" disabled={busy || !url.trim()} onClick={() => verPrevia()}>
+                    {busy && !html ? 'Armando…' : 'Vista previa'}
+                  </button>
+                  {mensajes && (
+                    <button type="button" className="btn-ghost text-xs" onClick={() => setPegar(false)}>
+                      Elegir de la lista
+                    </button>
+                  )}
+                </div>
+              )}
+              {errorLista && <p className="text-xs text-red-600">{errorLista} Puedes pegar el enlace del mensaje.</p>}
               <p className="text-xs text-gray-500">Sale a tu nombre y avisa a quienes siguen ese mensaje.</p>
             </div>
             {html ? (
@@ -389,7 +464,7 @@ function Publicar({
               />
             ) : (
               <p className="p-5 text-sm text-gray-500 flex-1">
-                Pega el enlace y pulsa «Vista previa» para ver el comentario antes de publicarlo.
+                {busy ? 'Armando la vista previa…' : 'Elige el mensaje para ver el comentario antes de publicarlo.'}
               </p>
             )}
             {msg && !msg.ok && <p className="px-5 pb-2 text-sm text-red-600">{msg.texto}</p>}
