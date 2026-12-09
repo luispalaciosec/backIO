@@ -163,7 +163,7 @@ function Paso({
       <button type="button" className={flecha} onClick={anterior} aria-label={`${unidad} anterior`}>
         ←
       </button>
-      <span className="min-w-[9.5rem] text-center text-sm font-medium capitalize tabular-nums" aria-live="polite">
+      <span className="min-w-[9.5rem] text-center text-sm font-medium tabular-nums" aria-live="polite">
         {etiqueta}
       </span>
       <button type="button" className={flecha} onClick={() => siguiente?.()} disabled={!siguiente} aria-label={`${unidad} siguiente`}>
@@ -183,8 +183,10 @@ export function moverMes(mes: string, n: number): string {
   const d = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)) - 1 + n, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
-const nombreMes = (mes: string) =>
-  new Intl.DateTimeFormat('es-EC', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${mes}-15T12:00:00Z`));
+const nombreMes = (mes: string) => {
+  const t = new Intl.DateTimeFormat('es-EC', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${mes}-15T12:00:00Z`));
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
 
 /** Mes (YYYY-MM) en `?<param>=`; sin parámetro, el mes actual. No pasa del mes actual. */
 export function PasoMes({ mes, param = 'mes' }: { mes: string; param?: string }) {
