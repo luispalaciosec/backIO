@@ -102,3 +102,9 @@ export async function setAvisosMiDia(ctx: DbCtx, usuarioId: string, correo: bool
     .eq('id', usuarioId);
   throwIf(error);
 }
+
+/** Mesa preferida de la persona (barra de mesa y período, migración 57). Null = toda la agencia. */
+export async function guardarMesaPreferida(ctx: DbCtx, usuarioId: string, mesaId: string | null): Promise<void> {
+  const { error } = await ctx.db.from('usuarios').update({ mesa_preferida: mesaId }).eq('tenant_id', ctx.tenantId).eq('id', usuarioId);
+  throwIf(error);
+}

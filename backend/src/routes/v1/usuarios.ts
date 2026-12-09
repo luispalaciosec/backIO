@@ -3,6 +3,7 @@ import { requireScope, ctxOf } from '../../lib/auth/middleware';
 import { z } from 'zod';
 import { zValidator } from '../../lib/validacion';
 import { getMesa, listUsuarios } from '../../lib/db';
+import { guardarMesaPreferida } from '../../lib/db/usuarios';
 
 export const usuarios = new Hono();
 
@@ -33,7 +34,6 @@ usuarios.put('/me/mesa', zValidator('json', z.object({ mesa_id: z.string().uuid(
   if (!ctx.usuarioId) return c.json({ error: 'Solo una persona tiene mesa preferida' }, 400);
   const { mesa_id } = c.req.valid('json');
   if (mesa_id && !(await getMesa(ctx, mesa_id))) return c.json({ error: 'Mesa no encontrada' }, 404);
-  const { error } = await ctx.db.from('usuarios').update({ mesa_preferida: mesa_id }).eq('tenant_id', ctx.tenantId).eq('id', ctx.usuarioId);
-  if (error) return c.json({ error: 'No se pudo guardar la mesa' }, 500);
+  await guardarMesaPreferida(ctx, ctx.usuarioId, mesa_id);
   return c.json({ ok: true });
 });
