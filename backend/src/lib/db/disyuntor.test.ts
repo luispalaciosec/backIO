@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { baseEnPausa, fetchConDisyuntor, reiniciarDisyuntor } from './disyuntor';
+import { baseEnPausa, caidaDesdeMs, fetchConDisyuntor, reiniciarDisyuntor } from './disyuntor';
 
 const REST = 'https://x.supabase.co/rest/v1/requerimientos?select=id';
 const AUTH = 'https://x.supabase.co/auth/v1/user';
@@ -35,6 +35,23 @@ describe('disyuntor de la base', () => {
     await f(REST);
     await f(AUTH);
     expect(base).toHaveBeenCalledTimes(1);
+  });
+
+  it('recuerda desde cuándo está caída (para la guardia) y lo olvida al volver', async () => {
+    let caida = true;
+    const base = vi.fn(async () => (caida ? sinPool() : ok()));
+    const f = fetchConDisyuntor(base);
+    expect(caidaDesdeMs()).toBe(0);
+    await f(REST);
+    const desde = caidaDesdeMs();
+    expect(desde).toBeGreaterThan(0);
+    vi.advanceTimersByTime(16_000);
+    await f(REST); // la prueba falla: sigue la misma caída
+    expect(caidaDesdeMs()).toBe(desde);
+    caida = false;
+    vi.advanceTimersByTime(31_000);
+    await f(REST);
+    expect(caidaDesdeMs()).toBe(0);
   });
 
   it('un error de red en una consulta también abre el circuito', async () => {

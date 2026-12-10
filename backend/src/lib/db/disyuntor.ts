@@ -20,6 +20,8 @@ let abiertoHasta = 0;
 let pausaMs = PAUSA_MIN_MS;
 let pruebaEnCurso = false;
 let pruebaDesde = 0;
+/** Desde cuándo la base no responde (0 = responde). Lo mira la guardia (lib/guardia_base.ts) para avisar y reiniciar. */
+let caidaDesde = 0;
 /** Una prueba que no responde en este tiempo se da por fallida (18/11: una prueba colgada durante el reinicio de
  * Supabase dejó el circuito abierto con la base ya sana). */
 const PRUEBA_MAX_MS = 15_000;
@@ -31,8 +33,14 @@ export function baseEnPausa(ahora = Date.now()): boolean {
   return ahora < abiertoHasta || (pruebaEnCurso && !pruebaColgada(ahora));
 }
 
+/** Momento (ms) en que la base dejó de responder, o 0 si responde. */
+export function caidaDesdeMs(): number {
+  return caidaDesde;
+}
+
 /** Solo para tests. */
 export function reiniciarDisyuntor(): void {
+  caidaDesde = 0;
   abiertoHasta = 0;
   pausaMs = PAUSA_MIN_MS;
   pruebaEnCurso = false;
@@ -49,6 +57,7 @@ function respuestaCaida(detalle = 'La base no responde (disyuntor abierto)'): Re
 
 function abrir(): void {
   const primera = abiertoHasta === 0 || Date.now() - abiertoHasta > PAUSA_MAX_MS;
+  if (!caidaDesde) caidaDesde = Date.now();
   abiertoHasta = Date.now() + pausaMs;
   log.error(`[db] la base no responde; pausa de ${pausaMs / 1000} s sin consultas${primera ? '' : ' (otra vez)'}`);
   pausaMs = Math.min(pausaMs * 2, PAUSA_MAX_MS);
@@ -56,6 +65,7 @@ function abrir(): void {
 
 function cerrar(): void {
   if (pausaMs !== PAUSA_MIN_MS) log.info('[db] la base volvió a responder');
+  caidaDesde = 0;
   abiertoHasta = 0;
   pausaMs = PAUSA_MIN_MS;
 }

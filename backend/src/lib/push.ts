@@ -12,7 +12,7 @@
 import { sendNotification } from 'web-push';
 import { env, frontendOrigins } from '../config/env';
 import { log } from './logger';
-import { borrarSuscripcionVencida, leerConfigPush, marcarEnvio, suscripcionesDe } from './db/push';
+import { borrarSuscripcionVencida, leerConfigPush, marcarEnvio, suscripcionesDe, type SuscripcionPush } from './db/push';
 
 export const TIPOS_PUSH = {
   daily_publicado: 'El daily de su mesa está publicado: para que lo revisen',
@@ -61,6 +61,54 @@ function urlIcono(icono: string | null): string {
   return /^https:\/\//.test(i) ? i : `${base}${i.startsWith('/') ? i : `/${i}`}`;
 }
 
+type Destino = Pick<SuscripcionPush, 'id' | 'endpoint' | 'p256dh' | 'auth'>;
+
+/**
+ * Envía el aviso a esos dispositivos sin tocar la base: lo usa también la guardia cuando la base está caída
+ * (lib/guardia_base.ts). Devuelve los que salieron y los vencidos (404/410), que borra quien llama si puede.
+ */
+export async function mandarPush(
+  subs: Destino[],
+  tag: string,
+  aviso: AvisoPush,
+  icono: string | null = null,
+  urgency: 'normal' | 'high' = 'normal',
+): Promise<{ ok: string[]; vencidas: string[] }> {
+  const ok: string[] = [];
+  const vencidas: string[] = [];
+  if (!pushConfigurado() || !subs.length) return { ok, vencidas };
+  const e = env();
+  const vapid = {
+    subject: e.VAPID_SUBJECT || frontendOrigins()[0] || 'https://backio.vercel.app',
+    publicKey: e.VAPID_PUBLIC_KEY!,
+    privateKey: e.VAPID_PRIVATE_KEY!,
+  };
+  const payload = JSON.stringify({
+    titulo: aviso.titulo.slice(0, 120),
+    cuerpo: aviso.cuerpo.slice(0, 240),
+    url: aviso.ruta?.startsWith('/') ? aviso.ruta : '/mi-dia',
+    icono: urlIcono(icono),
+    tag,
+  });
+  await Promise.all(
+    subs.map(async (s) => {
+      try {
+        await sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, {
+          TTL: 4 * 3600,
+          vapidDetails: vapid,
+          urgency,
+        });
+        ok.push(s.id);
+      } catch (err) {
+        const codigo = (err as { statusCode?: number }).statusCode;
+        if (codigo === 404 || codigo === 410) vencidas.push(s.id);
+        else log.warn('[push] no salió un aviso', { tag, codigo, error: err instanceof Error ? err.message : String(err) });
+      }
+    }),
+  );
+  return { ok, vencidas };
+}
+
 /**
  * Envía un aviso a los dispositivos de esas personas. No lanza errores: un aviso que no sale no debe tumbar lo que lo
  * originó. `forzar` (solo para «Probar en este dispositivo») ignora el horario y la configuración.
@@ -80,37 +128,9 @@ export async function enviarPush(
     if (!opts.forzar && tipo !== 'prueba' && config.tipos[tipo] === false) return { enviados: 0, motivo: 'apagado' };
     const subs = await suscripcionesDe(tenantId, [...new Set(usuarioIds)]);
     if (!subs.length) return { enviados: 0 };
-    const e = env();
-    const vapid = {
-      subject: e.VAPID_SUBJECT || frontendOrigins()[0] || 'https://backio.vercel.app',
-      publicKey: e.VAPID_PUBLIC_KEY!,
-      privateKey: e.VAPID_PRIVATE_KEY!,
-    };
-    const payload = JSON.stringify({
-      titulo: aviso.titulo.slice(0, 120),
-      cuerpo: aviso.cuerpo.slice(0, 240),
-      url: aviso.ruta?.startsWith('/') ? aviso.ruta : '/mi-dia',
-      icono: urlIcono(config.icono),
-      tag: tipo,
-    });
-    const ok: string[] = [];
-    await Promise.all(
-      subs.map(async (s) => {
-        try {
-          await sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, {
-            TTL: 4 * 3600,
-            vapidDetails: vapid,
-            urgency: 'normal',
-          });
-          ok.push(s.id);
-        } catch (err) {
-          const codigo = (err as { statusCode?: number }).statusCode;
-          // 404/410: el dispositivo ya no existe (desinstalaron o quitaron el permiso). Se borra.
-          if (codigo === 404 || codigo === 410) await borrarSuscripcionVencida(s.id);
-          else log.warn('[push] no salió un aviso', { tipo, codigo, error: err instanceof Error ? err.message : String(err) });
-        }
-      }),
-    );
+    const { ok, vencidas } = await mandarPush(subs, tipo, aviso, config.icono);
+    // 404/410: el dispositivo ya no existe (desinstalaron o quitaron el permiso). Se borra.
+    for (const id of vencidas) await borrarSuscripcionVencida(id);
     await marcarEnvio(ok);
     return { enviados: ok.length };
   } catch (err) {

@@ -2,6 +2,7 @@ import { serve } from '@hono/node-server';
 import { env } from './config/env';
 import { createApp } from './app';
 import { startScheduler } from './lib/scheduler';
+import { startGuardia } from './lib/guardia_base';
 import { log } from './lib/logger';
 import { iniciarSentry } from './lib/sentry';
 
@@ -17,4 +18,5 @@ const port = Number(process.env.PORT) || env().BACKEND_PORT;
 serve({ fetch: app.fetch, port, hostname: '0.0.0.0' }, () => {
   log.info(`BackIO backend escuchando en http://0.0.0.0:${port}`);
   startScheduler();
+  startGuardia();
 });

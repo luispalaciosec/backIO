@@ -159,6 +159,28 @@ cada pantalla abierta y cada tarea esperaban hasta un minuto y lo volvían a int
 ocupaba las conexiones que la base necesitaba para recuperarse. Las pestañas de BackIO en segundo plano ya no consultan
 la campana ni el daily hasta que se vuelven a mirar.
 
+#### Guardia de la base (desde el 10/12/2026)
+
+El 09/12/2026 la base estuvo 13 horas sin responder de noche y nadie se enteró: el backend lo sabía, pero solo lo
+anotaba en sus registros. Desde entonces una guardia en el backend actúa sola:
+
+| Tiempo sin responder | Qué hace |
+|---|---|
+| 5 min | Correo y aviso push a las personas admin (a cualquier hora) y a los correos de `ALERTA_CORREOS` |
+| 10 min | Reinicia el proyecto de Supabase con la API de administración y avisa |
+| cada 20 min más | Vuelve a reiniciar, hasta 3 veces |
+| después del 3.º reinicio | Avisa que no se recupera sola: hay que revisar Supabase y, si sigue, abrir un ticket |
+| al volver | Avisa cuánto duró |
+
+- **Destinatarios.** Los correos y dispositivos de las personas admin se recuerdan mientras la base responde, porque
+  cuando está caída no se pueden leer. `ALERTA_CORREOS` (en Railway, separados por coma) cubre el caso de un backend
+  que arrancó con la base ya caída.
+- **Reinicio.** Necesita `SUPABASE_ACCESS_TOKEN` en Railway: un token personal de Supabase (Account → Access Tokens) de
+  una cuenta con acceso al proyecto. Sin él, la guardia solo avisa y, a la hora, recuerda que hay que reiniciar a mano.
+  Al arrancar, el log dice `[guardia] activa · reinicio automático sí|no`.
+- **Si se cae Railway** la guardia no puede avisar. Para eso está el monitor externo: revisa
+  `https://backiobackend-production.up.railway.app/health` cada 5 minutos desde fuera y avisa por correo.
+
 ### Todos ven «Credenciales inválidas» al mismo tiempo
 
 Si le pasa a todo el equipo a la vez y Supabase está sano, revisa el log del backend: cada rechazo dice el motivo

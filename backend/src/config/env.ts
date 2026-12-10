@@ -33,6 +33,11 @@ const schema = z.object({
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().optional(),
   SENTRY_DSN: z.string().url().optional(), // sin DSN no se envía nada a Sentry
+  // Guardia de la base (lib/guardia_base.ts). Token personal de Supabase (Account → Access Tokens) para reiniciar el
+  // proyecto solo si la base no responde; sin él, solo avisa. ALERTA_CORREOS: a quién avisar aunque la base no conteste
+  // (separados por coma); se suman a las personas admin que la guardia recuerda mientras la base responde.
+  SUPABASE_ACCESS_TOKEN: z.string().optional(),
+  ALERTA_CORREOS: z.string().optional(),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
 });
 
