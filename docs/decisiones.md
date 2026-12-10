@@ -125,7 +125,7 @@ mezcle datos entre organizaciones.
 | Errores a **Sentry sin datos personales** ni del cliente | Ver los errores sin exponer información | 11/10/2026 |
 | La documentación (`/docs`) se abre **solo con sesión iniciada** en BackIO; sin sesión, lleva al login y vuelve a la página pedida. Sigue sin secretos, vulnerabilidades abiertas ni nombres de clientes o personas | Es información interna de la agencia: no tiene por qué verla cualquiera con el enlace | 03/12/2026 · Gerencia |
 | La documentación es **escrita a mano**, sin wikis generados por IA, y se publica en `backio.vercel.app/docs` (pública, fuera de buscadores), después de cerrar los pendientes de seguridad | La documentación es la fuente de verdad: tiene que ser exacta. Publicarla junto a la app evita montar otra plataforma | 11/10/2026 · Gerencia |
-| **Guardia de la base**: si la base no responde 5 min se avisa por correo y push a admin; a los 10 min el backend reinicia el proyecto de Supabase (hasta 3 veces, cada 20 min); un monitor externo vigila al backend | La caída del 09/12/2026 duró 13 horas de noche sin que nadie se enterara; reiniciar es lo que la resolvió las tres veces (10/12/2026, Gerencia) |
+| — | **Guardia de la base**: si la base no responde 5 min se avisa por correo y push a admin; a los 10 min el backend reinicia el proyecto de Supabase (hasta 3 veces, cada 20 min); un monitor externo vigila al backend | La caída del 09/12/2026 duró 13 horas de noche sin que nadie se enterara; reiniciar es lo que la resolvió las tres veces | 10/12/2026 · Gerencia |
 
 El detalle de las decisiones de seguridad está en [Seguridad](./18-seguridad.md) y en
 [Endurecimiento tras la auditoría](./endurecimiento.md).
