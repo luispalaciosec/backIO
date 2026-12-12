@@ -53,6 +53,117 @@ body {
   }
 }
 
+/* En pantallas táctiles los botones miden al menos 44 px de alto (WCAG 2.5.5); con mouse quedan como siempre. */
+@media (pointer: coarse) {
+  .btn,
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost,
+  .btn-danger,
+  .btn-success {
+    min-height: 2.75rem;
+  }
+}
+
+/*
+ * Tabla que en el celular se lee como tarjetas (10/12/2026). En escritorio no cambia nada: todo vive bajo la media query.
+ * Bajo 768 px se oculta el encabezado y cada fila pasa a ser una tarjeta; cada celda muestra su columna con
+ * `data-label` («Total 8»); una celda vacía no se muestra. Clases de celda:
+ *   ta-titulo  → nombre de la fila, arriba y en negrita
+ *   ta-lado    → va en la línea del título, a la derecha (p. ej. el cumplimiento)
+ *   ta-chip    → dato corto que se acomoda en línea con otros (p. ej. los conteos por estado)
+ *   ta-oculta  → no hace falta en el celular
+ * Se usa media query y no container query a propósito: tablas angostas de escritorio (paneles laterales) deben quedar
+ * como están.
+ */
+@media (width < 768px) {
+  .tabla-apilable,
+  .tabla-apilable tbody,
+  .tabla-apilable tfoot {
+    display: block;
+  }
+  .tabla-apilable thead {
+    display: none;
+  }
+  .tabla-apilable tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.375rem 1rem;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid theme('colors.gray.100');
+  }
+  .tabla-apilable tr:first-child {
+    border-top: 0;
+  }
+  /* Corte de línea tras la cabecera (ícono, título y dato al lado): los datos empiezan siempre en la línea siguiente. */
+  .tabla-apilable tr::after {
+    content: '';
+    flex-basis: 100%;
+    order: -1;
+    height: 0;
+  }
+  .tabla-apilable td,
+  .tabla-apilable th {
+    display: flex;
+    flex: 1 1 100%;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: end;
+    font-size: 0.875rem;
+    text-transform: none;
+    letter-spacing: normal;
+    min-width: 0;
+  }
+  .tabla-apilable td[data-label]::before,
+  .tabla-apilable th[data-label]::before {
+    content: attr(data-label);
+    color: theme('colors.gray.500');
+    font-weight: 400;
+    text-align: start;
+  }
+  .tabla-apilable .ta-titulo {
+    order: -2;
+    flex: 1 1 0;
+    justify-content: flex-start;
+    text-align: start;
+    font-weight: 600;
+    color: theme('colors.gray.900');
+  }
+  /* Ícono o semáforo que va antes del título. */
+  .tabla-apilable .ta-icono {
+    order: -3;
+    flex: 0 0 auto;
+  }
+  .tabla-apilable .ta-lado {
+    order: -1;
+    flex: 0 0 auto;
+    gap: 0.375rem;
+  }
+  .tabla-apilable .ta-chip {
+    flex: 0 0 auto;
+    justify-content: flex-start;
+    gap: 0.25rem;
+  }
+  /* Fila de detalle que sigue a la anterior (p. ej. «en riesgo»): misma tarjeta, a todo el ancho. */
+  .tabla-apilable tr.ta-continua {
+    border-top: 0;
+    padding-top: 0;
+  }
+  .tabla-apilable .ta-bloque {
+    display: block;
+    text-align: start;
+  }
+  .tabla-apilable td:empty,
+  .tabla-apilable .ta-oculta,
+  .tabla-apilable .hidden {
+    display: none;
+  }
+}
+
 /* Barra de scroll siempre visible en el tablero del backlog (macOS la oculta y la tabla parece cortada). */
 .tablero::-webkit-scrollbar {
   height: 12px;

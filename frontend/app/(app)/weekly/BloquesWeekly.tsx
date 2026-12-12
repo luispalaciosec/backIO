@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 
 interface ResultadoSemana {
@@ -34,6 +34,11 @@ export function BloquesWeekly({
   const [reunion, setReunion] = useState(false);
   const [i, setI] = useState(0);
   const [marcador, setMarcador] = useState<Marcador | null>(null);
+  // En el celular los bloques van en una fila que se desliza: el actual se mantiene a la vista.
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    navRef.current?.querySelector('[aria-current="step"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [i, reunion]);
   const total = bloques.length + 1; // El último paso son los acuerdos de la sesión.
 
   useEffect(() => {
@@ -86,14 +91,19 @@ export function BloquesWeekly({
 
   const a = marcador?.actual;
   return (
-    <div className="fixed inset-0 z-40 bg-gray-50 flex flex-col">
-      <div className="bg-white border-b border-gray-200 px-6 py-3 flex flex-wrap items-center gap-x-6 gap-y-2">
-        <nav className="flex flex-wrap gap-1 text-sm flex-1" aria-label="Bloques de la agenda">
+    // z-50: por encima de la barra de navegación del celular (z-40).
+    <div className="fixed inset-0 z-50 bg-gray-50 flex flex-col">
+      <div className="bg-white border-b border-gray-200 px-4 md:px-6 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] flex flex-wrap items-center gap-x-6 gap-y-2">
+        <nav
+          ref={navRef}
+          className="flex flex-wrap gap-1 text-sm flex-1 max-md:order-last max-md:basis-full max-md:flex-nowrap max-md:overflow-x-auto max-md:-mx-4 max-md:px-4"
+          aria-label="Bloques de la agenda"
+        >
           {[...bloques.map((b) => b.titulo), 'Acuerdos'].map((t, n) => (
             <button
               key={t}
               aria-current={n === i ? 'step' : undefined}
-              className={`rounded-full px-3 py-1 ${n === i ? 'bg-brand text-white font-medium' : 'text-gray-600 hover:bg-gray-100'}`}
+              className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 max-md:py-2 ${n === i ? 'bg-brand text-white font-medium' : 'text-gray-600 hover:bg-gray-100'}`}
               onClick={() => setI(n)}
             >
               {n + 1}. {t}
@@ -101,7 +111,7 @@ export function BloquesWeekly({
           ))}
         </nav>
         {a && (
-          <div className="text-sm tabular-nums flex flex-wrap gap-4">
+          <div className="text-sm tabular-nums flex flex-wrap gap-x-4 gap-y-1 max-md:flex-1">
             <span>
               Semana: <b>{a.pct === null ? `${marcador!.ya_completadas} de ${marcador!.compromiso}` : `${a.pct} %`}</b>
             </span>
@@ -110,11 +120,11 @@ export function BloquesWeekly({
             {marcador!.racha > 0 && <span>Racha: {marcador!.racha}</span>}
           </div>
         )}
-        <button className="btn-ghost text-sm" onClick={() => setReunion(false)}>
+        <button className="btn-ghost text-sm max-md:ml-auto" onClick={() => setReunion(false)}>
           Salir
         </button>
       </div>
-      <div className="flex-1 overflow-auto p-6 text-base">
+      <div className="flex-1 overflow-auto p-4 md:p-6 text-base">
         <div className="mx-auto max-w-5xl">
           {bloques.map((b, n) => (
             <div key={b.titulo} className={n === i ? '' : 'hidden'}>
@@ -124,14 +134,14 @@ export function BloquesWeekly({
           <div className={i === bloques.length ? 'max-w-xl space-y-4' : 'hidden'}>{lateral}</div>
         </div>
       </div>
-      <div className="bg-white border-t border-gray-200 px-6 py-3 flex justify-between">
-        <button className="btn-secondary" disabled={i === 0} onClick={() => setI(i - 1)}>
+      <div className="bg-white border-t border-gray-200 px-4 md:px-6 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex justify-between gap-3">
+        <button className="btn-secondary max-md:min-h-11" disabled={i === 0} onClick={() => setI(i - 1)}>
           ← Anterior
         </button>
         <span className="text-sm text-gray-500 self-center">
           {i + 1} de {total}
         </span>
-        <button className="btn-primary" disabled={i === total - 1} onClick={() => setI(i + 1)}>
+        <button className="btn-primary max-md:min-h-11" disabled={i === total - 1} onClick={() => setI(i + 1)}>
           Siguiente →
         </button>
       </div>

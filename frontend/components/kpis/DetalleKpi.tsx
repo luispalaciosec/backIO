@@ -139,14 +139,14 @@ export function DetalleKpi({
             {tareas && tareas.length === 0 && <p className="text-sm text-gray-400">No hay tareas en este periodo.</p>}
             {tareas && tareas.length > 0 && (
               <div className="max-h-64 overflow-auto rounded-md border border-gray-200">
-                <table className="w-full text-xs">
+                <table className="tabla-apilable w-full text-xs">
                   <tbody>
                     {[...fuera, ...enA].map((t) => (
                       <tr key={t.id} className="border-b border-gray-100">
-                        <td className="px-2 py-1 w-6">
+                        <td className="px-2 py-1 w-6 ta-icono">
                           {t.cuenta_en_a ? <span className="text-emerald-600">✓</span> : <span className="text-red-600">✗</span>}
                         </td>
-                        <td className="px-2 py-1">
+                        <td className="px-2 py-1 ta-titulo ta-bloque">
                           {t.titulo}
                           {t.basecamp_url && (
                             <a
@@ -160,9 +160,9 @@ export function DetalleKpi({
                           )}
                           {t.nota && <span className="ml-1 text-amber-700">· {t.nota}</span>}
                         </td>
-                        <td className="px-2 py-1 text-gray-500">{t.cliente}</td>
-                        <td className="px-2 py-1 text-gray-500">{t.responsables}</td>
-                        <td className="px-2 py-1 text-gray-500 whitespace-nowrap">{fecha(diaLocal(t.fecha))}</td>
+                        <td className="px-2 py-1 text-gray-500 ta-chip">{t.cliente}</td>
+                        <td className="px-2 py-1 text-gray-500 ta-chip">{t.responsables}</td>
+                        <td className="px-2 py-1 text-gray-500 whitespace-nowrap ta-lado">{fecha(diaLocal(t.fecha))}</td>
                       </tr>
                     ))}
                   </tbody>

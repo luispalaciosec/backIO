@@ -171,7 +171,7 @@ export function AcumuladoWeekly({ mesaId, dia, puedePublicar }: { mesaId: string
               <Cumplimiento c={e} />
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="tabla-apilable w-full text-sm">
                 <thead>
                   <tr>
                     <th className="th">Persona</th>
@@ -189,15 +189,24 @@ export function AcumuladoWeekly({ mesaId, dia, puedePublicar }: { mesaId: string
                 <tbody>
                   {e.personas.map((p) => (
                     <tr key={p.usuario_id} className="border-t border-gray-100">
-                      <td className="td font-medium">{p.nombre}</td>
+                      <td className="td font-medium ta-titulo">{p.nombre}</td>
                       {d.estados.map((s) => (
-                        <td key={s.estado} className="td text-center tabular-nums text-gray-700">
+                        <td
+                          key={s.estado}
+                          className="td text-center tabular-nums text-gray-700 ta-chip"
+                          data-label={s.icono}
+                          title={s.etiqueta}
+                        >
                           {p.por_estado[s.estado] || <span className="text-gray-300">0</span>}
                         </td>
                       ))}
-                      <td className="td text-center tabular-nums font-semibold">{p.total}</td>
-                      <td className="td text-center tabular-nums">{p.piezas}</td>
-                      <td className="td text-center">
+                      <td className="td text-center tabular-nums font-semibold ta-chip" data-label="Total">
+                        {p.total}
+                      </td>
+                      <td className="td text-center tabular-nums ta-chip" data-label="Piezas">
+                        {p.piezas}
+                      </td>
+                      <td className="td text-center ta-lado">
                         <Cumplimiento c={p} />
                       </td>
                     </tr>

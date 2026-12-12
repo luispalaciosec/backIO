@@ -98,7 +98,7 @@ export default async function RentabilidadPage({ searchParams: spP }: { searchPa
       )}
 
       <section className="card overflow-x-auto">
-        <table className="w-full">
+        <table className="tabla-apilable w-full">
           <thead>
             <tr>
               <th className="th">Cliente</th>
@@ -117,48 +117,80 @@ export default async function RentabilidadPage({ searchParams: spP }: { searchPa
             {r.clientes.map((c) => (
               <Fragment key={c.cliente_id}>
                 <tr>
-                  <td className="td">
-                    <Link href={`/clientes/${c.cliente_id}`} className="hover:underline">
-                      {c.cliente}
-                    </Link>
-                    {c.marcas?.length ? (
-                      <span className="block text-xs text-gray-500">Un fee por {c.marcas.length} marcas: el margen es de todas juntas</span>
-                    ) : null}
+                  <td className="td ta-titulo">
+                    <span>
+                      <Link href={`/clientes/${c.cliente_id}`} className="hover:underline">
+                        {c.cliente}
+                      </Link>
+                      {c.marcas?.length ? (
+                        <span className="block text-xs font-normal text-gray-500">
+                          Un fee por {c.marcas.length} marcas: el margen es de todas juntas
+                        </span>
+                      ) : null}
+                    </span>
                   </td>
-                  <td className="td text-right tabular-nums">{dinero(c.fee)}</td>
-                  <td className="td text-right tabular-nums">{dinero(c.costo)}</td>
-                  <td className={`td text-right tabular-nums font-semibold ${c.margen !== null && c.margen < 0 ? 'text-red-600' : ''}`}>
+                  <td className="td text-right tabular-nums ta-chip" data-label="Fee">
+                    {dinero(c.fee)}
+                  </td>
+                  <td className="td text-right tabular-nums ta-chip" data-label="Costo">
+                    {dinero(c.costo)}
+                  </td>
+                  <td
+                    className={`td text-right tabular-nums font-semibold ta-chip ${c.margen !== null && c.margen < 0 ? 'text-red-600' : ''}`}
+                    data-label="Margen"
+                  >
                     {dinero(c.margen)}
                   </td>
-                  <td className={`td text-right tabular-nums ${c.margen_pct !== null && c.margen_pct < 20 ? 'text-amber-700' : ''}`}>
+                  <td
+                    className={`td text-right tabular-nums ta-lado ${c.margen_pct !== null && c.margen_pct < 20 ? 'text-amber-700' : ''}`}
+                  >
                     {c.margen_pct === null ? '—' : `${c.margen_pct} %`}
                   </td>
-                  <td className="td text-right tabular-nums">{Math.round(c.horas)}</td>
-                  <td className="td text-right tabular-nums">{c.horas_reunion ? Math.round(c.horas_reunion) : '—'}</td>
-                  <td className="td text-xs text-gray-500">{quien(c.personas)}</td>
+                  <td className="td text-right tabular-nums ta-chip" data-label="Horas">
+                    {Math.round(c.horas)}
+                  </td>
+                  <td className="td text-right tabular-nums ta-chip" data-label="En reuniones">
+                    {c.horas_reunion ? Math.round(c.horas_reunion) : '—'}
+                  </td>
+                  <td className="td text-xs text-gray-500" data-label="Quién">
+                    {quien(c.personas)}
+                  </td>
                 </tr>
                 {/* Las marcas, debajo de su empresa: cuánto cuesta y cuánto trabajo se lleva cada una. */}
                 {c.marcas?.map((m) => (
-                  <tr key={m.cliente_id} className="text-sm text-gray-600">
-                    <td className="td pl-8">
-                      <Link href={`/clientes/${m.cliente_id}`} className="hover:underline">
-                        {m.cliente}
-                      </Link>
+                  <tr key={m.cliente_id} className="text-sm text-gray-600 ta-continua">
+                    <td className="td pl-8 ta-titulo">
+                      <span>
+                        <span aria-hidden className="md:hidden">
+                          ↳{' '}
+                        </span>
+                        <Link href={`/clientes/${m.cliente_id}`} className="hover:underline">
+                          {m.cliente}
+                        </Link>
+                      </span>
                     </td>
-                    <td className="td text-right text-gray-400">incluido</td>
-                    <td className="td text-right tabular-nums">{dinero(m.costo)}</td>
-                    <td className="td text-right text-gray-400">—</td>
-                    <td className="td text-right text-gray-400">—</td>
-                    <td className="td text-right tabular-nums">{Math.round(m.horas)}</td>
-                    <td className="td text-right tabular-nums">{m.horas_reunion ? Math.round(m.horas_reunion) : '—'}</td>
-                    <td className="td text-xs text-gray-500">{quien(m.personas)}</td>
+                    <td className="td text-right text-gray-400 ta-oculta">incluido</td>
+                    <td className="td text-right tabular-nums ta-chip" data-label="Costo">
+                      {dinero(m.costo)}
+                    </td>
+                    <td className="td text-right text-gray-400 ta-oculta">—</td>
+                    <td className="td text-right text-gray-400 ta-oculta">—</td>
+                    <td className="td text-right tabular-nums ta-chip" data-label="Horas">
+                      {Math.round(m.horas)}
+                    </td>
+                    <td className="td text-right tabular-nums ta-chip" data-label="En reuniones">
+                      {m.horas_reunion ? Math.round(m.horas_reunion) : '—'}
+                    </td>
+                    <td className="td text-xs text-gray-500" data-label="Quién">
+                      {quien(m.personas)}
+                    </td>
                   </tr>
                 ))}
               </Fragment>
             ))}
             {r.clientes.length === 0 && (
               <tr>
-                <td className="td text-gray-400" colSpan={8}>
+                <td className="td text-gray-400 ta-bloque" colSpan={8}>
                   Sin fees ni sueldos cargados para este mes. Cárgalos en «Sueldos y fees».
                 </td>
               </tr>

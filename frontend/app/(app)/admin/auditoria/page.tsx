@@ -162,7 +162,7 @@ export default function AuditoriaPage() {
         </div>
       )}
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm min-w-[900px]">
+        <table className="tabla-apilable w-full text-sm md:min-w-[900px]">
           <thead>
             <tr>
               <th className="th">Fecha</th>
@@ -182,8 +182,8 @@ export default function AuditoriaPage() {
                   className={`hover:bg-gray-50 cursor-pointer ${esError(e) ? 'bg-red-50/40' : ''}`}
                   onClick={() => setAbierto(e)}
                 >
-                  <td className="td whitespace-nowrap text-gray-600">{fecha(e.created_at)}</td>
-                  <td className="td">
+                  <td className="td whitespace-nowrap text-gray-600 ta-lado">{fecha(e.created_at)}</td>
+                  <td className="td ta-chip ta-bloque">
                     {u ? (
                       <>
                         <div className="font-medium">{u.nombre}</div>
@@ -195,14 +195,16 @@ export default function AuditoriaPage() {
                       <span className="text-xs text-gray-400">sistema</span>
                     )}
                   </td>
-                  <td className="td">
+                  <td className="td ta-titulo">
                     <code className={`text-xs ${esError(e) ? 'text-red-700' : ''}`}>{e.accion}</code>
                   </td>
-                  <td className="td">
-                    {e.entidad} {e.entidad_id && <code className="text-xs text-gray-500">{e.entidad_id.slice(0, 8)}</code>}
+                  <td className="td ta-chip">
+                    <span>
+                      {e.entidad} {e.entidad_id && <code className="text-xs text-gray-500">{e.entidad_id.slice(0, 8)}</code>}
+                    </span>
                   </td>
-                  <td className="td text-xs text-gray-500">{e.origen}</td>
-                  <td className="td text-right">
+                  <td className="td text-xs text-gray-500 ta-chip">{e.origen}</td>
+                  <td className="td text-right ta-oculta">
                     <span className="link-action text-xs">detalle</span>
                   </td>
                 </tr>
@@ -210,7 +212,7 @@ export default function AuditoriaPage() {
             })}
             {r && r.items.length === 0 && (
               <tr>
-                <td className="td text-gray-400" colSpan={6}>
+                <td className="td text-gray-400 ta-bloque" colSpan={6}>
                   Sin eventos con esos filtros.
                 </td>
               </tr>

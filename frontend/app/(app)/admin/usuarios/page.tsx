@@ -549,7 +549,7 @@ export default function AdminUsuariosPage() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px]">
+          <table className="tabla-apilable w-full md:min-w-[760px]">
             <thead>
               <tr>
                 <th className="th">Persona</th>
@@ -563,14 +563,14 @@ export default function AdminUsuariosPage() {
             <tbody>
               {!usuarios && (
                 <tr>
-                  <td className="td text-gray-400" colSpan={6}>
+                  <td className="td text-gray-400 ta-bloque" colSpan={6}>
                     Cargando…
                   </td>
                 </tr>
               )}
               {usuarios && visibles.length === 0 && (
                 <tr>
-                  <td className="td text-gray-400" colSpan={6}>
+                  <td className="td text-gray-400 ta-bloque" colSpan={6}>
                     Nadie coincide con los filtros.
                   </td>
                 </tr>
@@ -579,8 +579,8 @@ export default function AdminUsuariosPage() {
                 const e = ESTADO_BC[estadoBasecamp(u)];
                 return (
                   <tr key={u.id} className={`hover:bg-gray-50 ${u.activo ? '' : 'opacity-70'}`}>
-                    <td className="td">
-                      <div className="flex items-center gap-3">
+                    <td className="td ta-titulo">
+                      <div className="flex min-w-0 items-center gap-3">
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand/10 text-xs font-semibold text-brand">
                           {iniciales(u.nombre)}
                         </span>
@@ -590,12 +590,16 @@ export default function AdminUsuariosPage() {
                         </div>
                       </div>
                     </td>
-                    <td className="td">
+                    <td className="td ta-chip">
                       <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">{ROL_LABEL[u.rol]}</span>
                     </td>
-                    <td className="td text-sm text-gray-700">{u.area ? AREA_LABEL[u.area] : <span className="text-gray-400">—</span>}</td>
-                    <td className="td text-right text-sm tabular-nums">{u.capacidad_semanal}</td>
-                    <td className="td">
+                    <td className="td text-sm text-gray-700 ta-chip">
+                      {u.area ? AREA_LABEL[u.area] : <span className="text-gray-400">—</span>}
+                    </td>
+                    <td className="td text-right text-sm tabular-nums ta-chip" data-label="h/sem">
+                      {u.capacidad_semanal}
+                    </td>
+                    <td className="td ta-chip">
                       <span
                         className={`rounded-full px-2 py-0.5 text-xs font-semibold ${e.cls}`}
                         title={u.basecamp_conectado_at ? `${e.ayuda}. Desde el ${fechaCorta(u.basecamp_conectado_at)}` : e.ayuda}
@@ -603,7 +607,7 @@ export default function AdminUsuariosPage() {
                         {e.label}
                       </span>
                     </td>
-                    <td className="td whitespace-nowrap text-right">
+                    <td className="td whitespace-nowrap text-right ta-lado">
                       {u.activo ? (
                         <button className="btn-ghost text-sm" onClick={() => setEditando(u)}>
                           Editar

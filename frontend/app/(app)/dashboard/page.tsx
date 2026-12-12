@@ -267,7 +267,7 @@ export default function DashboardPage() {
             <span className="text-sm text-gray-500">{d.por_cliente.length} clientes · el detalle de horas y cotizado, en su ficha</span>
           </summary>
           <div className="overflow-x-auto border-t border-gray-100">
-            <table className="w-full text-sm">
+            <table className="tabla-apilable w-full text-sm">
               <thead>
                 <tr>
                   <th className="th w-6"></th>
@@ -284,31 +284,49 @@ export default function DashboardPage() {
               <tbody>
                 {d.por_cliente.map((c) => (
                   <tr key={c.cliente_id} className="hover:bg-gray-50">
-                    <td className="td">
+                    <td className="td ta-icono">
                       <Semaforo salud={c.salud} motivos={c.salud_motivos} />
                     </td>
-                    <td className="td">
-                      <Link className="hover:underline" href={`/clientes/${c.cliente_id}`}>
-                        {c.cliente}
-                      </Link>
-                      {c.mesa && <div className="text-[10px] text-gray-400">{c.mesa}</div>}
+                    <td className="td ta-titulo">
+                      <span>
+                        <Link className="hover:underline" href={`/clientes/${c.cliente_id}`}>
+                          {c.cliente}
+                        </Link>
+                        {c.mesa && <span className="block text-[10px] font-normal text-gray-400">{c.mesa}</span>}
+                      </span>
                     </td>
-                    <td className="td text-right tabular-nums">{c.activos}</td>
-                    <td className={`td text-right tabular-nums ${c.atrasados ? 'text-red-600 font-semibold' : ''}`}>{c.atrasados || ''}</td>
-                    <td className={`td text-right tabular-nums ${c.esperando_cliente ? 'text-amber-600' : ''}`}>
+                    <td className="td text-right tabular-nums ta-chip" data-label="Activas">
+                      {c.activos}
+                    </td>
+                    <td
+                      className={`td text-right tabular-nums ta-chip ${c.atrasados ? 'text-red-600 font-semibold' : ''}`}
+                      data-label="Atrasadas"
+                    >
+                      {c.atrasados || ''}
+                    </td>
+                    <td
+                      className={`td text-right tabular-nums ta-chip ${c.esperando_cliente ? 'text-amber-600' : ''}`}
+                      data-label="Esperan"
+                    >
                       {c.esperando_cliente || ''}
                     </td>
-                    <td className={`td text-right tabular-nums ${c.sin_movimiento_max > 14 ? 'text-amber-600 font-semibold' : ''}`}>
+                    <td
+                      className={`td text-right tabular-nums ta-chip ${c.sin_movimiento_max > 14 ? 'text-amber-600 font-semibold' : ''}`}
+                      data-label="Días quieto"
+                    >
                       {c.sin_movimiento_max}
                     </td>
-                    <td className={`td text-right tabular-nums ${(c.pct_a_tiempo_original_30d ?? 100) < 70 ? 'text-red-700' : ''}`}>
+                    <td
+                      className={`td text-right tabular-nums ta-lado ${(c.pct_a_tiempo_original_30d ?? 100) < 70 ? 'text-red-700' : ''}`}
+                      data-label="A tiempo"
+                    >
                       {c.pct_a_tiempo_original_30d === null ? '' : `${c.pct_a_tiempo_original_30d}%`}
                     </td>
                   </tr>
                 ))}
                 {d.por_cliente.length === 0 && (
                   <tr>
-                    <td className="td text-gray-400" colSpan={7}>
+                    <td className="td text-gray-400 ta-bloque" colSpan={7}>
                       Sin actividad.
                     </td>
                   </tr>

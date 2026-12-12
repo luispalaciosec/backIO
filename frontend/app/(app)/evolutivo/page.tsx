@@ -289,7 +289,7 @@ function EvolutivoVista() {
 
           {vista === 'diario' && d.dias.length > 0 && (
             <section className="card overflow-x-auto">
-              <table className="w-full min-w-[900px] text-sm">
+              <table className="tabla-apilable w-full md:min-w-[900px] text-sm">
                 <thead>
                   <tr className="text-xs text-gray-500">
                     <th className="th">Día</th>
@@ -330,7 +330,7 @@ function EvolutivoVista() {
                 <p className="text-sm text-gray-400">Aún no hay semanas guardadas en este mes.</p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="tabla-apilable w-full text-sm">
                     <thead>
                       <tr className="text-xs text-gray-500">
                         <th className="th">Indicador</th>
@@ -379,9 +379,13 @@ function EvolutivoVista() {
                         ] as [string, (m: MetricasSemana) => string | number][]
                       ).map(([k, f]) => (
                         <tr key={k} className="border-t border-gray-100">
-                          <td className="td text-gray-700">{k}</td>
+                          <td className="td text-gray-700 ta-titulo">{k}</td>
                           {d.semanas.map((s) => (
-                            <td key={s.fecha_inicio} className="td text-center tabular-nums">
+                            <td
+                              key={s.fecha_inicio}
+                              className="td text-center tabular-nums"
+                              data-label={`${dm(s.fecha_inicio)}–${dm(s.fecha_fin)}${s.en_vivo ? ' (en curso)' : ''}`}
+                            >
                               {f(s.metricas)}
                             </td>
                           ))}
@@ -406,32 +410,48 @@ function FilaDia({ x, abierto, onToggle }: { x: Dia; abierto: boolean; onToggle:
   return (
     <>
       <tr className={`border-t border-gray-100 ${x.en_vivo ? 'bg-sky-50/50' : ''}`}>
-        <td className="td whitespace-nowrap">
-          <span className="capitalize text-gray-500">{diaSemana(x.fecha)}</span> {dm(x.fecha)}
-          {x.en_vivo && <span className="ml-1 text-[10px] text-sky-700">en vivo</span>}
-          {x.origen === 'reconstruido' && <span className="ml-1 text-[10px] text-gray-400">reconstruido</span>}
+        <td className="td whitespace-nowrap ta-titulo">
+          <span>
+            <span className="capitalize text-gray-500">{diaSemana(x.fecha)}</span> {dm(x.fecha)}
+            {x.en_vivo && <span className="ml-1 text-[10px] text-sky-700">en vivo</span>}
+            {x.origen === 'reconstruido' && <span className="ml-1 text-[10px] text-gray-400">reconstruido</span>}
+          </span>
         </td>
-        <td className="td text-center tabular-nums">
-          {m.cerradas_planificadas}/{m.para_hoy ?? m.planificadas}
-          {m.en_curso ? <span className="block text-[11px] text-gray-500">+{m.en_curso} en curso</span> : null}
+        <td className="td text-center tabular-nums ta-chip" data-label="Plan">
+          <span>
+            {m.cerradas_planificadas}/{m.para_hoy ?? m.planificadas}
+            {m.en_curso ? <span className="block text-[11px] text-gray-500">+{m.en_curso} en curso</span> : null}
+          </span>
         </td>
-        <td className={`td text-center tabular-nums font-semibold ${tonoFinal}`}>
+        <td className={`td text-center tabular-nums font-semibold ta-lado ${tonoFinal}`}>
           {m.cumplimiento_pct === null ? '—' : `${m.cumplimiento_pct}%`}
         </td>
-        <td className="td text-center tabular-nums">{m.cerradas_fuera}</td>
-        <td className="td text-center tabular-nums">
-          {m.nuevas_hoy}
-          {m.nuevas_no_planificadas + m.nuevas_urgentes ? (
-            <span className="text-amber-600"> ({m.nuevas_no_planificadas + m.nuevas_urgentes} fuera)</span>
-          ) : (
-            ''
-          )}
+        <td className="td text-center tabular-nums ta-chip" data-label="Fuera del daily">
+          {m.cerradas_fuera}
         </td>
-        <td className="td text-center tabular-nums">{m.reprocesos_hoy || ''}</td>
-        <td className="td text-center tabular-nums">{m.reprogramaciones_24h || ''}</td>
-        <td className="td text-center tabular-nums">{m.bloqueos_nuevos || ''}</td>
-        <td className="td text-center tabular-nums">{m.vencidas_abiertas}</td>
-        <td className="td text-center">
+        <td className="td text-center tabular-nums ta-chip" data-label="Nuevas">
+          <span>
+            {m.nuevas_hoy}
+            {m.nuevas_no_planificadas + m.nuevas_urgentes ? (
+              <span className="text-amber-600"> ({m.nuevas_no_planificadas + m.nuevas_urgentes} fuera)</span>
+            ) : (
+              ''
+            )}
+          </span>
+        </td>
+        <td className="td text-center tabular-nums ta-chip" data-label="Reprocesos">
+          {m.reprocesos_hoy || ''}
+        </td>
+        <td className="td text-center tabular-nums ta-chip" data-label="Reprog.">
+          {m.reprogramaciones_24h || ''}
+        </td>
+        <td className="td text-center tabular-nums ta-chip" data-label="Bloqueos">
+          {m.bloqueos_nuevos || ''}
+        </td>
+        <td className="td text-center tabular-nums ta-chip" data-label="Vencidas">
+          {m.vencidas_abiertas}
+        </td>
+        <td className="td text-center ta-chip" data-label="Cierre">
           {x.publicado ? (
             '🔴 ✓'
           ) : x.apertura_publicada ? (
@@ -440,7 +460,7 @@ function FilaDia({ x, abierto, onToggle }: { x: Dia; abierto: boolean; onToggle:
             <span className="text-xs text-gray-300">—</span>
           )}
         </td>
-        <td className="td text-right">
+        <td className="td text-right ta-chip">
           {x.por_persona.length > 0 && (
             <button className="text-xs link-action" onClick={onToggle}>
               {abierto ? 'ocultar' : 'por persona'}
@@ -449,8 +469,8 @@ function FilaDia({ x, abierto, onToggle }: { x: Dia; abierto: boolean; onToggle:
         </td>
       </tr>
       {abierto && (
-        <tr>
-          <td colSpan={11} className="bg-gray-50 px-4 py-2">
+        <tr className="ta-continua">
+          <td colSpan={11} className="bg-gray-50 px-4 py-2 ta-bloque">
             <div className="flex flex-wrap gap-2">
               {x.por_persona.map((p) => (
                 <span key={p.usuario_id} className="rounded-md border border-gray-200 bg-white px-2 py-1 text-xs">

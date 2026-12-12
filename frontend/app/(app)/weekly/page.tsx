@@ -236,7 +236,7 @@ export default async function WeeklyPage({
                     escribe={escribe}
                   />
                   <div className="overflow-x-auto">
-                    <table className="w-full">
+                    <table className="tabla-apilable w-full">
                       <thead className={capacidadRiesgo.length ? '' : 'sr-only'}>
                         <tr>
                           <th className="th">Persona</th>
@@ -252,34 +252,45 @@ export default async function WeeklyPage({
                           return (
                             <Fragment key={c.usuario_id}>
                               <tr>
-                                <td className="td">{c.nombre}</td>
-                                <td className="td text-right">{c.tareas}</td>
-                                <td className={`td text-right ${c.pct_del_total > 30 ? 'text-red-600 font-semibold' : ''}`}>
+                                <td className="td ta-titulo">{c.nombre}</td>
+                                <td className="td text-right ta-chip" data-label="Tareas">
+                                  {c.tareas}
+                                </td>
+                                <td
+                                  className={`td text-right ta-chip ${c.pct_del_total > 30 ? 'text-red-600 font-semibold' : ''}`}
+                                  data-label="% del total"
+                                >
                                   {c.pct_del_total}%
                                 </td>
-                                <td className={`td text-right tabular-nums ${exceso ? 'text-red-600 font-semibold' : ''}`}>
+                                <td
+                                  className={`td text-right tabular-nums ${exceso ? 'text-red-600 font-semibold' : ''}`}
+                                  data-label="Horas estimadas"
+                                >
                                   {c.horas_estimadas !== undefined ? `${Math.round(c.horas_estimadas)} h` : '—'}
                                 </td>
                                 <td
                                   className="td text-right tabular-nums"
+                                  data-label="Disponibles"
                                   title={c.capacidad_base ? BASE_CAPACIDAD[c.capacidad_base] : 'Capacidad declarada'}
                                 >
-                                  {c.capacidad_restante !== undefined
-                                    ? `${Math.round(c.capacidad_restante)} h`
-                                    : `${c.capacidad_semanal} h`}
-                                  {!!c.reuniones_restantes && (
-                                    <span
-                                      className="block text-[11px] text-gray-500"
-                                      title="Horas en reuniones los días que quedan, ya descontadas de lo disponible"
-                                    >
-                                      {Math.round(c.reuniones_restantes)} h en reuniones
-                                    </span>
-                                  )}
+                                  <span>
+                                    {c.capacidad_restante !== undefined
+                                      ? `${Math.round(c.capacidad_restante)} h`
+                                      : `${c.capacidad_semanal} h`}
+                                    {!!c.reuniones_restantes && (
+                                      <span
+                                        className="block text-[11px] text-gray-500"
+                                        title="Horas en reuniones los días que quedan, ya descontadas de lo disponible"
+                                      >
+                                        {Math.round(c.reuniones_restantes)} h en reuniones
+                                      </span>
+                                    )}
+                                  </span>
                                 </td>
                               </tr>
                               {!!c.en_riesgo?.length && (
-                                <tr>
-                                  <td className="td pt-0 pb-3" colSpan={5}>
+                                <tr className="ta-continua">
+                                  <td className="td pt-0 pb-3 ta-bloque" colSpan={5}>
                                     <div className="rounded-md bg-red-50 px-3 py-2 text-xs">
                                       <div className="font-semibold text-red-700">
                                         En riesgo ({c.en_riesgo.length}): no entran en lo que le queda de la semana

@@ -45,7 +45,7 @@ export function VistaEquipo({
               </p>
             )}
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="tabla-apilable w-full text-sm">
                 <thead>
                   <tr className="text-xs text-gray-500">
                     <th className="th w-[34%]">Indicador</th>
@@ -62,7 +62,7 @@ export function VistaEquipo({
                 <tbody>
                   {a.kpis.map((k) => (
                     <tr key={k.definicion.id} className="border-t border-gray-100">
-                      <td className="td">
+                      <td className="td ta-titulo ta-bloque">
                         <div className="font-medium">{k.definicion.indicador}</div>
                         <div className="text-xs text-gray-400 flex gap-2 items-center">
                           <span>{k.definicion.codigo}</span>
@@ -70,10 +70,10 @@ export function VistaEquipo({
                           <Origen v={k.equipo} />
                         </div>
                       </td>
-                      <td className="td text-center tabular-nums text-gray-600 whitespace-nowrap">
+                      <td className="td text-center tabular-nums text-gray-600 whitespace-nowrap ta-chip" data-label="Meta">
                         {k.definicion.operador === '>=' ? '≥' : '≤'} {pct(k.definicion.meta)}
                       </td>
-                      <td className="td text-center">
+                      <td className="td text-center ta-lado">
                         <button
                           type="button"
                           onClick={() => onAbrir({ kpi: k, usuarioId: null, nombre: `Equipo ${AREA_LABEL[a.area]}`, valor: k.equipo })}
@@ -83,15 +83,15 @@ export function VistaEquipo({
                           {pct(k.equipo.resultado)}
                         </button>
                       </td>
-                      <td className="td text-center">
+                      <td className="td text-center ta-chip">
                         <Tendencia serie={k.serie} />
                       </td>
                       {k.personas.map((p) => (
-                        <td key={p.usuario_id} className="td text-center">
+                        <td key={p.usuario_id} className="td text-center ta-chip items-center" data-label={p.nombre.split(' ')[0]}>
                           <button
                             type="button"
                             onClick={() => onAbrir({ kpi: k, usuarioId: p.usuario_id, nombre: p.nombre, valor: p.valor })}
-                            className={`rounded px-1.5 py-0.5 text-xs tabular-nums border hover:ring-2 hover:ring-brand/40 ${COLOR_SUAVE[p.valor.estado]}`}
+                            className={`rounded px-1.5 py-0.5 max-md:min-h-9 max-md:min-w-12 max-md:px-2.5 text-xs tabular-nums border hover:ring-2 hover:ring-brand/40 ${COLOR_SUAVE[p.valor.estado]}`}
                             title={`${p.nombre}: ${p.valor.dato_a ?? '—'} / ${p.valor.dato_b ?? '—'}${p.valor.origen === 'ajustado' ? ' · ajustado' : ''}`}
                           >
                             {p.valor.estado === 'sin_dato' ? '—' : pct(p.valor.resultado)}

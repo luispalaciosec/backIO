@@ -433,7 +433,7 @@ export default function PersonasPage() {
                       No está vinculado a Basecamp: sin timesheet. Admin → Usuarios → Vincular con Basecamp.
                     </p>
                   ) : (
-                    <table className="w-full text-sm">
+                    <table className="tabla-apilable w-full text-sm">
                       <thead>
                         <tr>
                           <th className="th">Día</th>
@@ -455,14 +455,23 @@ export default function PersonasPage() {
                           const falta = x.esperado > 0 && x.horas === 0;
                           return (
                             <tr key={x.fecha} className={falta ? 'bg-red-50/60' : ''}>
-                              <td className="td">{dow}</td>
-                              <td className={`td text-right tabular-nums ${falta ? 'text-red-700 font-semibold' : ''}`}>
+                              <td className="td ta-titulo">{dow}</td>
+                              <td
+                                className={`td text-right tabular-nums ta-chip ${falta ? 'text-red-700 font-semibold' : ''}`}
+                                data-label="Horas"
+                              >
                                 {x.horas || (x.esperado ? '0' : '—')}
                               </td>
-                              <td className="td text-right tabular-nums text-gray-500">{x.reunion || ''}</td>
-                              <td className="td text-right tabular-nums text-gray-500">{x.esperado || '—'}</td>
-                              <td className="td text-right tabular-nums text-green-700">{x.entregados || ''}</td>
-                              <td className="td text-xs">
+                              <td className="td text-right tabular-nums text-gray-500 ta-chip" data-label="Reuniones">
+                                {x.reunion || ''}
+                              </td>
+                              <td className="td text-right tabular-nums text-gray-500 ta-chip" data-label="Esperadas">
+                                {x.esperado || '—'}
+                              </td>
+                              <td className="td text-right tabular-nums text-green-700 ta-chip" data-label="Entregas">
+                                {x.entregados || ''}
+                              </td>
+                              <td className="td text-xs ta-lado">
                                 {falta ? 'sin timesheet' : x.esperado && x.horas < x.esperado * 0.6 ? 'parcial' : ''}
                               </td>
                             </tr>

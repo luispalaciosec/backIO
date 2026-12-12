@@ -42,7 +42,7 @@ export function RentabilidadCliente({ clienteId }: { clienteId: string }) {
       {!items && !error && <p className="p-4 text-sm text-gray-500">Cargando…</p>}
       {items && (
         <div className="overflow-x-auto">
-          <table className="w-full">
+          <table className="tabla-apilable w-full">
             <thead>
               <tr>
                 <th className="th">Mes</th>
@@ -57,19 +57,30 @@ export function RentabilidadCliente({ clienteId }: { clienteId: string }) {
             <tbody>
               {items.map((m) => (
                 <tr key={m.mes}>
-                  <td className="td">
+                  <td className="td ta-titulo">
                     <Link href={`/rentabilidad?mes=${m.mes}`} className="hover:underline">
                       {MESES[Number(m.mes.slice(5, 7)) - 1]} {m.mes.slice(2, 4)}
                     </Link>
                   </td>
-                  <td className="td text-right tabular-nums">{dinero(m.fee)}</td>
-                  <td className="td text-right tabular-nums">{dinero(m.costo)}</td>
-                  <td className={`td text-right tabular-nums font-semibold ${m.margen !== null && m.margen < 0 ? 'text-red-600' : ''}`}>
+                  <td className="td text-right tabular-nums ta-chip" data-label="Fee">
+                    {dinero(m.fee)}
+                  </td>
+                  <td className="td text-right tabular-nums ta-chip" data-label="Costo">
+                    {dinero(m.costo)}
+                  </td>
+                  <td
+                    className={`td text-right tabular-nums font-semibold ta-chip ${m.margen !== null && m.margen < 0 ? 'text-red-600' : ''}`}
+                    data-label="Margen"
+                  >
                     {dinero(m.margen)}
                   </td>
-                  <td className="td text-right tabular-nums">{m.margen_pct === null ? '—' : `${m.margen_pct} %`}</td>
-                  <td className="td text-right tabular-nums">{Math.round(m.horas)}</td>
-                  <td className="td text-right tabular-nums">{m.horas_reunion ? Math.round(m.horas_reunion) : '—'}</td>
+                  <td className="td text-right tabular-nums ta-lado">{m.margen_pct === null ? '—' : `${m.margen_pct} %`}</td>
+                  <td className="td text-right tabular-nums ta-chip" data-label="Horas">
+                    {Math.round(m.horas)}
+                  </td>
+                  <td className="td text-right tabular-nums ta-chip" data-label="En reuniones">
+                    {m.horas_reunion ? Math.round(m.horas_reunion) : '—'}
+                  </td>
                 </tr>
               ))}
             </tbody>

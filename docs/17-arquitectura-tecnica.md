@@ -307,6 +307,14 @@ respaldo local, para que al volver mande la mesa preferida. Daily y Mi día no u
 - **Por debajo de 768 px** (`md` de Tailwind) el menú lateral se cambia por `NavMovil`: una barra abajo (Mi día, Daily,
   Weekly, Backlog y Más) y el menú completo en un cajón (`<dialog>`). El backlog pasa a tarjetas (`TarjetaMovil` en
   `BacklogTable.tsx`) y el daily muestra una columna a la vez, deslizando. **En escritorio todo se ve igual que antes.**
+- **Tablas como tarjetas (12/12/2026).** Las tablas anchas del weekly, dashboard, personas, evolutivo, rentabilidad,
+  ficha del cliente, KPIs y Admin (usuarios, auditoría) llevan la clase `tabla-apilable` (`globals.css`): por debajo de
+  768 px cada fila se lee como una tarjeta, con el nombre arriba y cada dato con su etiqueta, que sale de `data-label`
+  en la celda. Es solo CSS; en escritorio la tabla no cambia. Las clases de celda (`ta-titulo`, `ta-lado`, `ta-chip`,
+  `ta-icono`, `ta-bloque`, `ta-oculta`) están explicadas en el comentario del archivo. El resto de tablas de Admin se
+  desliza de lado.
+- **Toques:** en pantallas táctiles (`pointer: coarse`) los botones miden al menos 44 px de alto. El modo reunión del
+  weekly queda por encima de la barra de abajo, y en el celular los bloques de la agenda van en una fila que se desliza.
 
 ## 6. Pruebas
 

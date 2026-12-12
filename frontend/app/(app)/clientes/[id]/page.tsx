@@ -288,7 +288,7 @@ export default async function FichaClientePage({ params: pP }: { params: Promise
           </span>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="tabla-apilable w-full text-sm">
             <thead>
               <tr>
                 <th className="th text-left">Proyecto</th>
@@ -302,23 +302,34 @@ export default async function FichaClientePage({ params: pP }: { params: Promise
             <tbody>
               {enCurso.map((p) => (
                 <tr key={p.id} className="hover:bg-gray-50">
-                  <td className="td">
+                  <td className="td ta-titulo">
                     <Link className="hover:underline" href={`/proyectos/${p.id}`}>
                       {p.nombre}
                     </Link>
                   </td>
-                  <td className="td">
-                    <AvanceBar valor={p.avance} color={color} alto="h-2" />
+                  <td className="td items-center" data-label="Avance">
+                    <div className="flex-1 max-md:max-w-[60%]">
+                      <AvanceBar valor={p.avance} color={color} alto="h-2" />
+                    </div>
                   </td>
-                  <td className="td text-right tabular-nums">{p.activos || ''}</td>
-                  <td className={`td text-right tabular-nums ${p.atrasados ? 'text-red-600 font-semibold' : ''}`}>{p.atrasados || ''}</td>
-                  <td className="td text-right tabular-nums">{p.horas_30d || ''}</td>
-                  <td className="td text-right">{fecha(p.fecha_entrega)}</td>
+                  <td className="td text-right tabular-nums ta-chip" data-label="Activas">
+                    {p.activos || ''}
+                  </td>
+                  <td
+                    className={`td text-right tabular-nums ta-chip ${p.atrasados ? 'text-red-600 font-semibold' : ''}`}
+                    data-label="Atrasadas"
+                  >
+                    {p.atrasados || ''}
+                  </td>
+                  <td className="td text-right tabular-nums ta-chip" data-label="Horas 30 d">
+                    {p.horas_30d || ''}
+                  </td>
+                  <td className="td text-right ta-lado">{fecha(p.fecha_entrega)}</td>
                 </tr>
               ))}
               {enCurso.length === 0 && (
                 <tr>
-                  <td className="td text-gray-400" colSpan={6}>
+                  <td className="td text-gray-400 ta-bloque" colSpan={6}>
                     Sin proyectos en curso.
                   </td>
                 </tr>
