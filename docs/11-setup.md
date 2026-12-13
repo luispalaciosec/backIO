@@ -104,7 +104,7 @@ Después de las migraciones van `seed.sql` (tenant, plantillas base, mapeo de se
 <details>
 <summary>Historia: estado al 03/09/2026</summary>
 
-Las cuatro primeras migraciones y el seed se aplicaron el 03/09 en `gckjyjvqvdfayjrtfbmj`: la 0001 y la 0003 por MCP
+Las cuatro primeras migraciones y el seed se aplicaron el 03/09 en el proyecto de producción (ref en `backend/supabase/config.toml`): la 0001 y la 0003 por MCP
 (quedaron registradas en `supabase_migrations`), la 0002, la 0004 y el seed desde el SQL Editor. Si alguna vez se usa
 `supabase db push` desde el CLI, antes hay que marcar como aplicadas las que no quedaron registradas, por ejemplo:
 

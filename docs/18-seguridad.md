@@ -72,7 +72,7 @@ webhooks e IA · frontend, secretos y dependencias). Cada hallazgo fue verificad
 | M12 | «Entradas desde Basecamp» leía `audit_log` con el cliente del usuario (vacío para no-admin) | ✅ Service role acotado al tenant |
 | M13 | Registro dinámico OAuth sin límite y `client_name` arbitrario en el consentimiento; códigos sin hash | ✅ Límite por IP en `/oauth/register` y consentimiento con nombre y hosts tomados del servidor (10/10, S6). Códigos guardados como hash (11/10) |
 | M14 | `pushDueDate` en reconciliación sin tope ni auditoría | ✅ Máximo 25 fechas por corrida, cada una auditada (`lib/basecamp/reconcile.ts`, 10/10) |
-| M15 | Datos personales reales en las capturas del manual (`docs/manual/img`) y project ref de Supabase en docs | ⏳ Regenerar capturas con datos semilla si el repo deja de ser privado |
+| M15 | Datos personales reales en las capturas del manual (`docs/manual/img`) y project ref de Supabase en docs | ✅ 12/12/2026: el manual de septiembre (capturas, PDF y HTML) salió del repo y se guardó fuera; el ref de Supabase queda solo en `backend/supabase/config.toml` (es público por diseño: va en la URL del navegador). Un manual nuevo se hará con datos de prueba |
 
 ### Bajos (registrados)
 

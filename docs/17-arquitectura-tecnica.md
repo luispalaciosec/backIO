@@ -18,7 +18,7 @@ backio/
 ├── backend/     API Hono (Node 22 en producción y CI; engines ≥20) · migraciones Supabase · integraciones · jobs · MCP
 ├── frontend/    Next.js 15.5 (React 19) App Router + Tailwind · consume el backend por HTTP
 ├── docs/        Sitio VitePress: specs 00–19, guías (empezar, operación, decisiones, glosario, referencia de la API,
-│                endurecimiento), este documento y el manual de uso (docs/manual)
+│                endurecimiento), y este documento
 ├── CLAUDE.md    Reglas del proyecto, zonas de revisión humana
 ├── HARDENING-CHANGELOG.md   Detalle de la auditoría externa del 10/10 y su corrección
 └── pnpm-workspace.yaml
@@ -345,7 +345,7 @@ Las pruebas de Basecamp usan un cliente simulado. Faltan las de integración con
 |---|---|---|
 | Backend | Railway, proyecto `protective-dream`, servicio `@backio/backend`, entorno `production` | Automático en cada push a `main` (Dockerfile). Logs: `railway logs -p protective-dream -s "@backio/backend" -e production --lines 300` |
 | Frontend | Vercel, `backio.vercel.app` | Automático cuando el CI de `main` pasa (`.github/workflows/deploy-frontend.yml`, requiere `VERCEL_TOKEN`). Manual: `vercel deploy --prod` desde la raíz |
-| Base + Auth | Supabase, proyecto `gckjyjvqvdfayjrtfbmj` | Migraciones a mano en el SQL editor |
+| Base + Auth | Supabase (ref del proyecto en `backend/supabase/config.toml`) | Migraciones a mano en el SQL editor |
 | Correo | Resend (`lib/notificaciones`) | — |
 | Errores | Sentry, org `geeksec` | — |
 

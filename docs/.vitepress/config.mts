@@ -13,7 +13,7 @@ export default withMermaid(
     cleanUrls: false,
     lastUpdated: true,
     // README.md es el índice para quien navega el repo en GitHub; el sitio tiene su propia portada.
-    srcExclude: ['README.md', 'manual/**'],
+    srcExclude: ['README.md'],
     head: [['link', { rel: 'icon', href: '/docs/backio-icon.svg' }], ['meta', { name: 'robots', content: 'noindex, nofollow' }]],
     themeConfig: {
       logo: '/backio-icon.svg',

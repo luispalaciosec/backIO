@@ -49,7 +49,7 @@ Dependabot (`.github/dependabot.yml`) propone actualizaciones de dependencias un
 
 | Variable | Valor |
 |---|---|
-| `SUPABASE_URL` | `https://gckjyjvqvdfayjrtfbmj.supabase.co` |
+| `SUPABASE_URL` | `https://<ref>.supabase.co` (ref en `backend/supabase/config.toml`) |
 | `SUPABASE_ANON_KEY` | anon key del proyecto |
 | `SUPABASE_SERVICE_ROLE_KEY` | service role key (solo aquí, nunca en el frontend) |
 | `FRONTEND_URL` | `https://backio.vercel.app`. Orígenes admitidos por CORS, separados por coma. En producción deben ser https y sin `localhost`: si no, el backend lo avisa en el log al arrancar |
@@ -102,7 +102,7 @@ Variables (Project → Settings → Environment Variables). La lista con comenta
 
 | Variable | Valor |
 |---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | `https://gckjyjvqvdfayjrtfbmj.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_URL` | `https://<ref>.supabase.co` (ref en `backend/supabase/config.toml`) |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon key (la misma del backend) |
 | `NEXT_PUBLIC_BACKEND_URL` | `https://backiobackend-production.up.railway.app` |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Clave del sitio de Turnstile (opcional; va junto con `TURNSTILE_SECRET_KEY` del backend) |
