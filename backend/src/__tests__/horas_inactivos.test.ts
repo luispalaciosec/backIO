@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 const e = vi.hoisted(() => ({ upsert: vi.fn(async (_ctx: unknown, filas: unknown[]) => filas.length), opts: [] as unknown[] }));
 
+vi.mock('../lib/db/client', () => ({ serviceClient: () => ({}) }));
 vi.mock('../lib/db/horas', () => ({
   listRequerimientosConTodo: async () => [{ basecamp_todo_id: 70, id: 'r1' }],
   upsertHoras: e.upsert,

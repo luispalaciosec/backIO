@@ -318,7 +318,8 @@ lo elegido en dos:
 | **En curso** | Se entrega otro día (o no tiene fecha) | No |
 
 Una tarea en curso lleva **«con avance hoy»** si tuvo horas del timesheet ese día o cambió de estado (por ejemplo, a
-revisión). Antes de armar el cierre, BackIO trae de Basecamp las horas del día. Una tarea que se cerró ese día y después
+revisión). Antes de armar el cierre, BackIO trae de Basecamp las horas del día. Las guarda el servicio, no
+la sesión de quien publica: la tabla de horas es de solo lectura para las personas. Una tarea que se cerró ese día y después
 se reabrió por ajustes sigue contando como cerrada ese día: el cierre queda en la auditoría (`basecamp_completado`).
 En la vista previa del cierre aparece aparte lo elegido que **vencía hoy y no se cerró**, con «Nueva fecha»: si salió otra
 prioridad, se reprograma ahí mismo con su motivo (queda como reprogramación, a nombre de quien lo hace) y el mensaje se vuelve

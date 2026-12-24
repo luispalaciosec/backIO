@@ -1,6 +1,7 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { iniciales } from '@/lib/format';
+import { type PosicionLista, posicionLista } from '@/lib/lista_flotante';
 import { elegibles } from '@/lib/personas';
 
 /** Celda de color sólido con selector nativo superpuesto (click en toda la celda). */
@@ -140,18 +141,23 @@ export function CeldaOwners({
 }) {
   const [abierto, setAbierto] = useState(false);
   const [q, setQ] = useState('');
-  const [pos, setPos] = useState<{ x: number; y: number; arriba: boolean }>({ x: 0, y: 0, arriba: false });
+  const [pos, setPos] = useState<PosicionLista>({ x: 0, y: 0, arriba: false, alto: 320 });
   const btn = useRef<HTMLButtonElement>(null);
+  const lista = useRef<HTMLDivElement>(null);
+  const buscador = useRef<HTMLInputElement>(null);
   const seleccionados = ids.map((id) => usuarios.find((u) => u.id === id)).filter((u): u is { id: string; nombre: string } => !!u);
   const abrir = () => {
     const r = btn.current?.getBoundingClientRect();
-    if (r) {
-      const arriba = window.innerHeight - r.bottom < 320;
-      setPos({ x: r.left + r.width / 2, y: arriba ? r.top - 4 : r.bottom + 4, arriba });
-    }
+    if (r) setPos(posicionLista(r, { ancho: document.documentElement.clientWidth, alto: window.innerHeight }));
     setQ('');
     setAbierto((a) => !a);
   };
+  // Capa superior del navegador: ni el encabezado fijo ni el desplazamiento de la tabla la tapan.
+  useLayoutEffect(() => {
+    if (!abierto) return;
+    lista.current?.showPopover?.();
+    buscador.current?.focus({ preventScroll: true });
+  }, [abierto]);
   useEffect(() => {
     if (!abierto) return;
     const cerrar = (e: MouseEvent) => {
@@ -202,21 +208,23 @@ export function CeldaOwners({
         )}
       </button>
       {abierto && (
-        // Posición fija: escapa del overflow del tablero y del grupo.
         <div
+          ref={lista}
+          popover="manual"
           data-owners-pop
-          className="fixed z-50 w-64 card shadow-xl flex flex-col"
+          className="fixed z-50 m-0 p-0 overflow-hidden w-64 card shadow-xl flex flex-col"
           style={{
             left: pos.x,
-            top: pos.arriba ? undefined : pos.y,
-            bottom: pos.arriba ? window.innerHeight - pos.y : undefined,
+            right: 'auto',
+            top: pos.arriba ? 'auto' : pos.y,
+            bottom: pos.arriba ? window.innerHeight - pos.y : 'auto',
             transform: 'translateX(-50%)',
-            maxHeight: 320,
+            maxHeight: pos.alto,
           }}
         >
           <div className="p-2 border-b border-gray-100">
             <input
-              autoFocus
+              ref={buscador}
               className="input py-1 text-sm"
               placeholder="Buscar persona…"
               value={q}
