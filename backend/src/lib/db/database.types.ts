@@ -898,6 +898,119 @@ export type Database = {
           },
         ];
       };
+      daily_programacion: {
+        Row: {
+          id: string;
+          tenant_id: string;
+          mesa_id: string;
+          fecha: string;
+          hora: string;
+          programada_por: string;
+          estado: string;
+          avisada_at: string | null;
+          detalle: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          tenant_id: string;
+          mesa_id: string;
+          fecha: string;
+          hora: string;
+          programada_por: string;
+          estado?: string;
+          avisada_at?: string | null;
+          detalle?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          tenant_id?: string;
+          mesa_id?: string;
+          fecha?: string;
+          hora?: string;
+          programada_por?: string;
+          estado?: string;
+          avisada_at?: string | null;
+          detalle?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'daily_programacion_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'tenants';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'daily_programacion_mesa_id_fkey';
+            columns: ['mesa_id'];
+            isOneToOne: false;
+            referencedRelation: 'mesas';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'daily_programacion_programada_por_fkey';
+            columns: ['programada_por'];
+            isOneToOne: false;
+            referencedRelation: 'usuarios';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      daily_seleccion: {
+        Row: {
+          id: string;
+          tenant_id: string;
+          requerimiento_id: string;
+          fecha: string;
+          elegida_por: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          tenant_id: string;
+          requerimiento_id: string;
+          fecha: string;
+          elegida_por?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          tenant_id?: string;
+          requerimiento_id?: string;
+          fecha?: string;
+          elegida_por?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'daily_seleccion_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'tenants';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'daily_seleccion_requerimiento_id_fkey';
+            columns: ['requerimiento_id'];
+            isOneToOne: false;
+            referencedRelation: 'requerimientos';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'daily_seleccion_elegida_por_fkey';
+            columns: ['elegida_por'];
+            isOneToOne: false;
+            referencedRelation: 'usuarios';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       daily_snapshots: {
         Row: {
           id: string;
@@ -1048,57 +1161,6 @@ export type Database = {
           },
           {
             foreignKeyName: 'google_credenciales_usuario_tenant_id_fkey';
-            columns: ['tenant_id'];
-            isOneToOne: false;
-            referencedRelation: 'tenants';
-            referencedColumns: ['id'];
-          },
-        ];
-      };
-      push_suscripciones: {
-        Row: {
-          id: string;
-          tenant_id: string;
-          usuario_id: string;
-          endpoint: string;
-          p256dh: string;
-          auth: string;
-          dispositivo: string | null;
-          created_at: string;
-          ultimo_envio: string | null;
-        };
-        Insert: {
-          id?: string;
-          tenant_id: string;
-          usuario_id: string;
-          endpoint: string;
-          p256dh: string;
-          auth: string;
-          dispositivo?: string | null;
-          created_at?: string;
-          ultimo_envio?: string | null;
-        };
-        Update: {
-          id?: string;
-          tenant_id?: string;
-          usuario_id?: string;
-          endpoint?: string;
-          p256dh?: string;
-          auth?: string;
-          dispositivo?: string | null;
-          created_at?: string;
-          ultimo_envio?: string | null;
-        };
-        Relationships: [
-          {
-            foreignKeyName: 'push_suscripciones_usuario_id_fkey';
-            columns: ['usuario_id'];
-            isOneToOne: false;
-            referencedRelation: 'usuarios';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'push_suscripciones_tenant_id_fkey';
             columns: ['tenant_id'];
             isOneToOne: false;
             referencedRelation: 'tenants';
@@ -2434,6 +2496,57 @@ export type Database = {
           },
         ];
       };
+      push_suscripciones: {
+        Row: {
+          id: string;
+          tenant_id: string;
+          usuario_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          dispositivo: string | null;
+          created_at: string;
+          ultimo_envio: string | null;
+        };
+        Insert: {
+          id?: string;
+          tenant_id: string;
+          usuario_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          dispositivo?: string | null;
+          created_at?: string;
+          ultimo_envio?: string | null;
+        };
+        Update: {
+          id?: string;
+          tenant_id?: string;
+          usuario_id?: string;
+          endpoint?: string;
+          p256dh?: string;
+          auth?: string;
+          dispositivo?: string | null;
+          created_at?: string;
+          ultimo_envio?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'push_suscripciones_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'tenants';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'push_suscripciones_usuario_id_fkey';
+            columns: ['usuario_id'];
+            isOneToOne: false;
+            referencedRelation: 'usuarios';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       recurrencias: {
         Row: {
           id: string;
@@ -3222,9 +3335,9 @@ export type Database = {
           updated_at: string;
           area: string | null;
           fecha_salida: string | null;
-          mesa_preferida: string | null;
           motivo_salida: string | null;
           avisos_mi_dia: boolean;
+          mesa_preferida: string | null;
         };
         Insert: {
           id: string;
@@ -3240,9 +3353,9 @@ export type Database = {
           updated_at?: string;
           area?: string | null;
           fecha_salida?: string | null;
-          mesa_preferida?: string | null;
           motivo_salida?: string | null;
           avisos_mi_dia?: boolean;
+          mesa_preferida?: string | null;
         };
         Update: {
           id?: string;
@@ -3258,9 +3371,9 @@ export type Database = {
           updated_at?: string;
           area?: string | null;
           fecha_salida?: string | null;
-          mesa_preferida?: string | null;
           motivo_salida?: string | null;
           avisos_mi_dia?: boolean;
+          mesa_preferida?: string | null;
         };
         Relationships: [
           {
@@ -3268,6 +3381,13 @@ export type Database = {
             columns: ['tenant_id'];
             isOneToOne: false;
             referencedRelation: 'tenants';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'usuarios_mesa_preferida_fkey';
+            columns: ['mesa_preferida'];
+            isOneToOne: false;
+            referencedRelation: 'mesas';
             referencedColumns: ['id'];
           },
         ];
