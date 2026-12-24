@@ -2,8 +2,7 @@
  * Horas desde el timesheet de Basecamp (sprint 3). Solo números e ids: fecha, horas, persona, to-do.
  * La descripción de cada entrada nunca entra (se descarta en BasecampClient.timesheetSafe).
  */
-import type { DbCtx } from './db/client';
-import type { FilaInsert } from './db/client';
+import { type DbCtx, type FilaInsert, serviceClient } from './db/client';
 import { listHorasDesde, listRequerimientosConTodo, upsertHoras } from './db/horas';
 import { listClientes } from './db/clientes';
 import { listUsuarios } from './db/usuarios';
@@ -37,6 +36,9 @@ export async function sincronizarHoras(
     guardadas = 0,
     sinReq = 0,
     sinCliente = 0;
+  // La tabla solo se puede leer con sesión: guardar lo hace el servicio, también cuando alguien publica el cierre desde la
+  // pantalla (hasta el 24/12/2026 ahí fallaba con «Sin permisos» y el cierre usaba las horas de la última pasada automática).
+  const guardar: DbCtx = { ...ctx, db: serviceClient() };
   try {
     const items = await bc.timesheetSafe(desde, hasta);
     const filas: FilaInsert<'horas'>[] = [];
@@ -64,7 +66,7 @@ export async function sincronizarHoras(
       });
     }
     for (let i = 0; i < filas.length; i += 500) {
-      guardadas += await upsertHoras(ctx, filas.slice(i, i + 500));
+      guardadas += await upsertHoras(guardar, filas.slice(i, i + 500));
     }
   } catch (err) {
     log.error('[horas]', err instanceof Error ? err.message : err);

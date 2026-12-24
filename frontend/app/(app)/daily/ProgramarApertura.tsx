@@ -94,7 +94,9 @@ export function ProgramarApertura({
               Cancelar
             </button>
           </span>
-          {p.detalle && <span className="basis-full text-amber-800">Está esperando: {p.detalle}</span>}
+          {p.detalle && (
+            <span className="basis-full text-amber-800">Estaba esperando: {p.detalle} Si ya lo corregiste, sale sola en unos minutos.</span>
+          )}
         </div>
       )}
       {p?.estado === 'publicando' && <p className="text-gray-700">La apertura programada está saliendo en este momento.</p>}

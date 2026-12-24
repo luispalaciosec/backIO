@@ -5,6 +5,7 @@ import type { Cliente, RequerimientoMetricas, Usuario } from '@backio/shared';
 import { coincideBusqueda, diaLegible, lunesDe, sumarDias } from '@backio/shared';
 import { USUARIOS_CON_INACTIVOS, conNombrePersona } from '@/lib/personas';
 import { api, ApiError } from '@/lib/api';
+import { delUltimoDaily } from '@/lib/daily';
 import { fecha } from '@/lib/format';
 import { EstadoChip } from '@/components/ui/EstadoChip';
 import { Recomendaciones, etiquetaRazon, type Sugerencia } from './Recomendaciones';
@@ -132,12 +133,7 @@ export function ArmarDia({
   const manana = sumarDias(dia, 1);
   const finSemana = sumarDias(lunesDe(dia), 6);
   // Lo elegido el último día con selección antes de este y que sigue abierto.
-  const ultimoDia = useMemo(
-    () =>
-      items.reduce<string | null>((m, r) => (r.daily_fecha && r.daily_fecha < dia && (!m || r.daily_fecha > m) ? r.daily_fecha : m), null),
-    [items, dia],
-  );
-  const deAyer = useMemo(() => items.filter((r) => r.daily_fecha === ultimoDia), [items, ultimoDia]);
+  const { dia: ultimoDia, tareas: deAyer } = useMemo(() => delUltimoDaily(items, dia), [items, dia]);
 
   /** Días de atraso al día que se arma: lo que vence hoy estará atrasado mañana. */
   const atraso = (r: R) =>
@@ -170,7 +166,7 @@ export function ArmarDia({
       id: 'marcas',
       chips: [
         { id: 'elegidas', label: esHoy ? 'Elegidas hoy' : 'Elegidas ese día', test: (r) => r.daily_fecha === dia },
-        { id: 'de_ayer', label: 'Quedaron del último daily', test: (r) => r.daily_fecha === ultimoDia },
+        { id: 'de_ayer', label: 'Quedaron del último daily', test: (r) => !!ultimoDia && r.daily_fecha === ultimoDia },
         { id: 'urgentes', label: 'Urgentes', test: (r) => r.planificacion === 'urgente' },
         { id: 'reprogramadas', label: 'Reprogramadas', test: (r) => r.veces_reprogramado > 0 },
         { id: 'mis_cuentas', label: 'Mis cuentas', test: (r) => !!yo && ejecutivaDe(r) === yo },

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
+import { avisaA } from '@/lib/daily';
 import { diaLegible, horaLocal, hoyLocal } from '@backio/shared';
 import { useIA } from '@/lib/useIA';
 import { hrefExterno } from '@/lib/url';
@@ -35,9 +36,9 @@ interface Vista {
   pendientes_hoy?: PendienteCierre[];
 }
 
-const ETIQUETA: Record<Tipo, { la: string; nombre: string }> = {
-  apertura: { la: 'la apertura', nombre: 'Apertura' },
-  cierre: { la: 'el cierre', nombre: 'Cierre' },
+const ETIQUETA: Record<Tipo, { la: string; a: string; nombre: string }> = {
+  apertura: { la: 'la apertura', a: 'a la apertura', nombre: 'Apertura' },
+  cierre: { la: 'el cierre', a: 'al cierre', nombre: 'Cierre' },
 };
 const primerNombre = (s: string) => s.split(' ')[0] ?? s;
 const lineas = (t: string) =>
@@ -223,7 +224,7 @@ export function DailyPublicar({
       setMsg({
         tipo: 'ok',
         texto: r.agregado
-          ? `Agregado a ${ETIQUETA[tipo].la} en el mismo mensaje de Basecamp.`
+          ? `Agregado ${ETIQUETA[tipo].a} en el mismo mensaje de Basecamp.`
           : `${ETIQUETA[tipo].nombre} publicado en Basecamp: ${tipo === 'cierre' ? `${r.resumen.completadas ?? 0} completadas${esHoy ? ' hoy' : ''}, ${r.resumen.hoy} quedaron abiertas` : `${r.resumen.hoy} para ${cuando}`}, ${r.resumen.vencen} vencen, ${r.resumen.atrasadas ?? 0} atrasadas sin iniciar, ${r.resumen.bloqueos} bloqueos, ${r.resumen.cambios} cambios.`,
         url: r.url,
       });
@@ -303,7 +304,7 @@ export function DailyPublicar({
           {busy === 'vista'
             ? 'Armando el mensaje…'
             : publicada
-              ? `Agregar a ${ETIQUETA[tipo].la}`
+              ? `Agregar ${ETIQUETA[tipo].a}`
               : esHoy
                 ? `Revisar y publicar ${tipo}`
                 : tipo === 'cierre'
@@ -411,22 +412,20 @@ export function DailyPublicar({
           <div
             role="dialog"
             aria-modal="true"
-            aria-label={vista.modo === 'agregar' ? `Agregar a ${ETIQUETA[tipo].la}` : `Publicar ${tipo}`}
+            aria-label={vista.modo === 'agregar' ? `Agregar ${ETIQUETA[tipo].a}` : `Publicar ${tipo}`}
             className="bg-white rounded-lg shadow-xl w-full max-w-3xl flex flex-col min-h-0"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 border-b border-gray-200">
               <div className="font-semibold">
-                {vista.modo === 'agregar' ? `Agregar a ${ETIQUETA[tipo].la} de ${mesaNombre}` : vista.asunto}
+                {vista.modo === 'agregar' ? `Agregar ${ETIQUETA[tipo].a} de ${mesaNombre}` : vista.asunto}
               </div>
               <p className="text-xs text-gray-500 mt-0.5">
                 {futuro
                   ? `Así saldría ahora. Se publica el ${diaLegible(dia)}, con las tareas y notas que haya en ese momento.`
                   : vista.modo === 'agregar'
                     ? `Ya se publicó a las ${vista.hora_publicada ?? ''}. Lo nuevo va como comentario en el mismo mensaje y avisa a quienes lo siguen.`
-                    : vista.avisados !== null
-                      ? `Sale a tu nombre y avisa a las ${vista.avisados} personas del proyecto en Basecamp.`
-                      : 'Sale a tu nombre y avisa a las personas del proyecto en Basecamp.'}
+                    : `Sale a tu nombre y avisa ${avisaA(vista.avisados)} del proyecto en Basecamp.`}
               </p>
             </div>
             {vista.avisos.length > 0 && (
