@@ -164,6 +164,53 @@ Vista dedicada: `/daily`, armada como un flujo de cuatro pasos por mesa.
 4. **Publicar.** Notas, borrador con IA y apertura/cierre van al board Daily de esa misma mesa.
    Cambiar la mesa rearma los cuatro pasos.
 
+### Elegir el día
+
+Desde el 23/12/2026 el daily se mira **por día** (`?dia=` en la URL; sin él, hoy). La pantalla ofrece hasta tres
+(`GET /semanas/daily/dias`):
+
+| Día | Cuándo aparece | Qué permite |
+|---|---|---|
+| **Cerrar el** *día hábil anterior* | Solo si a esa mesa le falta ese cierre | Publicar el cierre. No se arma el día |
+| **Hoy** | Siempre; es lo que se abre | Todo, igual que antes |
+| **Preparar el** *siguiente día hábil* | Siempre | Armar el día, dejar notas, ver el mensaje y [programarlo](#apertura-programada). No se publica antes de su día |
+
+Los días hábiles son de lunes a viernes menos los **feriados** de Admin → Feriados (`tenants.config.feriados`). El servidor valida
+el rango (`validarDia`) y responde 422 con el motivo.
+
+**Una tarea puede estar en varios días.** La selección vive en la tabla `daily_seleccion` (migración 58), una fila por tarea y
+día: elegir algo para mañana no lo saca de hoy. `daily_fecha` sigue en la API como «el día que se mira, o el último en que
+se eligió»; escribir una fecha agrega ese día y `null` quita solo hoy. Cancelar o borrar una tarea la saca de hoy y de los días
+siguientes; los pasados se conservan. La columna `requerimientos.daily_fecha` queda sin uso como respaldo por una versión.
+
+### Apertura programada
+
+La apertura de hoy o del siguiente día hábil se puede dejar para que **salga sola a una hora** (`PUT` y `DELETE
+/semanas/daily/programacion`; tabla `daily_programacion`, migración 59). BackIO nunca publica una que nadie programó.
+
+- La programa quien lleva la mesa: su líder, una ejecutiva con cuentas en ella, u operaciones, gerencia y administración. Hay una
+  por mesa y día; quien la cambia pasa a ser quien la programó.
+- Sale **a nombre de esa persona**, con las tareas y notas que haya a esa hora y sin el texto de la IA: uno redactado la víspera
+  puede contradecir los datos, y nadie lo habría leído.
+- La tarea `daily_programado` revisa cada 5 minutos, con el mismo candado y la misma verificación de duplicados que el botón.
+- Si a la hora falta algo (tareas elegidas, un responsable o la conexión con Basecamp), avisa **una vez** por la campana a quien la
+  programó y al líder de la mesa, e insiste durante 60 minutos: al corregirlo, sale sola. Después queda `vencida` y avisa.
+- Si ya salió con el botón, se da por hecha sin avisar.
+- Si Basecamp no confirma si el mensaje llegó, queda en `revisar` y **no se reintenta**: una persona mira el tablero antes de
+  publicarla otra vez.
+
+La decisión está en `queHacer` (`backend/src/lib/rituals/daily_programado.ts`), sin efectos y con su tabla de pruebas.
+
+### Cierre del día anterior
+
+El cierre se puede publicar hasta el final del siguiente día hábil. El mensaje lleva la fecha **del día que se cierra**:
+
+- Las cifras, lo completado y los cambios de fecha son de ese día, de 00:00 a 24:00 de Guayaquil.
+- Lo que vence, lo atrasado, los bloqueos y «Quedó abierto» se listan como están al publicar, y el mensaje dice a qué hora.
+- Lo elegido que se marcó después de la medianoche va aparte, en «🕘 Marcadas después del día», y **no sube el
+  cumplimiento** de ese día: cuenta el día en que se marcó.
+- «Nueva fecha» para lo que venció sigue disponible y tampoco cambia el cumplimiento de ese día.
+
 ### Armar el día
 
 Desde el 4/11/2026 reemplaza a la lista plana «Elegir tareas de hoy». El código está en `ArmarDia.tsx`.
@@ -221,8 +268,9 @@ Una mesa puede tener varias ejecutivas (Omega tiene dos). Trabajan en la misma p
 - **Agregar a la apertura o al cierre.** Si ya salió, el botón cambia y lo nuevo (tareas y notas que no estaban) va como
   **comentario en el mismo mensaje**, a nombre de quien agrega, y avisa a quienes lo siguen. Si no hay nada nuevo, lo dice y
   no comenta. Si dos personas publican a la vez, la segunda ve lo que falta agregar en vez de duplicar el mensaje.
-- **Recordatorio.** De lunes a viernes a las 11:30 (apertura) y a las 18:00 (cierre), si la mesa no ha publicado, la campana
-  avisa a las ejecutivas de la mesa y a su líder. No manda correo ni publica nada.
+- **Recordatorio.** Los días hábiles, si la mesa no ha publicado, la campana avisa a las ejecutivas de la mesa y a su líder: a
+  las 11:30 por la apertura de hoy (salvo que esté programada para más tarde) y a las 09:30 por el cierre del día hábil
+  anterior. No manda correo ni publica nada.
 
 Rutas: `GET` y `PUT /semanas/daily/preparacion`, `POST /semanas/daily/vista-previa` y `POST /semanas/daily/publicar` con
 `agregar`. El código está en `backend/src/lib/rituals/daily_compartido.ts`; la tabla es `daily_preparacion` (migración 42):
@@ -465,7 +513,7 @@ hizo fracasar los intentos anteriores de implementar WorkOS.
 
 - **Reprogramar no cambia el estado.** Mover la fecha incrementa `veces_reprogramado` y queda en `reprogramaciones` con motivo, pero la tarea conserva su estado ("En proceso" sigue en proceso). El estado "Reprogramado" queda como estado manual.
 - **Planificación.** `requerimientos.planificacion`: `planificado` (entró por el weekly), `no_planificado` (se creó durante la semana, con plan ya generado y fecha dentro de la semana; automático al crear) o `urgente` (manual). Columna en el backlog, filtro "Fuera del weekly", KPI en el dashboard.
-- **Selección del daily.** `requerimientos.daily_fecha`: la mesa elige qué se trabaja hoy («Armar el día» en Daily o ☀ en el backlog). Columna «Hoy se trabaja» en el Daily y sección 🎯 en la apertura/cierre publicados.
+- **Selección del daily.** Tabla `daily_seleccion`: la mesa elige qué se trabaja hoy o el siguiente día hábil («Armar el día» en Daily o ☀ en el backlog). Columna «Hoy se trabaja» en el Daily y sección 🎯 en la apertura/cierre publicados.
 - **Motivo obligatorio.** Desde la pantalla no se puede cambiar la fecha de entrega sin elegir el motivo de la
   reprogramación: la API responde 422 si falta (`backend/src/lib/requerimientos/actualizar.ts`). Ver
   [16-cumplimiento.md](./16-cumplimiento.md).
@@ -477,8 +525,16 @@ Antes, las métricas del cierre del daily se calculaban, iban a Basecamp y se pe
 se sobrescribía cada día. Ahora queda una **foto por mesa y día hábil** y una **por mesa y semana**
 (migración 23: `daily_snapshots`, `weekly_snapshots`; lógica en `backend/src/lib/evolutivo.ts`).
 
-- **Cuándo se toma**: al publicar el cierre (`origen = cierre`), L-V 19:30 para las mesas sin cierre
-  (`cron`) y el domingo 17:55 la semana que cierra. Una foto en vivo nunca se reemplaza por una reconstruida.
+- **Cuándo se toma**: al publicar el cierre (`origen = cierre`), a las 00:10 la del día que acaba de terminar (`cron`) y el
+  domingo 17:55 la semana que cierra. Una foto en vivo nunca se reemplaza por una reconstruida.
+- **Mide el día completo** (23/12/2026). Si el cierre se publicó a las 18:00 y alguien terminó a las 20:15, la foto de las 00:10 lo
+  suma y el evolutivo dice «incluye 1 después del cierre»; el mensaje de Basecamp no cambia. La selección y las fechas de
+  entrega quedan fijas a la hora del cierre publicado ese mismo día o, sin cierre, a la medianoche: reprogramar o quitar una tarea
+  a la mañana siguiente no sube el cumplimiento.
+- **Fin de semana y feriados**: lo terminado en un día no hábil cuenta en el siguiente día hábil, como cerrado fuera del
+  daily.
+- Un cierre publicado al día siguiente marca la foto como publicada y suma al conteo de cierres de su semana, sin cambiar la
+  medición.
 - **Día**: plan del día (elegidas vs cerradas), cerradas fuera del daily, nuevas (por `fecha_pedido`, así una
   importación masiva no cuenta como trabajo nuevo) y cuántas fuera de planificación, reprocesos,
   reprogramaciones, bloqueos, vencidas abiertas (las completadas sin fecha de cierre son histórico y no
@@ -529,7 +585,7 @@ riesgo. Sin días hábiles por delante no se marca riesgo.
 
 ## Otras tareas programadas
 
-Además de `senales` (domingo 18:00), `foto_daily` (L-V 19:30) y `foto_semana` (domingo 17:55), el backend corre
+Además de `senales` (domingo 18:00), `foto_daily` (00:10, mide el día anterior) y `foto_semana` (domingo 17:55), el backend corre
 otras tareas: `informe_mensual` (día 1, 08:00), `kpis_congelar` (día 1, 08:10), `horas` (cada 6 h),
 `limpieza` (diario 03:30) y `vigia` (cada hora), entre otras. Todas están declaradas en
 `backend/src/lib/jobs.ts`. La tabla completa, con qué hace cada una, está en

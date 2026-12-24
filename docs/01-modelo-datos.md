@@ -14,7 +14,7 @@ al día, está en el [esquema de la base](./esquema.md), que se genera desde pro
 4. **Auditoría.** Las tablas principales llevan `created_at` y `updated_at`, y la mayoría `created_by` y `updated_by`.
    Lo que hace cada persona o proceso queda además en `audit_log`.
 5. **Fechas en UTC, días en Guayaquil.** Los instantes se guardan en UTC. Cuando importa el día (atraso, «a tiempo»,
-   selección del daily) se calcula en hora de Guayaquil.
+   selección del daily, que desde la migración 58 es una fila por tarea y día en `daily_seleccion`) se calcula en hora de Guayaquil.
 
 ## Cómo se relacionan
 

@@ -66,6 +66,8 @@ export function DailyPublicar({
   const ia = useIA();
   const esHoy = dia === hoy;
   const cuando = esHoy ? 'hoy' : `el ${diaLegible(dia)}`;
+  /** La víspera se prepara y se ve; a Basecamp llega el día que corresponde. */
+  const futuro = dia > hoy;
   const tipos: Tipo[] = esHoy ? ['apertura', 'cierre'] : dia < hoy ? ['cierre'] : ['apertura'];
   // Por la tarde lo normal es cerrar: la pantalla arranca en el que toca y se puede cambiar.
   const [tipo, setTipo] = useState<Tipo>(() =>
@@ -265,7 +267,8 @@ export function DailyPublicar({
             Mi parte está lista
           </label>
         )}
-        {ia && !publicada && (
+        {/* El texto de la IA no se guarda: redactado la víspera se perdería y podría contradecir los datos. */}
+        {ia && !publicada && !futuro && (
           <button
             className="btn-secondary"
             disabled={!!busy}
@@ -275,7 +278,11 @@ export function DailyPublicar({
             {busy === 'ia' ? 'Redactando…' : `✨ Redactar ${tipo}`}
           </button>
         )}
-        <button className={tipo === 'apertura' ? 'btn-success' : 'btn-danger'} disabled={!!busy} onClick={abrirVista}>
+        <button
+          className={futuro ? 'btn-secondary' : tipo === 'apertura' ? 'btn-success' : 'btn-danger'}
+          disabled={!!busy}
+          onClick={abrirVista}
+        >
           {busy === 'vista'
             ? 'Armando el mensaje…'
             : publicada
@@ -284,7 +291,7 @@ export function DailyPublicar({
                 ? `Revisar y publicar ${tipo}`
                 : tipo === 'cierre'
                   ? `Revisar y publicar el cierre del ${diaLegible(dia)}`
-                  : 'Revisar y publicar ahora'}
+                  : 'Ver cómo queda'}
         </button>
       </div>
 
@@ -396,11 +403,13 @@ export function DailyPublicar({
                 {vista.modo === 'agregar' ? `Agregar a ${ETIQUETA[tipo].la} de ${mesaNombre}` : vista.asunto}
               </div>
               <p className="text-xs text-gray-500 mt-0.5">
-                {vista.modo === 'agregar'
-                  ? `Ya se publicó a las ${vista.hora_publicada ?? ''}. Lo nuevo va como comentario en el mismo mensaje y avisa a quienes lo siguen.`
-                  : vista.avisados !== null
-                    ? `Sale a tu nombre y avisa a las ${vista.avisados} personas del proyecto en Basecamp.`
-                    : 'Sale a tu nombre y avisa a las personas del proyecto en Basecamp.'}
+                {futuro
+                  ? `Así saldría ahora. Se publica el ${diaLegible(dia)}, con las tareas y notas que haya en ese momento.`
+                  : vista.modo === 'agregar'
+                    ? `Ya se publicó a las ${vista.hora_publicada ?? ''}. Lo nuevo va como comentario en el mismo mensaje y avisa a quienes lo siguen.`
+                    : vista.avisados !== null
+                      ? `Sale a tu nombre y avisa a las ${vista.avisados} personas del proyecto en Basecamp.`
+                      : 'Sale a tu nombre y avisa a las personas del proyecto en Basecamp.'}
               </p>
             </div>
             {vista.avisos.length > 0 && (
@@ -439,7 +448,7 @@ export function DailyPublicar({
               <button className="btn-ghost" disabled={busy === 'enviar'} onClick={() => setVista(null)}>
                 Volver
               </button>
-              {!vista.nada_nuevo && (
+              {!vista.nada_nuevo && !futuro && (
                 <button className={tipo === 'apertura' ? 'btn-success' : 'btn-danger'} disabled={busy === 'enviar'} onClick={enviar}>
                   {busy === 'enviar' ? 'Enviando a Basecamp…' : vista.modo === 'agregar' ? 'Agregar al mensaje' : `Publicar ${tipo}`}
                 </button>

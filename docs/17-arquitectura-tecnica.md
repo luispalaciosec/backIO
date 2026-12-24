@@ -124,6 +124,7 @@ role. La lista completa de tablas y columnas está en el [esquema](./esquema.md)
 | Cumplimiento | `reprogramaciones`, `reprocesos`, `bitacora` |
 | Rituales | `semanas`, `senales`, `acuerdos`, `actas` |
 | KPIs y evolutivo | `kpi_definiciones`, `kpi_mediciones`, `aprobacion_eventos` (rondas de revisión), `daily_snapshots`, `weekly_snapshots` |
+| Daily | `daily_seleccion` (qué se trabaja cada día), `daily_preparacion` (notas de cada persona), `daily_programacion` (aperturas que salen solas) |
 | Integración | `horas` (timesheet), `basecamp_huerfanos`, `mapeo_servicios` (PrometIO), `notificaciones` |
 | Agentes / IA | `agent_plans` (preview+confirm), `ia_generaciones` (caché por hash de prompt), `portal_resumenes` |
 | Portal | `portal_pines` (PIN con scrypt, sin políticas) |

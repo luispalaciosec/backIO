@@ -139,7 +139,7 @@ export function ProgramarApertura({
                   setError(null);
                 }}
               />
-              {p?.estado === 'programada' ? 'Dejarla como está' : 'La publico yo'}
+              {p?.estado === 'programada' ? 'Dejarla como está' : esHoy ? 'La publico yo' : 'La publico yo ese día'}
             </label>
             <label className="flex items-center gap-1.5 cursor-pointer [@media(pointer:coarse)]:min-h-11">
               <input type="radio" name={`${id}-como`} className="accent-brand" checked={sola} onChange={() => setSola(true)} />
