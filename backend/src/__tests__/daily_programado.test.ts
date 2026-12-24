@@ -14,6 +14,7 @@ const m = vi.hoisted(() => {
     conectada: true,
     personaActiva: true,
     lider: 'lider' as string | null,
+    liderActivo: true,
     clientes: [] as Record<string, unknown>[],
     publicar: vi.fn(),
     reservar: vi.fn(),
@@ -46,7 +47,12 @@ vi.mock('../lib/db/credenciales', () => ({ leerCredencialesPersona: async () => 
 vi.mock('../lib/db/audit', () => ({ audit: m.audit }));
 vi.mock('../lib/db/usuarios', async (orig) => ({
   ...(await orig<object>()),
-  listUsuarios: async () => [{ id: 'grace', nombre: 'Grace Franco', activo: m.personaActiva }],
+  listUsuarios: async () => [
+    { id: 'grace', nombre: 'Grace Franco', activo: m.personaActiva, rol: 'ejecutiva' },
+    { id: 'lider', nombre: 'Líder', activo: m.liderActivo, rol: 'lider' },
+    { id: 'ope', nombre: 'Operaciones', activo: true, rol: 'operaciones' },
+    { id: 'ex', nombre: 'Ya no está', activo: false, rol: 'operaciones' },
+  ],
 }));
 vi.mock('../lib/db/mesas', async (orig) => ({
   ...(await orig<object>()),
@@ -108,6 +114,7 @@ beforeEach(() => {
     conectada: true,
     personaActiva: true,
     lider: 'lider',
+    liderActivo: true,
     clientes: [{ id: 'c', activo: true, mesa_id: 'm1', ejecutiva_id: 'grace', nombre: 'C' }],
   });
   for (const f of [m.publicar, m.reservar, m.marcar, m.guardar, m.cancelar, m.notificar, m.audit]) f.mockReset();
@@ -177,6 +184,16 @@ describe('publicar lo programado', () => {
     await correr('09:00');
     expect(ultimoEstado()).toMatchObject({ estado: 'vencida' });
     expect(m.notificar.mock.calls[0]![2]).toEqual({ usuarioIds: ['lider'] });
+  });
+  it('si tampoco hay líder activo, avisa a operaciones: nunca vence en silencio', async () => {
+    m.personaActiva = false;
+    m.lider = null;
+    await correr('09:00');
+    expect(m.notificar.mock.calls[0]![2]).toEqual({ usuarioIds: ['ope'] });
+    m.notificar.mockClear();
+    Object.assign(m, { lider: 'lider', liderActivo: false });
+    await correr('09:00');
+    expect(m.notificar.mock.calls[0]![2]).toEqual({ usuarioIds: ['ope'] });
   });
   it('si ya salió con el botón, se da por hecha sin avisar', async () => {
     m.publicaciones = [{ accion: 'publicar_daily_apertura', created_at: a('08:50').toISOString(), detalle: { fecha: HOY } }];

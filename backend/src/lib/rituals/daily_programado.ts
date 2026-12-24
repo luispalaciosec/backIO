@@ -57,8 +57,11 @@ function queFalta(e: SituacionProgramada): string | null {
   return null;
 }
 
-async function avisar(ctx: DbCtx, mesa: Mesa, p: Programacion, activa: boolean, titulo: string, cuerpo: string): Promise<void> {
-  const destino = [...new Set([...(activa ? [p.programada_por] : []), ...(mesa.lider_id ? [mesa.lider_id] : [])])];
+/** A quien la programó y al líder de la mesa; si ninguno sigue activo, a operaciones y gerencia: no se calla. */
+async function avisar(ctx: DbCtx, mesa: Mesa, p: Programacion, personas: Usuario[], titulo: string, cuerpo: string): Promise<void> {
+  const activas = personas.filter((u) => u.activo);
+  const suyos = activas.filter((u) => u.id === p.programada_por || u.id === mesa.lider_id);
+  const destino = (suyos.length ? suyos : activas.filter((u) => u.rol === 'operaciones' || u.rol === 'gerencia')).map((u) => u.id);
   if (!destino.length) return;
   await notificar(
     ctx,
@@ -103,20 +106,20 @@ async function atender(ctx: DbCtx, p: Programacion, personas: Usuario[], ahora: 
   if (accion === 'revisar') {
     const detalle = 'No se sabe si el mensaje llegó a Basecamp. Revisa el tablero antes de publicarla.';
     await marcar(ctx, fila, { estado: 'revisar', detalle });
-    await avisar(ctx, mesa, p, e.activa, `${cual}: revisa si salió`, detalle);
+    await avisar(ctx, mesa, p, personas, `${cual}: revisa si salió`, detalle);
     return accion;
   }
   if (accion === 'vencer') {
     const detalle = queFalta(e) ?? p.detalle ?? 'Pasó más de una hora de la programada.';
     await marcar(ctx, fila, { estado: 'vencida', detalle });
-    await avisar(ctx, mesa, p, e.activa, `${cual} no salió`, `${detalle} Puedes publicarla con un clic.`);
+    await avisar(ctx, mesa, p, personas, `${cual} no salió`, `${detalle} Puedes publicarla con un clic.`);
     return accion;
   }
   if (accion === 'avisar_y_esperar') {
     if (p.avisada_at) return accion;
     const detalle = queFalta(e)!;
     await marcar(ctx, fila, { avisada_at: ahora.toISOString(), detalle });
-    await avisar(ctx, mesa, p, e.activa, `${cual} está esperando`, `${detalle} Si lo corriges, sale sola; se intenta durante una hora.`);
+    await avisar(ctx, mesa, p, personas, `${cual} está esperando`, `${detalle} Si lo corriges, sale sola; se intenta durante una hora.`);
     return accion;
   }
   if (!(await reservar(ctx, p))) return 'cambió';
@@ -135,7 +138,7 @@ async function atender(ctx: DbCtx, p: Programacion, personas: Usuario[], ahora: 
   }
   if (r.motivo === 'incierto') {
     await marcar(ctx, saliendo, { estado: 'revisar', detalle: r.error });
-    await avisar(ctx, mesa, p, true, `${cual}: revisa si salió`, r.error);
+    await avisar(ctx, mesa, p, personas, `${cual}: revisa si salió`, r.error);
     return 'revisar';
   }
   log.warn('[daily programado] no se publicó', r.error);
@@ -145,7 +148,7 @@ async function atender(ctx: DbCtx, p: Programacion, personas: Usuario[], ahora: 
       ? 'Hay tareas sin responsable.'
       : 'Basecamp no aceptó la publicación. Revisa tu conexión en «Mi Basecamp».';
   await marcar(ctx, saliendo, { estado: 'programada', detalle, ...(p.avisada_at ? {} : { avisada_at: ahora.toISOString() }) });
-  if (!p.avisada_at) await avisar(ctx, mesa, p, true, `${cual} está esperando`, `${detalle} Se vuelve a intentar durante una hora.`);
+  if (!p.avisada_at) await avisar(ctx, mesa, p, personas, `${cual} está esperando`, `${detalle} Se vuelve a intentar durante una hora.`);
   return 'reintentar';
 }
 

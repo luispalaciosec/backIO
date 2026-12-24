@@ -195,6 +195,7 @@ La apertura de hoy o del siguiente día hábil se puede dejar para que **salga s
 - La tarea `daily_programado` revisa cada 5 minutos, con el mismo candado y la misma verificación de duplicados que el botón.
 - Si a la hora falta algo (tareas elegidas, un responsable o la conexión con Basecamp), avisa **una vez** por la campana a quien la
   programó y al líder de la mesa, e insiste durante 60 minutos: al corregirlo, sale sola. Después queda `vencida` y avisa.
+- Si quien la programó y el líder ya no están activos, el aviso va a operaciones y gerencia.
 - Si ya salió con el botón, se da por hecha sin avisar.
 - Si Basecamp no confirma si el mensaje llegó, queda en `revisar` y **no se reintenta**: una persona mira el tablero antes de
   publicarla otra vez.
@@ -531,6 +532,7 @@ se sobrescribía cada día. Ahora queda una **foto por mesa y día hábil** y un
   suma y el evolutivo dice «incluye 1 después del cierre»; el mensaje de Basecamp no cambia. La selección y las fechas de
   entrega quedan fijas a la hora del cierre publicado ese mismo día o, sin cierre, a la medianoche: reprogramar o quitar una tarea
   a la mañana siguiente no sube el cumplimiento.
+- **Lo adelantado no resta**: si algo elegido para mañana se termina hoy, cuenta hoy y sale de lo planificado de mañana.
 - **Fin de semana y feriados**: lo terminado en un día no hábil cuenta en el siguiente día hábil, como cerrado fuera del
   daily.
 - Un cierre publicado al día siguiente marca la foto como publicada y suma al conteo de cierres de su semana, sin cambiar la

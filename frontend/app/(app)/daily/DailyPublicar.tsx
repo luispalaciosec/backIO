@@ -1,7 +1,8 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
-import { diaLegible, horaLocal } from '@backio/shared';
+import { diaLegible, horaLocal, hoyLocal } from '@backio/shared';
 import { useIA } from '@/lib/useIA';
 import { hrefExterno } from '@/lib/url';
 import { ProgramarApertura, type Programacion } from './ProgramarApertura';
@@ -78,6 +79,22 @@ export function DailyPublicar({
   const [narrativa, setNarrativa] = useState<string | null>(null);
   const [narrativaTipo, setNarrativaTipo] = useState<Tipo | null>(null);
   const [vista, setVista] = useState<Vista | null>(null);
+  // Quien preparó la víspera y dejó la pantalla abierta: al volver, si ya llegó ese día, se actualiza y ofrece publicar.
+  const router = useRouter();
+  useEffect(() => {
+    if (!futuro) return;
+    const alVolver = () => {
+      if (document.visibilityState !== 'visible' || hoyLocal() < dia) return;
+      setVista(null); // la vista previa de anoche ya no es el mensaje que saldría
+      router.refresh();
+    };
+    document.addEventListener('visibilitychange', alVolver);
+    window.addEventListener('focus', alVolver);
+    return () => {
+      document.removeEventListener('visibilitychange', alVolver);
+      window.removeEventListener('focus', alVolver);
+    };
+  }, [futuro, dia, router]);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'error' | 'info'; texto: string; url?: string } | null>(null);
 

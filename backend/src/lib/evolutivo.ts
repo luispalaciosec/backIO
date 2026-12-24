@@ -417,10 +417,21 @@ export async function cargarMesa(ctx: DbCtx, mesa: Mesa, desdeIso: string): Prom
 /** Desde este día lo elegido se lee de `daily_seleccion` (migración 58); antes, se reconstruye desde la auditoría. */
 const SELECCION_DESDE = '2026-12-23';
 
-/** Lo elegido para `dia` antes de `corte`. */
+/**
+ * Lo elegido para `dia` antes de `corte`. Lo que se preparó la víspera y se terminó antes de ese día ya contó cuando se
+ * terminó: adelantar trabajo no deja una tarea pendiente en el día siguiente.
+ */
 function seleccionDe(d: DatosMesa, dia: string, corte: string): Set<string> {
   const deEseDia = d.selecciones.filter((s) => s.fecha === dia);
-  if (dia >= SELECCION_DESDE) return new Set(deEseDia.map((s) => s.requerimiento_id));
+  if (dia >= SELECCION_DESDE) {
+    const deEseDiaCerradas = cierresQueCuentan(d, dia);
+    const antes = new Set(
+      d.tareas
+        .filter((t) => t.completado_at && diaMedido(diaLocal(t.completado_at), dia, d.feriados) < dia && !deEseDiaCerradas.has(t.id))
+        .map((t) => t.id),
+    );
+    return new Set(deEseDia.map((s) => s.requerimiento_id).filter((id) => !antes.has(id)));
+  }
   return reconstruirSeleccion(
     dia,
     corte,

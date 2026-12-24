@@ -110,6 +110,31 @@ describe('un día se mide completo', () => {
     await fotoDaily(ctx, mesa, MAR, 'cierre');
     expect(ultima().metricas).toMatchObject({ para_hoy: 3, cumplimiento_pct: 67 });
   });
+  it('lo preparado para mañana que se termina hoy cuenta hoy y no baja el cumplimiento de mañana', async () => {
+    const MIE = '2027-01-20';
+    m.tareas = [
+      tarea('adelantada', { fecha_entrega: MIE, completado_at: '2027-01-20T01:15:00Z' }), // martes 19, 20:15
+      tarea('b', { fecha_entrega: MIE, completado_at: '2027-01-20T20:00:00Z' }),
+      tarea('sabado', { fecha_entrega: '2027-01-18', completado_at: '2027-01-16T16:00:00Z' }),
+    ];
+    m.seleccion = [...elegir(MIE, 'adelantada', 'b'), ...elegir('2027-01-18', 'sabado')];
+    ahora('2027-01-21T05:10:00Z');
+    await fotoDaily(ctx, mesa, MIE, 'cron');
+    expect(ultima().metricas).toMatchObject({ planificadas: 1, cerradas_planificadas: 1, cumplimiento_pct: 100 });
+    await fotoDaily(ctx, mesa, '2027-01-19', 'cron');
+    expect(ultima().metricas.cerradas_fuera).toBe(1);
+    // Lo elegido para el lunes y terminado el sábado cuenta el lunes, dentro de lo planificado.
+    await fotoDaily(ctx, mesa, '2027-01-18', 'cron');
+    expect(ultima().metricas).toMatchObject({ planificadas: 1, cerradas_planificadas: 1 });
+  });
+  it('si se reabrió, sigue contando para mañana', async () => {
+    m.tareas = [tarea('a', { fecha_entrega: '2027-01-20' })];
+    m.cierres = [{ entidad_id: 'a', created_at: '2027-01-20T01:15:00Z', detalle: {} }];
+    m.seleccion = elegir('2027-01-20', 'a');
+    ahora('2027-01-21T05:10:00Z');
+    await fotoDaily(ctx, mesa, '2027-01-20', 'cron');
+    expect(ultima().metricas).toMatchObject({ planificadas: 1, cumplimiento_pct: 0 });
+  });
   it('quitar una tarea después del cierre no la saca de lo planificado', async () => {
     m.tareas = [tarea('a'), tarea('b')];
     m.seleccion = elegir(MAR, 'a'); // b se quitó a las 18:30
