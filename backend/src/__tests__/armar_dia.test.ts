@@ -93,6 +93,22 @@ describe('POST /requerimientos/daily-seleccion', () => {
     expect(await res.json()).toEqual({ guardadas: [A], errores: [{ id: B, error: 'Sin responsable' }] });
     expect(m.actualizar).toHaveBeenCalledWith(expect.anything(), A, { daily_fecha: '2026-11-04' }, expect.anything());
   });
+  it('quitar de un día manda ese día', async () => {
+    m.actualizar.mockReset();
+    m.actualizar.mockResolvedValue({});
+    const res = await app('ejecutiva').request('/requerimientos/daily-seleccion', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ids: [A], fecha: '2026-11-05', quitar: true }),
+    });
+    expect(res.status).toBe(200);
+    expect(m.actualizar).toHaveBeenCalledWith(
+      expect.anything(),
+      A,
+      { daily_fecha: null },
+      expect.objectContaining({ quitarDia: '2026-11-05' }),
+    );
+  });
   it('un colaborador no arma el día (403)', async () => {
     m.actualizar.mockReset();
     expect((await enviar('colaborador')).status).toBe(403);

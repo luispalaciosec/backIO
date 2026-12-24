@@ -47,7 +47,15 @@ const CAMBIOS: [campo: string, frase: (d: Detalle) => string | null][] = [
   ['planificacion', (d) => (d.planificacion ? `planificación → ${String(d.planificacion).replace('_', ' ')}` : null)],
   ['owner_agencia', (d) => (d.owner_agencia ? 'cambió responsables' : null)],
   ['titulo_interno', (d) => (d.titulo_interno ? 'renombró la tarea' : null)],
-  ['daily_fecha', (d) => ('daily_fecha' in d ? (d.daily_fecha ? 'la marcó para el daily de hoy' : 'la quitó del daily') : null)],
+  [
+    'daily_fecha',
+    (d) =>
+      'daily_fecha' in d
+        ? d.daily_fecha
+          ? `la marcó para el daily del ${fmt(d.daily_fecha)}`
+          : `la quitó del daily${d.daily_quita ? ` del ${fmt(d.daily_quita)}` : ''}`
+        : null,
+  ],
   ['entregable_urls', (d) => (d.entregable_urls ? 'actualizó entregables' : null)],
   ['piezas', (d) => (d.piezas !== undefined ? `piezas → ${d.piezas}` : null)],
   ['peso', (d) => (d.peso !== undefined ? `peso → ${d.peso}` : null)],
