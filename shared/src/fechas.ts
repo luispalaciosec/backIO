@@ -29,6 +29,31 @@ export function sumarDias(dia: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** ¿Se trabaja ese día? De lunes a viernes, menos los feriados (Admin → Feriados). */
+export function esHabil(dia: string, feriados: readonly string[] = []): boolean {
+  const d = new Date(`${dia}T12:00:00Z`).getUTCDay();
+  return d !== 0 && d !== 6 && !feriados.includes(dia);
+}
+
+/** El día hábil que sigue a `dia`. */
+export function siguienteHabil(dia: string, feriados: readonly string[] = []): string {
+  let d = sumarDias(dia, 1);
+  while (!esHabil(d, feriados)) d = sumarDias(d, 1);
+  return d;
+}
+
+/** El día hábil anterior a `dia`. */
+export function anteriorHabil(dia: string, feriados: readonly string[] = []): string {
+  let d = sumarDias(dia, -1);
+  while (!esHabil(d, feriados)) d = sumarDias(d, -1);
+  return d;
+}
+
+/** En qué día hábil cuenta lo que pasó en `dia`: el mismo o, si no fue hábil, el siguiente que sí. */
+export function diaQueCuenta(dia: string, feriados: readonly string[] = []): string {
+  return esHabil(dia, feriados) ? dia : siguienteHabil(dia, feriados);
+}
+
 /** Lunes de la semana de una fecha YYYY-MM-DD. */
 export function lunesDe(dia: string): string {
   const dow = (new Date(`${dia}T12:00:00Z`).getUTCDay() + 6) % 7;

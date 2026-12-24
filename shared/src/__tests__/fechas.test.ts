@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { diaLocal, finDiaLocal, hoyLocal, inicioDiaLocal, lunesDe, sumarDias } from '../fechas';
+import {
+  anteriorHabil,
+  diaLocal,
+  diaQueCuenta,
+  esHabil,
+  finDiaLocal,
+  hoyLocal,
+  inicioDiaLocal,
+  lunesDe,
+  siguienteHabil,
+  sumarDias,
+} from '../fechas';
 import { formatoFraccion, porcentaje } from '../metricas';
 
 describe('fechas en hora de Guayaquil', () => {
@@ -26,5 +37,24 @@ describe('fechas en hora de Guayaquil', () => {
     expect(porcentaje(1, 0)).toBeNull();
     expect(formatoFraccion(0.875)).toBe('87.5%');
     expect(formatoFraccion(null)).toBe('—');
+  });
+});
+
+describe('días hábiles y feriados', () => {
+  const F = ['2026-12-25', '2027-01-01'];
+  it('siguiente y anterior saltan el fin de semana y los feriados', () => {
+    expect(siguienteHabil('2026-12-18')).toBe('2026-12-21'); // viernes → lunes
+    expect(siguienteHabil('2026-12-24', F)).toBe('2026-12-28');
+    expect(anteriorHabil('2026-12-28', F)).toBe('2026-12-24');
+    expect(anteriorHabil('2026-12-23', F)).toBe('2026-12-22');
+  });
+  it('lo de un día no hábil cuenta en el siguiente hábil', () => {
+    expect(diaQueCuenta('2026-12-19')).toBe('2026-12-21');
+    expect(diaQueCuenta('2026-12-25', F)).toBe('2026-12-28');
+    expect(diaQueCuenta('2026-12-22')).toBe('2026-12-22');
+  });
+  it('un feriado entre semana no es hábil', () => {
+    expect(esHabil('2026-12-25')).toBe(true);
+    expect(esHabil('2026-12-25', F)).toBe(false);
   });
 });

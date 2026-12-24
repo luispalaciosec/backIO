@@ -7,6 +7,7 @@ import type { Mesa } from '@backio/shared';
 import {
   MOTIVOS_REPROGRAMACION,
   diaLocal,
+  esHabil,
   hoyLocal,
   inicioDiaLocal,
   porcentaje,
@@ -131,10 +132,6 @@ export interface MetricasSemana {
 export const inicioDia = inicioDiaLocal;
 export const finDia = (dia: string) => inicioDia(sumarDias(dia, 1));
 const enRango = (iso: string | null | undefined, desde: string, hasta: string) => !!iso && iso >= desde && iso < hasta;
-export const esHabil = (dia: string) => {
-  const d = new Date(`${dia}T12:00:00Z`).getUTCDay();
-  return d !== 0 && d !== 6;
-};
 export function diasHabiles(desde: string, hasta: string): string[] {
   const out: string[] = [];
   for (let d = desde; d <= hasta; d = sumarDias(d, 1)) if (esHabil(d)) out.push(d);

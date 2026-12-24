@@ -52,6 +52,7 @@ Personas con acceso: rol, capacidad semanal, área y su usuario de Basecamp.
 | `fecha_salida` | date |  |  |
 | `motivo_salida` | texto |  |  |
 | `avisos_mi_dia` | boolean | sí | por defecto `true` |
+| `mesa_preferida` | uuid |  | → [mesas](#mesas).id |
 
 ### clientes
 
@@ -972,6 +973,35 @@ Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
 | `conectado_at` | fecha y hora | sí | por defecto `now()` |
 | `updated_at` | fecha y hora | sí | por defecto `now()` |
 
+### daily_seleccion
+
+Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
+
+| Columna | Tipo | Obligatoria | Notas |
+|---|---|---|---|
+| `id` | uuid | sí | clave primaria |
+| `tenant_id` | uuid | sí | → [tenants](#tenants).id |
+| `requerimiento_id` | uuid | sí | → [requerimientos](#requerimientos).id |
+| `fecha` | date | sí |  |
+| `elegida_por` | uuid |  | → [usuarios](#usuarios).id |
+| `created_at` | fecha y hora | sí | por defecto `now()` |
+
+### push_suscripciones
+
+Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
+
+| Columna | Tipo | Obligatoria | Notas |
+|---|---|---|---|
+| `id` | uuid | sí | clave primaria |
+| `tenant_id` | uuid | sí | → [tenants](#tenants).id |
+| `usuario_id` | uuid | sí | → [usuarios](#usuarios).id |
+| `endpoint` | texto | sí |  |
+| `p256dh` | texto | sí |  |
+| `auth` | texto | sí |  |
+| `dispositivo` | texto |  |  |
+| `created_at` | fecha y hora | sí | por defecto `now()` |
+| `ultimo_envio` | fecha y hora |  |  |
+
 ### fees_cliente
 
 Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
@@ -1048,3 +1078,21 @@ Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
 | `desde` | date | sí |  |
 | `created_by` | uuid |  | → [usuarios](#usuarios).id |
 | `created_at` | fecha y hora | sí | por defecto `now()` |
+
+### daily_programacion
+
+Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
+
+| Columna | Tipo | Obligatoria | Notas |
+|---|---|---|---|
+| `id` | uuid | sí | clave primaria |
+| `tenant_id` | uuid | sí | → [tenants](#tenants).id |
+| `mesa_id` | uuid | sí | → [mesas](#mesas).id |
+| `fecha` | date | sí |  |
+| `hora` | time without time zone | sí |  |
+| `programada_por` | uuid | sí | → [usuarios](#usuarios).id |
+| `estado` | texto | sí | por defecto `programada` |
+| `avisada_at` | fecha y hora |  |  |
+| `detalle` | texto |  |  |
+| `created_at` | fecha y hora | sí | por defecto `now()` |
+| `updated_at` | fecha y hora | sí | por defecto `now()` |
