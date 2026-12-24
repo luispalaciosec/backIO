@@ -8,7 +8,7 @@ import { listBacklog } from '../db/requerimientos';
 import { listUsuarios } from '../db/usuarios';
 import { listClientes } from '../db/clientes';
 import { alcanceMesa } from '../db/mesas';
-import { seccionesDaily } from '../rituals/daily';
+import { seccionesDaily, sinResponsable } from '../rituals/daily';
 import { cierresQueCuentan, diaMedido, medirDia } from '../evolutivo';
 import { dailyItemTexto, type DailyItem, type DailyMensaje, type DailyKpis } from '../mcp/publish';
 import { generarTexto } from './index';
@@ -83,9 +83,7 @@ export async function armarDailyMensaje(
     url: r.basecamp_url,
     atraso_dias: r.dias_atraso > 0 ? r.dias_atraso : undefined,
   });
-  const sinResp = [...new Map([...s.hoy, ...s.vencen, ...s.atrasadas, ...s.bloqueos, ...s.cambios].map((r) => [r.id, r])).values()].filter(
-    (r) => r.owner_agencia.length === 0,
-  );
+  const sinResp = sinResponsable(s);
   if (sinResp.length) throw new DailySinResponsable(sinResp.map((r) => `${r.titulo_interno} (${cliente(r.cliente_id)})`));
   // Cierre: qué se completó ese día, separando lo que estaba en el daily de lo que no. Lo terminado en un fin de semana o
   // feriado cuenta en el siguiente día hábil. Al cerrar un día anterior, lo elegido que se marcó después va aparte.

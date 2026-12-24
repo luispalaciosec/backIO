@@ -45,6 +45,12 @@ describe('ventanas de los jobs (B10)', () => {
     expect(foto.ventana(gye('2027-01-12T19:30:00-05:00'))).toBeNull();
     expect(foto.ventana(gye('2027-01-13T00:12:00-05:00'))).toBe('2027-01-13');
   });
+  it('las aperturas programadas se revisan cada 5 minutos y el recordatorio del cierre es a la mañana siguiente', () => {
+    expect(JOBS.find((j) => j.nombre === 'daily_programado')).toMatchObject({ intervaloMin: 5 });
+    const cierre = JOBS.find((j) => j.nombre === 'daily_recordatorio_cierre')!;
+    expect(cierre.ventana(gye('2027-01-12T18:05:00-05:00'))).toBeNull();
+    expect(cierre.ventana(gye('2027-01-13T09:31:00-05:00'))).toBe('2027-01-13');
+  });
   it('intervalos: misma ventana dentro del tramo, otra en el siguiente', () => {
     const v = cada(30);
     expect(v(gye('2026-10-10T10:01:00-05:00'))).toBe(v(gye('2026-10-10T10:29:00-05:00')));

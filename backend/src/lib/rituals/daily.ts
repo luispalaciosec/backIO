@@ -79,6 +79,13 @@ export async function seccionesDaily<R extends FilaDaily>(
   };
 }
 
+/** Tareas del mensaje que no tienen responsable, sin repetir: con alguna, el daily no sale. */
+export function sinResponsable<R extends { id: string; owner_agencia: string[] }>(s: SeccionesDaily<R>): R[] {
+  return [...new Map([...s.hoy, ...s.vencen, ...s.atrasadas, ...s.bloqueos, ...s.cambios].map((r) => [r.id, r])).values()].filter(
+    (r) => r.owner_agencia.length === 0,
+  );
+}
+
 /**
  * Daily acotado a una mesa (clientes y proyectos de la mesa) o a las cuentas de una ejecutiva («Mis cuentas», de
  * cualquier mesa; solo lectura: se publica por mesa). Sin ninguno: toda la agencia.

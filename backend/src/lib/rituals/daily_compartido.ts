@@ -3,7 +3,7 @@
  * como lista: es información, nadie queda esperando a nadie. Lo que se suma después de publicar va como comentario en el
  * mismo mensaje, para que el daily quede unificado.
  */
-import { hoyLocal, horaLocal, inicioDiaLocal, nombrePersona } from '@backio/shared';
+import { anteriorHabil, diaLegible, esHabil, hoyLocal, horaLocal, inicioDiaLocal, nombrePersona } from '@backio/shared';
 import type { Cliente, Mesa, Usuario } from '@backio/shared';
 import type { DbCtx } from '../db/client';
 import { listClientes, listMesas, listBacklog, listUsuarios } from '../db';
@@ -11,6 +11,8 @@ import { alcanceMesa } from '../db/mesas';
 import { listAgregadosDaily, listPublicacionesDaily } from '../db/evolutivo';
 import { listPreparacion, type FilaPreparacion, type TipoDaily } from '../db/daily_preparacion';
 import { idsClientesDePrueba } from '../db/clientes';
+import { getProgramacion, type EstadoProgramacion } from '../db/daily_programacion';
+import { leerFeriados } from '../db/feriados';
 import { diaDePublicacion } from '../evolutivo';
 import { notificar } from '../notificaciones';
 import type { DailyItem, DailyMensaje } from '../mcp/publish';
@@ -116,12 +118,14 @@ const enlaceMensaje = (mesa: Pick<Mesa, 'basecamp_project_id'>, id: number) =>
 export interface EstadoDaily {
   personas: PersonaDaily[];
   publicacion: { hora: string; por: string; url: string | null; agregados: number } | null;
+  /** Solo la apertura: si alguien la dejó para que salga sola. */
+  programacion: { hora: string; por: string; estado: EstadoProgramacion; detalle: string | null } | null;
 }
 
 /** Cómo va el daily de la mesa ese día: quién preparó qué y si ya se publicó. */
 export async function estadoDaily(ctx: DbCtx, mesa: Mesa, tipo: TipoDaily, dia = hoyLocal()): Promise<EstadoDaily> {
   const inicio = inicioDiaLocal(dia);
-  const [prep, clientes, usuarios, prueba, alcance, publicadas, agregados] = await Promise.all([
+  const [prep, clientes, usuarios, prueba, alcance, publicadas, agregados, programada] = await Promise.all([
     listPreparacion(ctx, mesa.id, dia, tipo),
     listClientes(ctx),
     listUsuarios(ctx, { incluirInactivos: true }),
@@ -129,6 +133,7 @@ export async function estadoDaily(ctx: DbCtx, mesa: Mesa, tipo: TipoDaily, dia =
     alcanceMesa(ctx, mesa.id, { sinPrueba: true }),
     listPublicacionesDaily(ctx, mesa.id, inicio),
     listAgregadosDaily(ctx, mesa.id, inicio),
+    tipo === 'apertura' ? getProgramacion(ctx, mesa.id, dia) : Promise.resolve(null),
   ]);
   const nombre = nombreDe(usuarios);
   const activos = await listBacklog(ctx, { solo_activos: true, mesa: alcance, dia });
@@ -149,6 +154,15 @@ export async function estadoDaily(ctx: DbCtx, mesa: Mesa, tipo: TipoDaily, dia =
           agregados: agregados.filter((x) => x.accion === `agregar_daily_${tipo}` && diaDePublicacion(x) === dia).length,
         }
       : null,
+    programacion:
+      programada && programada.estado !== 'cancelada'
+        ? {
+            hora: programada.hora.slice(0, 5),
+            por: nombre(programada.programada_por),
+            estado: programada.estado,
+            detalle: programada.detalle,
+          }
+        : null,
   };
 }
 
@@ -172,15 +186,26 @@ export function destinatariosRecordatorio(
   ];
 }
 
-/** Si a esa hora la mesa no publicó, recuerda por la campana. No publica nada ni manda correo. */
+/**
+ * Recuerda por la campana la apertura de hoy o el cierre del día hábil anterior que no se publicó. No publica nada ni manda
+ * correo. En feriado no molesta, y una apertura programada para más tarde no cuenta como pendiente.
+ */
 export async function recordarDaily(ctx: DbCtx, tipo: TipoDaily, hoy = hoyLocal()): Promise<{ mesas: number; avisados: number }> {
+  const feriados = await leerFeriados(ctx.tenantId);
+  if (!esHabil(hoy, feriados)) return { mesas: 0, avisados: 0 };
+  const dia = tipo === 'cierre' ? anteriorHabil(hoy, feriados) : hoy;
   const [mesas, clientes, prueba] = await Promise.all([listMesas(ctx), listClientes(ctx), idsClientesDePrueba(ctx)]);
   const reales = clientes.filter((c) => c.activo && !prueba.has(c.id));
+  const que = tipo === 'apertura' ? 'la apertura' : `el cierre del ${diaLegible(dia)}`;
   let n = 0,
     avisados = 0;
   for (const mesa of mesas.filter((m) => m.activa && m.basecamp_board_daily_id)) {
-    const publicadas = await listPublicacionesDaily(ctx, mesa.id, inicioDiaLocal(hoy));
-    if (publicadas.some((x) => x.accion === `publicar_daily_${tipo}`)) continue;
+    const publicadas = await listPublicacionesDaily(ctx, mesa.id, inicioDiaLocal(dia));
+    if (publicadas.some((x) => x.accion === `publicar_daily_${tipo}` && diaDePublicacion(x) === dia)) continue;
+    if (tipo === 'apertura') {
+      const p = await getProgramacion(ctx, mesa.id, dia);
+      if (p?.estado === 'programada' && p.hora.slice(0, 5) > horaLocal(new Date().toISOString())) continue;
+    }
     const destino = destinatariosRecordatorio(mesa, reales);
     if (!destino.length) continue;
     n += 1;
@@ -188,13 +213,26 @@ export async function recordarDaily(ctx: DbCtx, tipo: TipoDaily, hoy = hoyLocal(
       ctx,
       {
         tipo: 'daily_recordatorio',
-        titulo: `Falta ${tipo === 'apertura' ? 'la apertura' : 'el cierre'} de ${mesa.nombre}`,
-        cuerpo: `Hoy no se ha publicado ${tipo === 'apertura' ? 'la apertura' : 'el cierre'}. Cualquiera de la mesa puede hacerlo.`,
-        ruta: `/daily?mesa=${mesa.id}`,
+        titulo: `Falta ${que} de ${mesa.nombre}`,
+        cuerpo: `${tipo === 'apertura' ? 'Hoy no se ha publicado la apertura' : 'Todavía se puede publicar hoy'}. Cualquiera de la mesa puede hacerlo.`,
+        ruta: `/daily?mesa=${mesa.id}${dia === hoy ? '' : `&dia=${dia}`}`,
       },
       { usuarioIds: destino },
       { soloCampana: true },
     );
   }
   return { mesas: n, avisados };
+}
+
+/** ¿Lleva esta mesa? Operación de la agencia, su líder o la ejecutiva de alguna de sus cuentas. Pura. */
+export function llevaMesa(
+  usuario: { id: string; rol: string | null | undefined },
+  mesa: Pick<Mesa, 'id' | 'lider_id'>,
+  clientes: Pick<Cliente, 'mesa_id' | 'ejecutiva_id'>[],
+): boolean {
+  return (
+    ['admin', 'gerencia', 'operaciones'].includes(usuario.rol ?? '') ||
+    mesa.lider_id === usuario.id ||
+    clientes.some((c) => c.mesa_id === mesa.id && c.ejecutiva_id === usuario.id)
+  );
 }

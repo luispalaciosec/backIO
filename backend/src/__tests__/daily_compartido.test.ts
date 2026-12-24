@@ -27,6 +27,7 @@ vi.mock('../lib/db/evolutivo', async (orig) => ({
   listAgregadosDaily: async () => m.agregados,
 }));
 vi.mock('../lib/db/daily_preparacion', () => ({ listPreparacion: async () => m.prep, guardarPreparacion: m.guardar }));
+vi.mock('../lib/db/daily_programacion', () => ({ getProgramacion: async () => null }));
 vi.mock('../lib/db/feriados', () => ({ leerFeriados: async () => [] }));
 vi.mock('../lib/evolutivo', async (orig) => ({
   ...(await orig<object>()),
@@ -309,6 +310,8 @@ describe('preparación', () => {
 });
 
 describe('recordatorio del daily', () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-13T16:30:00Z') }));
+  afterEach(() => vi.useRealTimers());
   const omega = { id: 'm1', nombre: 'Mesa Omega', activa: true, lider_id: 'julio', basecamp_board_daily_id: 8 };
   it('va a las ejecutivas de la mesa y a su líder', () => {
     expect(

@@ -30,7 +30,7 @@ import { listHorasDesde } from '../../lib/db/horas';
 import { env } from '../../config/env';
 import { idsClientesDePrueba } from '../../lib/db/clientes';
 import { getDaily, avisosAntesDePublicar } from '../../lib/rituals/daily';
-import { estadoDaily, faltanEnDaily } from '../../lib/rituals/daily_compartido';
+import { estadoDaily, faltanEnDaily, llevaMesa } from '../../lib/rituals/daily_compartido';
 import { guardarPreparacion, listPreparacion, type TipoDaily } from '../../lib/db/daily_preparacion';
 import { notificar } from '../../lib/notificaciones';
 import { getProyecto, getRequerimiento, listClientes, listMesas, listBacklog, listProyectos } from '../../lib/db';
@@ -52,15 +52,17 @@ import {
 import { getMesa, fechasDeReprogramacion } from '../../lib/db';
 import { DailySinResponsable } from '../../lib/ia/daily';
 import { narrarWeekly, renderWeeklyIA } from '../../lib/ia/weekly';
-import { semanaDe } from '../../lib/evolutivo';
+import { diaDePublicacion, semanaDe } from '../../lib/evolutivo';
 import { acumuladoDeMesa } from '../../lib/rituals/acumulado_datos';
 import { mensajeDeEnlace, mensajeSugerido } from '../../lib/rituals/acumulado';
 import { BasecampSinConectar } from '../../lib/basecamp/client';
 import { acumuladoPublicado } from '../../lib/db/evolutivo';
 import { listPublicacionesDaily } from '../../lib/db/evolutivo';
+import { leerCredencialesPersona } from '../../lib/db/credenciales';
+import { cancelarProgramacion, guardarProgramacion } from '../../lib/db/daily_programacion';
 import { leerFeriados } from '../../lib/db/feriados';
 import { armarDailyCompartido, publicarDaily, validarDia } from '../../lib/rituals/publicar_daily';
-import { diaLegible, hoyLocal, inicioDiaLocal, horaLocal, sumarDias } from '@backio/shared';
+import { anteriorHabil, diaLegible, hoyLocal, inicioDiaLocal, horaLocal, siguienteHabil, sumarDias } from '@backio/shared';
 import { reunionesDeSemana } from '../../lib/reuniones';
 import { avisarPublicacion } from '../../lib/avisos_push';
 
@@ -152,6 +154,21 @@ semanas.get('/daily', requireScope('read:backlog'), async (c) => {
       dia: d.dia,
     }),
   );
+});
+
+/** Días que se pueden preparar o cerrar ahora. `anterior` solo si a esa mesa le falta el cierre de ese día. */
+semanas.get('/daily/dias', requireScope('read:backlog'), async (c) => {
+  const ctx = ctxOf(c);
+  const hoy = hoyLocal();
+  const feriados = await leerFeriados(ctx.tenantId);
+  const anterior = anteriorHabil(hoy, feriados);
+  const mesaId = c.req.query('mesa');
+  const falta =
+    !!mesaId &&
+    !(await listPublicacionesDaily(ctx, mesaId, inicioDiaLocal(anterior))).some(
+      (x) => x.accion === 'publicar_daily_cierre' && diaDePublicacion(x) === anterior,
+    );
+  return c.json({ anterior: falta ? anterior : null, hoy, siguiente: siguienteHabil(hoy, feriados) });
 });
 
 /** Para armar el día: horas por tarea y persona, capacidad de un día y lo elegido en otras mesas (docs/05). */
@@ -545,6 +562,61 @@ semanas.put(
       );
     }
     return c.json({ ...estado, yo });
+  },
+);
+
+/** La mesa del pedido, si quien pregunta puede programar su apertura; o la respuesta que corresponde. */
+async function mesaParaProgramar(ctx: DbCtx, auth: AuthInfo, mesaId: string) {
+  if (!ctx.usuarioId) return { error: 'Solo una persona puede programar el daily: sale a su nombre', status: 403 as const };
+  const mesa = await getMesa(ctx, mesaId);
+  if (!mesa) return { error: 'Mesa no encontrada', status: 404 as const };
+  if (!llevaMesa({ id: ctx.usuarioId, rol: auth.rol }, mesa, await listClientes(ctx)))
+    return { error: `Solo quien lleva ${mesa.nombre} puede programar su apertura`, status: 403 as const };
+  return { mesa, yo: ctx.usuarioId };
+}
+
+/** Deja la apertura de hoy o del siguiente día hábil para que salga sola a una hora, a nombre de quien la programa. */
+semanas.put(
+  '/daily/programacion',
+  requireScope('write:actas'),
+  zValidator(
+    'json',
+    z.object({ mesa_id: z.string().uuid(), dia: DIA, hora: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hora no válida') }),
+  ),
+  async (c) => {
+    const ctx = ctxOf(c);
+    const b = c.req.valid('json');
+    const r = await mesaParaProgramar(ctx, c.get('auth'), b.mesa_id);
+    if ('error' in r) return c.json({ error: r.error }, r.status);
+    const d = await diaPedido(ctx, b.dia, 'apertura');
+    if ('error' in d) return c.json(d, 422);
+    if (d.dia === hoyLocal() && b.hora <= horaLocal(new Date().toISOString()))
+      return c.json({ error: 'Esa hora ya pasó. Elige una más tarde o publícala ahora.' }, 422);
+    if (!(await leerCredencialesPersona(r.yo)))
+      return c.json({ error: 'La apertura sale a tu nombre: conecta primero tu cuenta en «Mi Basecamp».' }, 422);
+    const publicadas = await listPublicacionesDaily(ctx, r.mesa.id, inicioDiaLocal(d.dia));
+    if (publicadas.some((x) => x.accion === 'publicar_daily_apertura' && diaDePublicacion(x) === d.dia))
+      return c.json({ error: 'Esa apertura ya se publicó.' }, 409);
+    if (!(await guardarProgramacion(ctx, r.yo, r.mesa.id, d.dia, b.hora)))
+      return c.json({ error: 'Esa apertura ya está saliendo o ya salió: no se puede cambiar.' }, 409);
+    await audit(ctx, { accion: 'programar_daily', entidad: 'mesa', entidad_id: r.mesa.id, detalle: { fecha: d.dia, hora: b.hora } });
+    return c.json({ ok: true });
+  },
+);
+
+semanas.delete(
+  '/daily/programacion',
+  requireScope('write:actas'),
+  zValidator('json', z.object({ mesa_id: z.string().uuid(), dia: DIA })),
+  async (c) => {
+    const ctx = ctxOf(c);
+    const b = c.req.valid('json');
+    const r = await mesaParaProgramar(ctx, c.get('auth'), b.mesa_id);
+    if ('error' in r) return c.json({ error: r.error }, r.status);
+    if (!(await cancelarProgramacion(ctx, r.yo, r.mesa.id, b.dia)))
+      return c.json({ error: 'No hay nada programado que cancelar, o ya está saliendo.' }, 409);
+    await audit(ctx, { accion: 'cancelar_daily_programado', entidad: 'mesa', entidad_id: r.mesa.id, detalle: { fecha: b.dia } });
+    return c.json({ ok: true });
   },
 );
 
