@@ -83,6 +83,14 @@ export function fechaDMA(iso: string): string {
   return `${d}/${m}/${a}`;
 }
 
+const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
+/** '2026-12-23' → 'miércoles 23' o, con el mes, 'miércoles 23/12'. */
+export function diaLegible(dia: string, conMes = false): string {
+  const d = `${DIAS_SEMANA[new Date(`${dia}T12:00:00Z`).getUTCDay()]} ${Number(dia.slice(8, 10))}`;
+  return conMes ? `${d}/${dia.slice(5, 7)}` : d;
+}
+
 /** '2026-10' → 'octubre 2026'. */
 export function mesLegible(mes: string): string {
   const [a, m] = mes.split('-');

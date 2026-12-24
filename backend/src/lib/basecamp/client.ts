@@ -59,6 +59,13 @@ export function descripcionParaGuardar(html: string): string {
   return limpio.replace(/<figure\b[^>]*>(?:(?!<\/figure>)[\s\S])*?<img\b[^>]*class="[^"]*\bavatar\b[^"]*"[\s\S]*?<\/figure>/gi, '');
 }
 
+/** Basecamp no confirmó si lo enviado llegó. No se repite solo: alguien tiene que mirar el tablero. */
+export class BasecampIncierto extends Error {
+  constructor() {
+    super('Basecamp no confirmó si el mensaje llegó. Revisa el tablero antes de volver a publicar, para no duplicarlo.');
+  }
+}
+
 /** La persona no conectó su Basecamp: BackIO no escribe a nombre de otro (decisión de Luis, 16/10/2026). */
 export class BasecampSinConectar extends DbError {
   readonly codigo = 'basecamp_sin_conectar';
@@ -193,10 +200,21 @@ export class BasecampClient {
     throw new BasecampSinConectar('Tu conexión con Basecamp venció. Vuelve a conectarla en «Mi Basecamp» y repite el cambio.');
   }
 
-  async request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown, intento = 0, renovado = false): Promise<T> {
+  /**
+   * `sinReintentos`: para crear algo que no se puede repetir (un mensaje que avisa a toda la mesa). Si Basecamp responde 5xx o
+   * se corta la red, no se sabe si llegó: lanza `BasecampIncierto` en vez de volver a enviarlo. Un 429 sí se reintenta.
+   */
+  async request<T>(
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    path: string,
+    body?: unknown,
+    intento = 0,
+    renovado = false,
+    sinReintentos = false,
+  ): Promise<T> {
     await this.refreshIfNeeded();
     await this.throttle();
-    const res = await fetch(`${this.base()}${path}`, {
+    const envio = fetch(`${this.base()}${path}`, {
       method,
       headers: {
         Authorization: `Bearer ${this.tokens.access_token}`,
@@ -205,21 +223,31 @@ export class BasecampClient {
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+    const res = await (sinReintentos
+      ? envio.catch(() => {
+          throw new BasecampIncierto();
+        })
+      : envio);
+    if (sinReintentos && res.status >= 500) throw new BasecampIncierto();
     if (res.status === 429 || res.status >= 500) {
       if (intento >= 5) throw new Error(`Basecamp ${res.status} tras ${intento} reintentos: ${path}`);
       const retryAfter = Number(res.headers.get('Retry-After')) || 2 ** intento;
       await new Promise((r) => setTimeout(r, retryAfter * 1000));
-      return this.request<T>(method, path, body, intento + 1, renovado);
+      return this.request<T>(method, path, body, intento + 1, renovado, sinReintentos);
     }
     if (res.status === 401) {
       if (!renovado) {
         await this.renovarTrasRechazo();
-        return this.request<T>(method, path, body, intento, true);
+        return this.request<T>(method, path, body, intento, true, sinReintentos);
       }
       await this.desconectarPersona();
     }
     if (!res.ok) throw new Error(`Basecamp ${res.status} ${method} ${path}: ${await res.text()}`);
     if (res.status === 204) return undefined as T;
+    if (sinReintentos)
+      return (await res.json().catch(() => {
+        throw new BasecampIncierto();
+      })) as T;
     return (await res.json()) as T;
   }
 
@@ -295,11 +323,16 @@ export class BasecampClient {
     projectId: number,
     boardId: number,
     input: { subject: string; content: string },
+    opts: { sinReintentos?: boolean } = {},
   ): Promise<{ id: number; app_url: string }> {
-    const r = await this.request<{ id: number; app_url: string }>('POST', `/buckets/${projectId}/message_boards/${boardId}/messages.json`, {
-      ...input,
-      status: 'active',
-    });
+    const r = await this.request<{ id: number; app_url: string }>(
+      'POST',
+      `/buckets/${projectId}/message_boards/${boardId}/messages.json`,
+      { ...input, status: 'active' },
+      0,
+      false,
+      opts.sinReintentos,
+    );
     return { id: r.id, app_url: r.app_url };
   }
 

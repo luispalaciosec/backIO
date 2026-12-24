@@ -30,18 +30,10 @@ import { listHorasDesde } from '../../lib/db/horas';
 import { env } from '../../config/env';
 import { idsClientesDePrueba } from '../../lib/db/clientes';
 import { getDaily, avisosAntesDePublicar } from '../../lib/rituals/daily';
-import {
-  estadoDaily,
-  faltanEnDaily,
-  huellaDaily,
-  nombreDe,
-  notasUnificadas,
-  pendienteDeAgregar,
-  responsablesDaily,
-} from '../../lib/rituals/daily_compartido';
+import { estadoDaily, faltanEnDaily } from '../../lib/rituals/daily_compartido';
 import { guardarPreparacion, listPreparacion, type TipoDaily } from '../../lib/db/daily_preparacion';
 import { notificar } from '../../lib/notificaciones';
-import { getProyecto, getRequerimiento, listClientes, listMesas, listBacklog, listProyectos, listUsuarios } from '../../lib/db';
+import { getProyecto, getRequerimiento, listClientes, listMesas, listBacklog, listProyectos } from '../../lib/db';
 import type { DbCtx } from '../../lib/db/client';
 import { usuarioDelTenant } from '../../lib/db/admin';
 import { alcanceEjecutiva, alcanceMesa } from '../../lib/db/mesas';
@@ -55,23 +47,20 @@ import {
   mensajesDeMesa,
   personasDelProyectoDaily,
   publicarActaEnBasecamp,
-  publicarDailyEnBasecamp,
   tituloDaily,
-  type DailyMensaje,
 } from '../../lib/mcp/publish';
 import { getMesa, fechasDeReprogramacion } from '../../lib/db';
-import { armarDailyMensaje, DailySinResponsable } from '../../lib/ia/daily';
+import { DailySinResponsable } from '../../lib/ia/daily';
 import { narrarWeekly, renderWeeklyIA } from '../../lib/ia/weekly';
-import { fotoDaily, semanaDe } from '../../lib/evolutivo';
+import { semanaDe } from '../../lib/evolutivo';
 import { acumuladoDeMesa } from '../../lib/rituals/acumulado_datos';
 import { mensajeDeEnlace, mensajeSugerido } from '../../lib/rituals/acumulado';
 import { BasecampSinConectar } from '../../lib/basecamp/client';
 import { acumuladoPublicado } from '../../lib/db/evolutivo';
-import { listAgregadosDaily, listPublicacionesDaily } from '../../lib/db/evolutivo';
-import { conCandado } from '../../lib/candado';
-import { serviceClient } from '../../lib/db/client';
-import { hoyLocal, inicioDiaLocal, horaLocal, sumarDias } from '@backio/shared';
-import { log } from '../../lib/logger';
+import { listPublicacionesDaily } from '../../lib/db/evolutivo';
+import { leerFeriados } from '../../lib/db/feriados';
+import { armarDailyCompartido, publicarDaily, validarDia } from '../../lib/rituals/publicar_daily';
+import { diaLegible, hoyLocal, inicioDiaLocal, horaLocal, sumarDias } from '@backio/shared';
 import { reunionesDeSemana } from '../../lib/reuniones';
 import { avisarPublicacion } from '../../lib/avisos_push';
 
@@ -153,25 +142,38 @@ semanas.post('/acumulado/publicar', requireScope('write:actas'), zValidator('jso
   return c.json({ ok: true, url: com.url });
 });
 
-semanas.get('/daily', requireScope('read:backlog'), async (c) =>
-  c.json(await getDaily(ctxOf(c), { mesaId: c.req.query('mesa') || undefined, ejecutivaId: c.req.query('ejecutiva') || undefined })),
-);
+semanas.get('/daily', requireScope('read:backlog'), async (c) => {
+  const d = await diaPedido(ctxOf(c), c.req.query('dia'));
+  if ('error' in d) return c.json(d, 422);
+  return c.json(
+    await getDaily(ctxOf(c), {
+      mesaId: c.req.query('mesa') || undefined,
+      ejecutivaId: c.req.query('ejecutiva') || undefined,
+      dia: d.dia,
+    }),
+  );
+});
 
 /** Para armar el día: horas por tarea y persona, capacidad de un día y lo elegido en otras mesas (docs/05). */
 semanas.get('/daily/carga', requireScope('read:backlog'), async (c) => {
   const ctx = ctxOf(c);
   const mesa = c.req.query('mesa');
-  return c.json(await cargaDelDia(ctx, mesa ? await alcanceMesa(ctx, mesa, { sinPrueba: true }) : undefined));
+  const d = await diaPedido(ctx, c.req.query('dia'));
+  if ('error' in d) return c.json(d, 422);
+  return c.json(await cargaDelDia(ctx, mesa ? await alcanceMesa(ctx, mesa, { sinPrueba: true }) : undefined, d.dia));
 });
 
 /** Escenarios para armar el día (docs/05). `solo_mias=1`: solo con las cuentas de quien pregunta. */
 semanas.get('/daily/escenarios', requireScope('read:backlog'), async (c) => {
   const ctx = ctxOf(c);
+  const d = await diaPedido(ctx, c.req.query('dia'));
+  if ('error' in d) return c.json(d, 422);
   return c.json(
     await escenariosDelDia(
       ctx,
       c.req.query('mesa') || undefined,
       c.req.query('solo_mias') === '1' ? (ctx.usuarioId ?? undefined) : undefined,
+      d.dia,
     ),
   );
 });
@@ -427,46 +429,33 @@ semanas.post('/actas/:actaId/publicar', requireScope('write:actas'), async (c) =
 
 const TIPO_DAILY = z.enum(['apertura', 'cierre']);
 
-/** El mensaje como saldría ahora: notas de todas, responsables y lo ya publicado hoy para saber qué falta sumar. */
-async function armarDailyCompartido(
-  ctx: DbCtx,
-  mesa: Mesa,
-  tipo: TipoDaily,
-  b: { notas?: string[]; responsable?: string; narrativa?: string },
-  quien: string,
-) {
+const DIA = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha no válida');
+
+/** El día que se pide (hoy, si no se dice) o el motivo por el que no se puede. Sin tipo, vale cualquiera de los dos. */
+async function diaPedido(ctx: DbCtx, dia: string | undefined, tipo?: TipoDaily): Promise<{ dia: string } | { error: string }> {
   const hoy = hoyLocal();
-  const inicio = inicioDiaLocal(hoy);
-  const [prep, usuarios, publicadas, agregados] = await Promise.all([
-    listPreparacion(ctx, mesa.id, hoy, tipo),
-    listUsuarios(ctx, { incluirInactivos: true }),
-    listPublicacionesDaily(ctx, mesa.id, inicio),
-    listAgregadosDaily(ctx, mesa.id, inicio),
-  ]);
-  const nombre = nombreDe(usuarios);
-  const m: DailyMensaje = {
-    ...(await armarDailyMensaje(
-      ctx,
-      mesa,
-      tipo,
-      notasUnificadas(prep, nombre, b.notas ?? []),
-      b.responsable ?? responsablesDaily(prep, nombre, quien),
-    )),
-    narrativa: b.narrativa?.trim() || undefined,
-  };
-  const previas = publicadas.filter((x) => x.accion === `publicar_daily_${tipo}`);
-  // Una publicación anterior a este registro no trae `ids` y su contenido se considera nuevo.
-  const ya = [...previas, ...agregados.filter((x) => x.accion === `agregar_daily_${tipo}`)].map((x) => x.detalle);
-  return { m, previas, agregado: pendienteDeAgregar(m, ya) };
+  if (!dia || dia === hoy) return { dia: hoy };
+  if (!DIA.safeParse(dia).success) return { error: 'Fecha no válida' };
+  const feriados = await leerFeriados(ctx.tenantId);
+  const motivos = (tipo ? [tipo] : (['apertura', 'cierre'] as const)).map((t) => validarDia(t, dia, hoy, feriados));
+  return motivos.includes(null) ? { dia } : { error: motivos[0]! };
 }
+const cuandoEs = (dia: string) => (dia === hoyLocal() ? 'hoy' : `el ${diaLegible(dia, true)}`);
 
 /** ¿Es tu mesa?, ¿es hora de apertura?, ¿hay algo elegido para hoy? Se muestran en la vista previa; no impiden publicar. */
-async function avisosDelDaily(ctx: DbCtx, auth: AuthInfo, mesa: Mesa, tipo: TipoDaily, hoySeTrabaja: number): Promise<string[]> {
+async function avisosDelDaily(
+  ctx: DbCtx,
+  auth: AuthInfo,
+  mesa: Mesa,
+  tipo: TipoDaily,
+  hoySeTrabaja: number,
+  dia: string,
+): Promise<string[]> {
   const hoy = hoyLocal();
   const [clientes, mesas, activosHoy, lider, publicaciones] = await Promise.all([
     listClientes(ctx, { incluirInactivos: true }),
     listMesas(ctx),
-    tipo === 'apertura' ? listBacklog(ctx, { solo_activos: true }) : Promise.resolve([]),
+    tipo === 'apertura' ? listBacklog(ctx, { solo_activos: true, dia }) : Promise.resolve([]),
     mesa.lider_id ? usuarioDelTenant(ctx, mesa.lider_id) : Promise.resolve(null),
     listPublicacionesDaily(ctx, mesa.id, inicioDiaLocal(sumarDias(hoy, -30))),
   ]);
@@ -477,7 +466,7 @@ async function avisosDelDaily(ctx: DbCtx, auth: AuthInfo, mesa: Mesa, tipo: Tipo
       activosHoy
         .filter(
           (r) =>
-            r.daily_fecha === hoy &&
+            r.daily_fecha === dia &&
             !!yo &&
             (r.owner_agencia.includes(yo) || clientes.find((x) => x.id === r.cliente_id)?.ejecutiva_id === yo),
         )
@@ -493,6 +482,7 @@ async function avisosDelDaily(ctx: DbCtx, auth: AuthInfo, mesa: Mesa, tipo: Tipo
     mesasDeSusCuentas: new Set(clientes.filter((x) => yo && x.ejecutiva_id === yo && x.mesa_id).map((x) => x.mesa_id!)),
     publicoAntes: publicaciones.some((x) => x.usuario_id === yo),
     hora: horaLocal(new Date().toISOString()),
+    cuando: cuandoEs(dia),
     hoySeTrabaja,
     suHoyEnOtrasMesas,
     liderNombre: lider?.nombre ?? null,
@@ -505,7 +495,9 @@ semanas.get('/daily/preparacion', requireScope('read:backlog'), async (c) => {
   const tipo = TIPO_DAILY.safeParse(c.req.query('tipo'));
   const mesa = await getMesa(ctx, c.req.query('mesa') ?? '');
   if (!tipo.success || !mesa) return c.json({ error: 'Mesa o tipo no válidos' }, 400);
-  return c.json({ ...(await estadoDaily(ctx, mesa, tipo.data)), yo: ctx.usuarioId });
+  const d = await diaPedido(ctx, c.req.query('dia'), tipo.data);
+  if ('error' in d) return c.json(d, 422);
+  return c.json({ ...(await estadoDaily(ctx, mesa, tipo.data, d.dia)), yo: ctx.usuarioId });
 });
 
 /** Mis notas y «Mi parte está lista». Cada persona escribe solo lo suyo. Marcar «lista» avisa por la campana a las demás. */
@@ -519,6 +511,7 @@ semanas.put(
       tipo: TIPO_DAILY,
       notas: z.array(z.string().trim().min(1).max(500)).max(20).optional(),
       listo: z.boolean().optional(),
+      dia: DIA.optional(),
     }),
   ),
   async (c) => {
@@ -528,23 +521,24 @@ semanas.put(
     if (!yo) return c.json({ error: 'Solo una persona puede preparar el daily' }, 403);
     const mesa = await getMesa(ctx, b.mesa_id);
     if (!mesa) return c.json({ error: 'Mesa no encontrada' }, 404);
-    const hoy = hoyLocal();
-    const mia = (await listPreparacion(ctx, mesa.id, hoy, b.tipo)).find((p) => p.usuario_id === yo);
+    const d = await diaPedido(ctx, b.dia, b.tipo);
+    if ('error' in d) return c.json(d, 422);
+    const mia = (await listPreparacion(ctx, mesa.id, d.dia, b.tipo)).find((p) => p.usuario_id === yo);
     const listoAhora = b.listo === true && !mia?.listo_at;
-    await guardarPreparacion(ctx, yo, mesa.id, hoy, b.tipo, {
+    await guardarPreparacion(ctx, yo, mesa.id, d.dia, b.tipo, {
       notas: b.notas ?? mia?.notas ?? [],
       listo_at: b.listo === undefined ? (mia?.listo_at ?? null) : b.listo ? (mia?.listo_at ?? new Date().toISOString()) : null,
     });
-    const estado = await estadoDaily(ctx, mesa, b.tipo, hoy);
+    const estado = await estadoDaily(ctx, mesa, b.tipo, d.dia);
     if (listoAhora) {
       const quien = c.get('auth').nombre ?? 'Alguien';
       await notificar(
         ctx,
         {
           tipo: 'daily_listo',
-          titulo: `${quien} terminó su parte ${b.tipo === 'apertura' ? 'de la apertura' : 'del cierre'}`,
+          titulo: `${quien} terminó su parte ${b.tipo === 'apertura' ? 'de la apertura' : 'del cierre'}${d.dia === hoyLocal() ? '' : ` del ${diaLegible(d.dia)}`}`,
           cuerpo: `${mesa.nombre}: ya puedes revisar y publicar, o sumar lo tuyo.`,
-          ruta: `/daily?mesa=${mesa.id}`,
+          ruta: `/daily?mesa=${mesa.id}${d.dia === hoyLocal() ? '' : `&dia=${d.dia}`}`,
         },
         { usuarioIds: estado.personas.map((p) => p.usuario_id).filter((id) => id !== yo) },
         { soloCampana: true },
@@ -565,6 +559,7 @@ semanas.post(
       tipo: TIPO_DAILY,
       notas: z.array(z.string()).default([]),
       narrativa: z.string().max(4000).optional(),
+      dia: DIA.optional(),
     }),
   ),
   async (c) => {
@@ -573,9 +568,12 @@ semanas.post(
     const b = c.req.valid('json');
     const mesa = await getMesa(ctx, b.mesa_id);
     if (!mesa) return c.json({ error: 'Mesa no encontrada' }, 404);
+    const d = await diaPedido(ctx, b.dia, b.tipo);
+    if ('error' in d) return c.json(d, 422);
+    const { dia } = d;
     const quien = auth.nombre ?? 'BackIO';
     try {
-      const { m, previas, agregado } = await armarDailyCompartido(ctx, mesa, b.tipo, b, quien);
+      const { m, previas, agregado } = await armarDailyCompartido(ctx, mesa, { ...b, dia, quien });
       if (previas.length) {
         return c.json({
           modo: 'agregar',
@@ -588,14 +586,13 @@ semanas.post(
         });
       }
       const [avisos, estado, avisados] = await Promise.all([
-        avisosDelDaily(ctx, auth, mesa, b.tipo, m.hoy.length),
-        estadoDaily(ctx, mesa, b.tipo),
+        avisosDelDaily(ctx, auth, mesa, b.tipo, m.hoy.length, dia),
+        estadoDaily(ctx, mesa, b.tipo, dia),
         personasDelProyectoDaily(ctx, mesa),
       ]);
-      // Cierre: lo elegido que vencía hoy (o antes) y no se cerró, para darle nueva fecha con motivo sin salir de aquí
+      // Cierre: lo elegido que vencía ese día (o antes) y no se cerró, para darle nueva fecha con motivo sin salir de aquí
       // (pedido del 27/11). Lo que se entrega otro día no aparece: va como «en curso».
-      const hoy = hoyLocal();
-      const pendientes = b.tipo === 'cierre' ? m.hoy.filter((i) => i.id && i.fecha && i.fecha <= hoy) : [];
+      const pendientes = b.tipo === 'cierre' ? m.hoy.filter((i) => i.id && i.fecha && i.fecha <= dia) : [];
       const datos = new Map(
         (
           await fechasDeReprogramacion(
@@ -609,7 +606,7 @@ semanas.post(
         asunto: tituloDaily(m, mesa),
         html: cuerpoDaily(m),
         nada_nuevo: false,
-        avisos: [...avisos, ...faltanEnDaily(estado.personas, ctx.usuarioId)],
+        avisos: [...avisos, ...faltanEnDaily(estado.personas, ctx.usuarioId, cuandoEs(dia))],
         avisados,
         pendientes_hoy: pendientes.map((i) => ({
           id: i.id!,
@@ -643,6 +640,7 @@ semanas.post(
       notas: z.array(z.string()).default([]),
       responsable: z.string().optional(),
       narrativa: z.string().max(4000).optional(),
+      dia: DIA.optional(),
       agregar: z.boolean().default(false),
       // Publicar un mensaje nuevo aunque ya haya uno hoy.
       repetir: z.boolean().default(false),
@@ -653,66 +651,10 @@ semanas.post(
     const b = c.req.valid('json');
     const mesa = await getMesa(ctx, b.mesa_id);
     if (!mesa) return c.json({ error: 'Mesa no encontrada' }, 404);
-    // Una publicación por mesa, día y tipo: dos pestañas o un reintento ya no la duplican (revisión del 29/10/2026).
-    // El candado ordena las llamadas simultáneas; la auditoría dice si ya salió hoy.
-    return conCandado(`daily|${ctx.tenantId}|${mesa.id}|${b.tipo}`, async () => {
-      const quien = c.get('auth').nombre ?? 'BackIO';
-      let armado: Awaited<ReturnType<typeof armarDailyCompartido>>;
-      try {
-        armado = await armarDailyCompartido(ctx, mesa, b.tipo, b, quien);
-      } catch (err) {
-        if (err instanceof DailySinResponsable) return c.json({ error: err.message, tareas: err.tareas }, 422);
-        throw err;
-      }
-      const { m, previas, agregado } = armado;
-      const resumen = {
-        hoy: m.hoy.length,
-        vencen: m.vencen.length,
-        atrasadas: m.atrasadas.length,
-        bloqueos: m.bloqueos.length,
-        cambios: m.cambios.length,
-        completadas: (m.completadas?.length ?? 0) + (m.completadas_fuera?.length ?? 0),
-      };
-      if (previas.length && b.agregar) {
-        const messageId = previas[previas.length - 1]!.detalle.message_id;
-        if (!messageId) return c.json({ error: 'No se encontró el mensaje publicado para comentar en él.' }, 422);
-        if (agregado.vacio) return c.json({ error: 'No hay nada nuevo que agregar: todo ya salió en el mensaje.' }, 422);
-        try {
-          const r = await comentarDailyEnBasecamp(ctx, mesa, messageId, (men) => cuerpoAgregado(agregado, b.tipo, quien, men));
-          await audit(ctx, {
-            accion: `agregar_daily_${b.tipo}`,
-            entidad: 'mesa',
-            entidad_id: mesa.id,
-            detalle: { message_id: messageId, comment_id: r.id, url: r.url, ...huellaDaily(m) },
-          });
-          return c.json({ ...r, agregado: true, resumen });
-        } catch (err) {
-          return c.json({ error: err instanceof Error ? err.message : String(err) }, 422);
-        }
-      }
-      if (previas.length && !b.repetir) {
-        const hora = horaLocal(previas[previas.length - 1]!.created_at);
-        return c.json({ error: `La ${b.tipo} de ${mesa.nombre} ya se publicó hoy a las ${hora}.`, ya_publicado: true, hora }, 409);
-      }
-      try {
-        const r = await publicarDailyEnBasecamp(ctx, mesa, m);
-        await audit(ctx, {
-          accion: `publicar_daily_${b.tipo}`,
-          entidad: 'mesa',
-          entidad_id: mesa.id,
-          detalle: { message_id: r.id, url: r.url, ...huellaDaily(m) },
-        });
-        // Aviso al equipo de la mesa (campana y push, docs/24); en segundo plano.
-        void avisarPublicacion(ctx, mesa, b.tipo);
-        // Evolutivo: el cierre publicado deja la foto del día (no bloquea la respuesta si falla).
-        if (b.tipo === 'cierre')
-          await fotoDaily({ ...ctx, db: serviceClient() }, mesa, undefined, 'cierre').catch((e: Error) =>
-            log.error('[evolutivo] foto del cierre', e.message),
-          );
-        return c.json({ ...r, resumen });
-      } catch (err) {
-        return c.json({ error: err instanceof Error ? err.message : String(err) }, 422);
-      }
-    });
+    const { mesa_id: _mesa, dia, ...resto } = b;
+    const r = await publicarDaily(ctx, mesa, { ...resto, dia: dia ?? hoyLocal(), quien: c.get('auth').nombre ?? 'BackIO' });
+    if (r.ok) return c.json({ id: r.id, url: r.url, resumen: r.resumen, ...(r.agregado ? { agregado: true } : {}) });
+    if (r.motivo === 'ya_publicado') return c.json({ error: r.error, ya_publicado: true, hora: r.hora }, 409);
+    return c.json({ error: r.error, motivo: r.motivo, ...(r.tareas ? { tareas: r.tareas } : {}) }, 422);
   },
 );

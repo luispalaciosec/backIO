@@ -11,6 +11,7 @@ import { alcanceMesa } from '../db/mesas';
 import { listAgregadosDaily, listPublicacionesDaily } from '../db/evolutivo';
 import { listPreparacion, type FilaPreparacion, type TipoDaily } from '../db/daily_preparacion';
 import { idsClientesDePrueba } from '../db/clientes';
+import { diaDePublicacion } from '../evolutivo';
 import { notificar } from '../notificaciones';
 import type { DailyItem, DailyMensaje } from '../mcp/publish';
 import { env } from '../../config/env';
@@ -30,10 +31,11 @@ export function responsablesDaily(prep: FilaPreparacion[], nombre: (id: string) 
   return nombres.length > 1 ? `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}` : (nombres[0] ?? quienPublica);
 }
 
-const itemsDe = (m: Pick<DailyMensaje, 'hoy' | 'completadas' | 'completadas_fuera'>) => [
+const itemsDe = (m: Pick<DailyMensaje, 'hoy' | 'completadas' | 'completadas_fuera' | 'marcadas_despues'>) => [
   ...m.hoy,
   ...(m.completadas ?? []),
   ...(m.completadas_fuera ?? []),
+  ...(m.marcadas_despues ?? []),
 ];
 
 /** Lo que quedó registrado de una publicación: permite saber qué falta sumar después. */
@@ -99,12 +101,12 @@ export function personasDaily(
 }
 
 /** Avisos informativos sobre quién no ha terminado: nunca impiden publicar. */
-export function faltanEnDaily(personas: PersonaDaily[], yo: string | null): string[] {
+export function faltanEnDaily(personas: PersonaDaily[], yo: string | null, cuando = 'hoy'): string[] {
   return personas
     .filter((p) => p.usuario_id !== yo && p.cuentas > 0 && !p.listo_at && !p.notas.length)
     .map(
       (p) =>
-        `${primerNombre(p.nombre)} no ha marcado su parte: ${p.cuentas} ${p.cuentas === 1 ? 'cuenta' : 'cuentas'}, ${p.tareas_hoy} ${p.tareas_hoy === 1 ? 'tarea' : 'tareas'} para hoy.`,
+        `${primerNombre(p.nombre)} no ha marcado su parte: ${p.cuentas} ${p.cuentas === 1 ? 'cuenta' : 'cuentas'}, ${p.tareas_hoy} ${p.tareas_hoy === 1 ? 'tarea' : 'tareas'} para ${cuando}.`,
     );
 }
 
@@ -116,11 +118,11 @@ export interface EstadoDaily {
   publicacion: { hora: string; por: string; url: string | null; agregados: number } | null;
 }
 
-/** Cómo va el daily de la mesa hoy: quién preparó qué y si ya se publicó. */
-export async function estadoDaily(ctx: DbCtx, mesa: Mesa, tipo: TipoDaily, hoy = hoyLocal()): Promise<EstadoDaily> {
-  const inicio = inicioDiaLocal(hoy);
+/** Cómo va el daily de la mesa ese día: quién preparó qué y si ya se publicó. */
+export async function estadoDaily(ctx: DbCtx, mesa: Mesa, tipo: TipoDaily, dia = hoyLocal()): Promise<EstadoDaily> {
+  const inicio = inicioDiaLocal(dia);
   const [prep, clientes, usuarios, prueba, alcance, publicadas, agregados] = await Promise.all([
-    listPreparacion(ctx, mesa.id, hoy, tipo),
+    listPreparacion(ctx, mesa.id, dia, tipo),
     listClientes(ctx),
     listUsuarios(ctx, { incluirInactivos: true }),
     idsClientesDePrueba(ctx),
@@ -129,13 +131,13 @@ export async function estadoDaily(ctx: DbCtx, mesa: Mesa, tipo: TipoDaily, hoy =
     listAgregadosDaily(ctx, mesa.id, inicio),
   ]);
   const nombre = nombreDe(usuarios);
-  const activos = await listBacklog(ctx, { solo_activos: true, mesa: alcance });
-  const previas = publicadas.filter((x) => x.accion === `publicar_daily_${tipo}`);
+  const activos = await listBacklog(ctx, { solo_activos: true, mesa: alcance, dia });
+  const previas = publicadas.filter((x) => x.accion === `publicar_daily_${tipo}` && diaDePublicacion(x) === dia);
   const ultima = previas[previas.length - 1];
   return {
     personas: personasDaily(
       clientes.filter((c) => c.activo && c.mesa_id === mesa.id && !prueba.has(c.id)),
-      activos.filter((r) => r.daily_fecha === hoy),
+      activos.filter((r) => r.daily_fecha === dia),
       prep,
       nombre,
     ),
@@ -144,7 +146,7 @@ export async function estadoDaily(ctx: DbCtx, mesa: Mesa, tipo: TipoDaily, hoy =
           hora: horaLocal(ultima.created_at),
           por: ultima.usuario_id ? nombre(ultima.usuario_id) : 'BackIO',
           url: ultima.detalle.url ?? (ultima.detalle.message_id ? enlaceMensaje(mesa, ultima.detalle.message_id) : null),
-          agregados: agregados.filter((x) => x.accion === `agregar_daily_${tipo}`).length,
+          agregados: agregados.filter((x) => x.accion === `agregar_daily_${tipo}` && diaDePublicacion(x) === dia).length,
         }
       : null,
   };

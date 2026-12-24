@@ -111,6 +111,8 @@ export interface DailyItem {
   /** Solo en «Fechas cambiadas»: la fecha de antes y el motivo (etiqueta legible). */
   fecha_anterior?: string | null;
   motivo?: string | null;
+  /** Se cerró el día que se está cerrando y después se reabrió: cuenta como cerrada aunque siga pendiente. */
+  reabierta?: boolean;
 }
 export interface DailyMensaje {
   tipo: 'apertura' | 'cierre';
@@ -127,6 +129,10 @@ export interface DailyMensaje {
   /** Solo en el cierre: completadas hoy que estaban en el daily, y completadas hoy que no estaban. */
   completadas?: DailyItem[];
   completadas_fuera?: DailyItem[];
+  /** Solo en el cierre de un día anterior: elegidas que se marcaron después de ese día. No cuentan como cerradas ese día. */
+  marcadas_despues?: DailyItem[];
+  /** Solo en el cierre de un día anterior: cuándo se miraron los pendientes («miércoles 23, 09:20»). */
+  pendientes_al?: string;
   /** Solo en el cierre: indicadores del día. */
   kpis?: DailyKpis;
 }
@@ -158,7 +164,7 @@ export interface DailyKpis {
 }
 
 /** Bloque de métricas del cierre. Lista, no tabla: Basecamp no admite tablas en mensajes. */
-export function kpisDaily(k: DailyKpis, men?: Menciones): string {
+export function kpisDaily(k: DailyKpis, men?: Menciones, cuando = 'hoy'): string {
   const pct = k.cumplimiento_pct === null ? 'sin plan' : `${k.cumplimiento_pct}%`;
   const color =
     k.cumplimiento_pct === null
@@ -167,24 +173,24 @@ export function kpisDaily(k: DailyKpis, men?: Menciones): string {
   const fila = (etiqueta: string, valor: string) => `<li>${etiqueta}: <strong>${valor}</strong></li>`;
   const general = `<ul>${[
     fila(
-      'Cumplimiento de lo que se entregaba hoy',
+      `Cumplimiento de lo que se entregaba ${cuando}`,
       `${k.cerradas_planificadas} de ${k.para_hoy ?? k.planificadas} · <span style="color:${color}">${pct}</span>`,
     ),
     ...(k.en_curso
       ? [
           fila(
             'En curso (se entregan otro día)',
-            `${k.en_curso}${k.en_curso_con_avance ? ` · ${k.en_curso_con_avance} con avance hoy` : ''}`,
+            `${k.en_curso}${k.en_curso_con_avance ? ` · ${k.en_curso_con_avance} con avance ${cuando}` : ''}`,
           ),
         ]
       : []),
     fila('Cerradas fuera del daily', String(k.cerradas_fuera)),
-    fila('Total cerradas hoy', String(k.cerradas_total)),
+    fila(`Total cerradas ${cuando}`, String(k.cerradas_total)),
     fila(
-      'Entraron hoy fuera de planificación',
+      `Entraron ${cuando} fuera de planificación`,
       `${k.nuevas_no_planificadas + k.nuevas_urgentes} de ${k.nuevas_hoy} nuevas${k.nuevas_urgentes ? ` (${k.nuevas_urgentes} urgente${k.nuevas_urgentes === 1 ? '' : 's'})` : ''}`,
     ),
-    fila('Reprocesos abiertos hoy', String(k.reprocesos_hoy)),
+    fila(`Reprocesos abiertos ${cuando}`, String(k.reprocesos_hoy)),
     fila('Reprogramaciones (24 h)', String(k.reprogramaciones_24h)),
     fila('Bloqueos nuevos', String(k.bloqueos_nuevos)),
     fila('Vencidas que siguen abiertas', String(k.vencidas_abiertas)),
@@ -192,14 +198,14 @@ export function kpisDaily(k: DailyKpis, men?: Menciones): string {
   if (!k.por_persona.length) return general;
   // Pedido de Carolina (27/11): una tarea de varios días no es «0 de 10». Se mide lo que se entregaba hoy y lo demás se
   // muestra como en curso, con cuántas tuvieron avance (horas o un cambio de estado hoy).
-  const personas = `<p><em>Por persona · cerradas / para entregar hoy</em></p><ul>${k.por_persona
+  const personas = `<p><em>Por persona · cerradas / para entregar ${cuando}</em></p><ul>${k.por_persona
     .map((p) => {
       const base = p.para_hoy ?? p.planificadas;
       const cerradasHoy = Math.min(p.cerradas, base);
       const plan = base
         ? `<strong>${cerradasHoy} / ${base}</strong> · ${Math.round((cerradasHoy / base) * 100)}%`
-        : '<strong>nada vencía hoy</strong>';
-      const curso = p.en_curso ? ` · ${p.en_curso} en curso${p.con_avance ? ` (${p.con_avance} con avance hoy)` : ''}` : '';
+        : `<strong>nada vencía ${cuando}</strong>`;
+      const curso = p.en_curso ? ` · ${p.en_curso} en curso${p.con_avance ? ` (${p.con_avance} con avance ${cuando})` : ''}` : '';
       return `<li>${mencion(p.nombre, men)}: ${plan}${curso}${p.fuera ? ` · +${p.fuera} fuera del daily` : ''}</li>`;
     })
     .join('')}</ul>`;
@@ -209,7 +215,7 @@ export function kpisDaily(k: DailyKpis, men?: Menciones): string {
 export function dailyItemTexto(i: DailyItem): string {
   const cambio =
     i.fecha_anterior !== undefined ? ` (antes ${i.fecha_anterior ?? 'sin fecha'}${i.motivo ? `; motivo: ${i.motivo}` : ''})` : '';
-  return `${i.cliente} · ${i.titulo} · ${i.owner}${i.fecha ? ` · ${i.fecha}` : ''}${i.atraso_dias ? ` (${i.atraso_dias} días de atraso)` : ''}${cambio}`;
+  return `${i.cliente} · ${i.titulo} · ${i.owner}${i.fecha ? ` · ${i.fecha}` : ''}${i.atraso_dias ? ` (${i.atraso_dias} días de atraso)` : ''}${cambio}${i.reabierta ? ' (se reabrió)' : ''}`;
 }
 
 /** Tareas atrasadas sin iniciar que se listan en el mensaje; el resto se cuenta y se ve en BackIO. */
@@ -252,6 +258,9 @@ export function mencionarEnHtml(html: string, men?: Menciones): string {
 }
 
 export function cuerpoDaily(m: DailyMensaje, men?: Menciones): string {
+  // Cierre de un día anterior: se lee al día siguiente, así que «hoy» confundiría.
+  const anterior = !!m.pendientes_al;
+  const cuando = anterior ? 'ese día' : 'hoy';
   const tarea = (i: DailyItem) => {
     const titulo = i.url ? `<a href="${esc(i.url)}">${esc(i.titulo)}</a>` : esc(i.titulo);
     const atraso = i.atraso_dias ? ` <span style="color:#c0392b">(${i.atraso_dias} d de atraso)</span>` : '';
@@ -261,7 +270,7 @@ export function cuerpoDaily(m: DailyMensaje, men?: Menciones): string {
         : i.fecha
           ? ` · ${esc(fmtCorta(i.fecha))}`
           : '';
-    return `${titulo} · ${(i.owners?.length ? i.owners : [i.owner]).map((o) => mencion(o, men)).join(', ')}${fecha}${atraso}`;
+    return `${titulo} · ${(i.owners?.length ? i.owners : [i.owner]).map((o) => mencion(o, men)).join(', ')}${fecha}${atraso}${i.reabierta ? ' · <em>se reabrió</em>' : ''}`;
   };
   const li = (xs: DailyItem[]) =>
     xs.length ? `<ul>${xs.map((i) => `<li><strong>${esc(i.cliente)}</strong> · ${tarea(i)}</li>`).join('')}</ul>` : '<p><em>Nada.</em></p>';
@@ -286,11 +295,11 @@ export function cuerpoDaily(m: DailyMensaje, men?: Menciones): string {
     ...(m.narrativa ? [mencionarEnHtml(markdownBasico(m.narrativa, { saltos: true }), men), SALTO] : []),
     `<p>📌 <strong>Notas clave del día</strong></p>`,
     m.notas.length ? `<ul>${m.notas.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '<p><em>Nada.</em></p>',
-    ...(m.tipo === 'cierre' && m.kpis ? [SALTO, `<p>📊 <strong>Métricas del día</strong></p>`, kpisDaily(m.kpis, men)] : []),
+    ...(m.tipo === 'cierre' && m.kpis ? [SALTO, `<p>📊 <strong>Métricas del día</strong></p>`, kpisDaily(m.kpis, men, cuando)] : []),
     ...(m.tipo === 'cierre'
       ? [
           SALTO,
-          `<p>✅ <strong>Completado hoy</strong></p>`,
+          `<p>✅ <strong>Completado ${cuando}</strong></p>`,
           ...(m.completadas?.length
             ? [`<p><em>Por persona</em></p>`, porPersonaDaily(m.completadas, men), `<p><em>Por tarea</em></p>`]
             : []),
@@ -301,14 +310,23 @@ export function cuerpoDaily(m: DailyMensaje, men?: Menciones): string {
             ? [`<p><em>Por persona</em></p>`, porPersonaDaily(m.completadas_fuera, men), `<p><em>Por tarea</em></p>`]
             : []),
           li(m.completadas_fuera ?? []),
+          ...(m.marcadas_despues?.length
+            ? [
+                SALTO,
+                `<p>🕘 <strong>Marcadas después del día</strong></p>`,
+                '<p><em>Se marcaron en Basecamp cuando el día ya había terminado: no cuentan como cerradas ese día.</em></p>',
+                porPersonaDaily(m.marcadas_despues, men),
+              ]
+            : []),
         ]
       : []),
     SALTO,
-    `<p>🎯 <strong>${m.tipo === 'cierre' ? 'Quedó abierto de lo de hoy' : 'Hoy se trabaja'}</strong></p>`,
+    ...(m.pendientes_al ? [`<p><em>Pendientes al ${esc(m.pendientes_al)}</em></p>`] : []),
+    `<p>🎯 <strong>${anterior ? 'Quedó abierto' : m.tipo === 'cierre' ? 'Quedó abierto de lo de hoy' : 'Hoy se trabaja'}</strong></p>`,
     ...(m.hoy.length ? [`<p><em>Por persona</em></p>`, porPersonaDaily(m.hoy, men), `<p><em>Por tarea</em></p>`] : []),
     li(m.hoy),
     SALTO,
-    `<p>⏰ <strong>Vence hoy o mañana sin iniciar</strong></p>`,
+    `<p>⏰ <strong>${anterior ? 'Por vencer, sin iniciar' : 'Vence hoy o mañana sin iniciar'}</strong></p>`,
     porCliente(m.vencen),
     SALTO,
     `<p>⏳ <strong>Atrasado sin iniciar${m.atrasadas.length ? ` (${m.atrasadas.length})` : ''}</strong></p>`,
@@ -348,10 +366,13 @@ export async function publicarDailyEnBasecamp(ctx: DbCtx, mesa: Mesa, m: DailyMe
     throw new Error(`La mesa ${mesa.nombre} no tiene board Daily configurado`);
   // El daily sale a nombre de quien lo publica, no de quien conectó la integración (migración 33).
   const bc = await BasecampClient.forActor(ctx);
-  const r = await bc.createMessage(mesa.basecamp_project_id, mesa.basecamp_board_daily_id, {
-    subject: tituloDaily(m, mesa),
-    content: cuerpoDaily(m, await mencionesDailyBasecamp(ctx, bc)),
-  });
+  const r = await bc.createMessage(
+    mesa.basecamp_project_id,
+    mesa.basecamp_board_daily_id,
+    { subject: tituloDaily(m, mesa), content: cuerpoDaily(m, await mencionesDailyBasecamp(ctx, bc)) },
+    // Un mensaje repetido avisa dos veces a toda la mesa.
+    { sinReintentos: true },
+  );
   return { id: r.id, url: r.app_url };
 }
 

@@ -203,8 +203,8 @@ export function metricasDia(p: {
   const desde = inicioDia(p.dia),
     hasta = finDia(p.dia);
   // Lo terminado en un fin de semana o feriado cuenta en el siguiente día hábil.
-  const cuenta = (d: string) => (esHabil(p.dia, p.feriados) ? diaQueCuenta(d, p.feriados) : d);
-  const cerradaEseDia = (t: TareaEvo) => (!!t.completado_at && cuenta(diaLocal(t.completado_at)) === p.dia) || !!p.cierres?.has(t.id);
+  const cerradaEseDia = (t: TareaEvo) =>
+    (!!t.completado_at && diaMedido(diaLocal(t.completado_at), p.dia, p.feriados) === p.dia) || !!p.cierres?.has(t.id);
   const movidas = new Set(p.reprogramaciones.map((r) => r.requerimiento_id));
   const entrega = (t: TareaEvo) => (movidas.has(t.id) ? fechaEntregaAl(t, p.corte ?? hasta, p.reprogramaciones) : t.fecha_entrega);
   const ids = new Set(p.tareas.map((t) => t.id));
@@ -429,6 +429,14 @@ function seleccionDe(d: DatosMesa, dia: string, corte: string): Set<string> {
   );
 }
 
+/** En qué día cuenta algo hecho en `cuando`, visto al medir `dia`: lo de un fin de semana o feriado, en el siguiente hábil. */
+export const diaMedido = (cuando: string, dia: string, feriados: readonly string[] = []): string =>
+  esHabil(dia, feriados) ? diaQueCuenta(cuando, feriados) : cuando;
+
+/** Tareas con un cierre registrado que cuenta en `dia`, aunque después se hayan reabierto. */
+export const cierresQueCuentan = (d: Pick<DatosMesa, 'cierres' | 'feriados'>, dia: string): Set<string> =>
+  new Set(d.cierres.filter((c) => diaMedido(c.dia, dia, d.feriados) === dia).map((c) => c.requerimiento_id));
+
 /**
  * Foto de un día completo (00:00 a 24:00) a partir de los datos de la mesa. Lo comprometido (qué se eligió y para cuándo) se
  * fija al publicar el cierre, si salió ese mismo día, o al terminar el día. Lo cerrado se cuenta hasta la medianoche.
@@ -452,9 +460,7 @@ export function fotoDeDia(d: DatosMesa, dia: string, opts: { seleccion?: string[
     bloqueos,
     nombres: d.nombres,
     avance: new Set(d.avance.filter((a) => a.dia === dia).map((a) => a.requerimiento_id)),
-    cierres: new Set(
-      d.cierres.filter((c) => (esHabil(dia, d.feriados) ? diaQueCuenta(c.dia, d.feriados) : c.dia) === dia).map((c) => c.requerimiento_id),
-    ),
+    cierres: cierresQueCuentan(d, dia),
     corte,
     feriados: d.feriados,
   });
@@ -478,29 +484,46 @@ export async function cargarMesaParaDia(ctx: DbCtx, mesa: Mesa, dia: string): Pr
 }
 
 /**
+ * Mide un día con lo que ya se haya guardado de él. Con `conservar` (cierre de un día anterior), si la foto existe valen sus
+ * cifras: solo se pone al día quién tuvo avance, porque las horas suelen cargarse a la mañana siguiente.
+ */
+export async function medirDia(ctx: DbCtx, mesa: Mesa, dia: string, conservar: boolean) {
+  const [e, datos] = await Promise.all([getDailySnapshot(ctx, mesa.id, dia), cargarMesaParaDia(ctx, mesa, dia)]);
+  const enVivo = e && e.origen !== 'reconstruido' ? e : null;
+  const f = fotoDeDia(datos, dia, enVivo?.publicado ? { seleccion: enVivo.seleccion } : {});
+  let cifras = { metricas: f.metricas, por_persona: f.por_persona, seleccion: f.seleccion };
+  if (conservar && enVivo) {
+    const metricas = enVivo.metricas as MetricasDia;
+    const porPersona = (enVivo.por_persona ?? []) as PersonaDia[];
+    const avance = new Map(f.por_persona.map((p) => [p.usuario_id, p.con_avance ?? 0]));
+    cifras = {
+      metricas: metricas.en_curso
+        ? { ...metricas, en_curso_con_avance: Math.min(metricas.en_curso, f.metricas.en_curso_con_avance ?? 0) }
+        : metricas,
+      por_persona: porPersona.map((p) => (p.en_curso ? { ...p, con_avance: Math.min(p.en_curso, avance.get(p.usuario_id) ?? 0) } : p)),
+      seleccion: enVivo.seleccion,
+    };
+  }
+  return { existente: e, datos, foto: f, cifras };
+}
+
+/**
  * Guarda la foto de un día. La toma el cierre al publicarse y, siempre, la tarea de las 00:10 del día siguiente, que suma lo
  * terminado después del cierre. Un cierre publicado al día siguiente solo marca la foto como publicada: sus cifras ya están.
  * Un fin de semana o feriado no deja foto (lo terminado cuenta en el siguiente día hábil).
  */
 export async function fotoDaily(ctx: DbCtx, mesa: Mesa, dia = hoyLocal(), origen: 'cierre' | 'cron' = 'cron'): Promise<MetricasDia | null> {
   if (!esHabil(dia, await leerFeriados(ctx.tenantId))) return null;
-  const e = await getDailySnapshot(ctx, mesa.id, dia);
-  const enVivo = e && e.origen !== 'reconstruido' ? e : null;
-  const d = await cargarMesaParaDia(ctx, mesa, dia);
-  const f = fotoDeDia(d, dia, enVivo?.publicado ? { seleccion: enVivo.seleccion } : {});
-  const yaMedido = origen === 'cierre' && dia < hoyLocal() && enVivo;
-  const cifras = yaMedido
-    ? { metricas: enVivo.metricas as MetricasDia, por_persona: enVivo.por_persona as PersonaDia[], seleccion: enVivo.seleccion }
-    : { metricas: f.metricas, por_persona: f.por_persona, seleccion: f.seleccion };
-  await guardarDailySnapshot(e?.id ?? null, {
+  const { existente, foto, cifras } = await medirDia(ctx, mesa, dia, origen === 'cierre' && dia < hoyLocal());
+  await guardarDailySnapshot(existente?.id ?? null, {
     tenant_id: ctx.tenantId,
     mesa_id: mesa.id,
     fecha: dia,
     ...cifras,
-    publicado: f.publicado,
-    apertura_publicada: f.apertura_publicada,
-    message_id: f.message_id,
-    origen: f.publicado ? 'cierre' : origen,
+    publicado: foto.publicado,
+    apertura_publicada: foto.apertura_publicada,
+    message_id: foto.message_id,
+    origen: foto.publicado ? 'cierre' : origen,
   });
   return cifras.metricas;
 }

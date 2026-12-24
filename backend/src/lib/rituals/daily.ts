@@ -2,7 +2,7 @@
  * Daily (docs/05): el daily no prioriza, desbloquea. Solo tres señales.
  */
 import type { CambioFecha, DailyView, Requerimiento } from '@backio/shared';
-import { hoyLocal, sumarDias } from '@backio/shared';
+import { hoyLocal, inicioDiaLocal, sumarDias } from '@backio/shared';
 import type { DbCtx } from '../db/client';
 import { listBacklog } from '../db/requerimientos';
 import { alcanceMesa, alcanceEjecutiva } from '../db/mesas';
@@ -30,14 +30,25 @@ const DIAS_HISTORIA_BLOQUEO = 90;
  *   la fecha de antes, la nueva y el motivo.
  * - Bloqueo nuevo: la tarea pasó a «bloqueado» en las últimas 24 h según la auditoría. Si no hay registro del paso
  *   (bloqueo anterior a la auditoría), cuenta el último movimiento de la tarea.
+ * - `dia`: el que se arma. Lo que vence y lo atrasado se miran desde ese día o, si ya pasó, desde hoy (como están al publicar).
+ *   Al cerrar un día anterior, los cambios son los de ese día y los bloqueos, los nuevos desde que empezó.
  */
-export async function seccionesDaily<R extends FilaDaily>(ctx: DbCtx, activos: R[], ahora = new Date()): Promise<SeccionesDaily<R>> {
-  const hoy = hoyLocal(ahora);
+export async function seccionesDaily<R extends FilaDaily>(
+  ctx: DbCtx,
+  activos: R[],
+  opts: { dia?: string; ahora?: Date } = {},
+): Promise<SeccionesDaily<R>> {
+  const ahora = opts.ahora ?? new Date();
+  const hoyReal = hoyLocal(ahora);
+  const dia = opts.dia ?? hoyReal;
+  const anterior = dia < hoyReal;
+  const hoy = anterior ? hoyReal : dia;
   const manana = sumarDias(hoy, 1);
-  const hace24h = new Date(ahora.getTime() - 86_400_000).toISOString();
+  const desde = anterior ? inicioDiaLocal(dia) : new Date(ahora.getTime() - 86_400_000).toISOString();
+  const finCambios = anterior ? inicioDiaLocal(sumarDias(dia, 1)) : null;
   const bloqueadas = activos.filter((r) => r.estado_operativo === 'bloqueado');
   const [reprogramaciones, eventosBloqueo] = await Promise.all([
-    listReprogramacionesDesde(ctx, hace24h),
+    listReprogramacionesDesde(ctx, desde),
     bloqueadas.length
       ? listEventosBloqueo(ctx, new Date(ahora.getTime() - DIAS_HISTORIA_BLOQUEO * 86_400_000).toISOString())
       : Promise.resolve([]),
@@ -45,6 +56,7 @@ export async function seccionesDaily<R extends FilaDaily>(ctx: DbCtx, activos: R
   // Varias reprogramaciones de una tarea en 24 h: de la primera fecha anterior a la última nueva, con el último motivo.
   const cambiadas = new Map<string, CambioFecha>();
   for (const r of reprogramaciones) {
+    if (finCambios && Date.parse(r.created_at) >= Date.parse(finCambios)) continue;
     const previo = cambiadas.get(r.requerimiento_id);
     cambiadas.set(r.requerimiento_id, {
       de: previo ? previo.de : r.fecha_anterior,
@@ -55,14 +67,14 @@ export async function seccionesDaily<R extends FilaDaily>(ctx: DbCtx, activos: R
   const ultimoBloqueo = new Map<string, string>();
   for (const e of eventosBloqueo) if ((ultimoBloqueo.get(e.entidad_id) ?? '') < e.created_at) ultimoBloqueo.set(e.entidad_id, e.created_at);
   return {
-    hoy: activos.filter((r) => r.daily_fecha === hoy),
+    hoy: activos.filter((r) => r.daily_fecha === dia),
     vencen: activos.filter(
       (r) => r.fecha_entrega && r.fecha_entrega >= hoy && r.fecha_entrega <= manana && r.estado_operativo === 'priorizado',
     ),
     atrasadas: activos
       .filter((r) => r.fecha_entrega && r.fecha_entrega < hoy && r.estado_operativo === 'priorizado')
       .sort((a, b) => a.fecha_entrega!.localeCompare(b.fecha_entrega!)),
-    bloqueos: bloqueadas.filter((r) => (ultimoBloqueo.get(r.id) ?? r.ultima_actualizacion) >= hace24h),
+    bloqueos: bloqueadas.filter((r) => (ultimoBloqueo.get(r.id) ?? r.ultima_actualizacion) >= desde),
     cambios: activos.filter((r) => cambiadas.has(r.id)).map((r) => ({ ...r, cambio: cambiadas.get(r.id)! })),
   };
 }
@@ -71,14 +83,14 @@ export async function seccionesDaily<R extends FilaDaily>(ctx: DbCtx, activos: R
  * Daily acotado a una mesa (clientes y proyectos de la mesa) o a las cuentas de una ejecutiva («Mis cuentas», de
  * cualquier mesa; solo lectura: se publica por mesa). Sin ninguno: toda la agencia.
  */
-export async function getDaily(ctx: DbCtx, opts: { mesaId?: string; ejecutivaId?: string } = {}): Promise<DailyView> {
+export async function getDaily(ctx: DbCtx, opts: { mesaId?: string; ejecutivaId?: string; dia?: string } = {}): Promise<DailyView> {
   const mesa = opts.ejecutivaId
     ? await alcanceEjecutiva(ctx, opts.ejecutivaId)
     : opts.mesaId
       ? await alcanceMesa(ctx, opts.mesaId, { sinPrueba: true })
       : undefined;
-  const activos = await listBacklog(ctx, { solo_activos: true, mesa });
-  const s = await seccionesDaily(ctx, activos);
+  const activos = await listBacklog(ctx, { solo_activos: true, mesa, dia: opts.dia });
+  const s = await seccionesDaily(ctx, activos, { dia: opts.dia });
   return {
     hoy_se_trabaja: s.hoy,
     vencen_hoy_o_manana_sin_iniciar: s.vencen,
@@ -113,11 +125,14 @@ export function avisosAntesDePublicar(e: {
   /** Si publicó el daily de esta mesa en los últimos 30 días. */
   publicoAntes: boolean;
   hora: string;
+  /** Para qué día es: «hoy» o «el lunes 28/12». */
+  cuando?: string;
   hoySeTrabaja: number;
   /** Nombres de las otras mesas donde la persona eligió tareas para hoy. */
   suHoyEnOtrasMesas: string[];
   liderNombre: string | null;
 }): { motivo: MotivoConfirmacion; mensaje: string }[] {
+  const cuando = e.cuando ?? 'hoy';
   const out: { motivo: MotivoConfirmacion; mensaje: string }[] = [];
   const lleva = e.llevaTodas || !e.usuarioId || e.mesa.lider_id === e.usuarioId || e.mesasDeSusCuentas.has(e.mesa.id) || e.publicoAntes;
   if (!lleva)
@@ -125,13 +140,13 @@ export function avisosAntesDePublicar(e: {
       motivo: 'otra_mesa',
       mensaje: `No llevas la mesa ${e.mesa.nombre}${e.liderNombre ? ` (su líder es ${e.liderNombre})` : ''} ni tienes cuentas en ella.`,
     });
-  if (e.tipo === 'apertura' && e.hora >= HORA_APERTURA_TARDE)
+  if (e.tipo === 'apertura' && cuando === 'hoy' && e.hora >= HORA_APERTURA_TARDE)
     out.push({ motivo: 'tarde', mensaje: `Son las ${e.hora}: la apertura es de la mañana.` });
   if (e.tipo === 'apertura' && e.hoySeTrabaja === 0)
     out.push({
       motivo: 'sin_hoy',
-      mensaje: `Nadie eligió tareas de ${e.mesa.nombre} para hoy: saldría «Hoy se trabaja: Nada».${
-        e.suHoyEnOtrasMesas.length ? ` Las tareas que elegiste para hoy son de ${e.suHoyEnOtrasMesas.join(' y ')}.` : ''
+      mensaje: `Nadie eligió tareas de ${e.mesa.nombre} para ${cuando}: saldría «Hoy se trabaja: Nada».${
+        e.suHoyEnOtrasMesas.length ? ` Las tareas que elegiste para ${cuando} son de ${e.suHoyEnOtrasMesas.join(' y ')}.` : ''
       }`,
     });
   return out;
