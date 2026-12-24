@@ -9,12 +9,12 @@ import { listUsuarios } from '../db/usuarios';
 import { listClientes } from '../db/clientes';
 import { alcanceMesa } from '../db/mesas';
 import { seccionesDaily } from '../rituals/daily';
-import { cargarMesa, fotoDeDia } from '../evolutivo';
+import { cargarMesaParaDia, fotoDeDia } from '../evolutivo';
 import { dailyItemTexto, type DailyItem, type DailyMensaje, type DailyKpis } from '../mcp/publish';
 import { generarTexto } from './index';
 import { sincronizarHoras } from '../horas';
 import { log } from '../logger';
-import { hoyLocal, inicioDiaLocal, sumarDias, nombrePersona, MOTIVOS_REPROGRAMACION } from '@backio/shared';
+import { hoyLocal, inicioDiaLocal, nombrePersona, MOTIVOS_REPROGRAMACION } from '@backio/shared';
 
 /** El daily no se arma ni se publica con tareas sin responsable: nadie sabría a quién preguntar. */
 
@@ -98,7 +98,7 @@ export async function armarDailyMensaje(
     await horasDeHoyAlDia(ctx);
     // Indicadores del día: los mismos que guarda la foto del evolutivo al publicar el cierre (antes se calculaban aparte
     // y no coincidían; revisión del 29/10/2026).
-    const foto = fotoDeDia(await cargarMesa(ctx, mesa, inicioDiaLocal(sumarDias(hoy, -1))), hoy, false);
+    const foto = fotoDeDia(await cargarMesaParaDia(ctx, mesa, hoy), hoy);
     kpis = {
       ...foto.metricas,
       por_persona: foto.por_persona.map(({ nombre, planificadas, para_hoy, en_curso, con_avance, cerradas, fuera }) => ({

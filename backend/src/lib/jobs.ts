@@ -255,11 +255,15 @@ export const JOBS: Job[] = [
     },
   },
   {
-    // El cierre publicado ya deja la foto; esto cubre los días sin cierre.
+    // El día completo, recién terminado: suma lo que se cerró después de publicar el cierre y cubre los días sin cierre. Un
+    // fin de semana o feriado no deja foto (fotoDaily).
     nombre: 'foto_daily',
-    descripcion: 'Evolutivo: foto del día de cada mesa, L-V 19:30',
-    ventana: aLas(19, 30, { cuando: esLaborable }),
-    ejecutar: (m) => porTenant((ctx) => porMesaActiva(ctx, (mesa) => fotoDaily(ctx, mesa, m.clave, 'cron').then(() => 'ok'))),
+    descripcion: 'Evolutivo: foto del día que terminó, de cada mesa, 00:10',
+    ventana: aLas(0, 10),
+    ejecutar: (m) =>
+      porTenant((ctx) =>
+        porMesaActiva(ctx, (mesa) => fotoDaily(ctx, mesa, sumarDias(m.clave, -1), 'cron').then((f) => (f ? 'ok' : 'no hábil'))),
+      ),
   },
   {
     nombre: 'foto_semana',

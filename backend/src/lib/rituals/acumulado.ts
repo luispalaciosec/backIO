@@ -82,7 +82,8 @@ export function estadoEnSemana(
 }
 
 export function armarAcumulado(p: {
-  datos: Pick<DatosMesa, 'tareas' | 'reprocesos' | 'reprogramaciones' | 'nombres' | 'avance' | 'cierres'>;
+  datos: Pick<DatosMesa, 'tareas' | 'reprocesos' | 'reprogramaciones' | 'nombres' | 'avance' | 'cierres'> &
+    Partial<Pick<DatosMesa, 'feriados'>>;
   semana: { inicio: string; fin: string };
   /** Selección de cada día hábil medido (de la foto del evolutivo; el de hoy, en vivo). */
   selecciones: Map<string, Set<string>>;
@@ -94,7 +95,7 @@ export function armarAcumulado(p: {
 }): AcumuladoSemana {
   const { semana, datos } = p;
   const ultimo = p.hoy < semana.fin ? p.hoy : semana.fin;
-  const dias = diasHabiles(semana.inicio, ultimo);
+  const dias = diasHabiles(semana.inicio, ultimo, datos.feriados);
   const enSemana = (d: string | null | undefined) => !!d && d >= semana.inicio && d <= semana.fin;
   const cierresEnSemana = new Set(datos.cierres.filter((c) => enSemana(c.dia)).map((c) => c.requerimiento_id));
   const cerradaEnSemana = (t: TareaEvo) => cierresEnSemana.has(t.id) || enSemana(diaLocal(t.completado_at ?? null));

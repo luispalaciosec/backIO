@@ -13,7 +13,7 @@ export async function listTareasEvolutivo(ctx: DbCtx, partes: string[]): Promise
     db
       .from('requerimientos')
       .select(
-        'id, owner_agencia, estado_operativo, completado_at, created_at, planificacion, fecha_entrega, fecha_entrega_original, daily_fecha, fecha_pedido, responsables_cierre, heredada, entregado_el, piezas, cliente_id, titulo_interno, basecamp_url, estado_aprobacion',
+        'id, owner_agencia, estado_operativo, completado_at, created_at, planificacion, fecha_entrega, fecha_entrega_original, fecha_pedido, responsables_cierre, heredada, entregado_el, piezas, cliente_id, titulo_interno, basecamp_url, estado_aprobacion',
       )
       .eq('tenant_id', ctx.tenantId)
       .is('deleted_at', null)
@@ -179,7 +179,12 @@ export async function actualizarMetricasSnapshot(ctx: DbCtx, id: string, metrica
 /** Lo que se sumó como comentario a los dailys publicados desde una fecha («Agregar a la apertura»). */
 export async function listAgregadosDaily(ctx: DbCtx, mesaId: string, desdeIso: string) {
   const db = serviceClient();
-  return paginar<{ accion: string; created_at: string; usuario_id: string | null; detalle: { ids?: string[]; notas?: string[] } }>((a, b) =>
+  return paginar<{
+    accion: string;
+    created_at: string;
+    usuario_id: string | null;
+    detalle: { ids?: string[]; notas?: string[]; fecha?: string };
+  }>((a, b) =>
     db
       .from('audit_log')
       .select('accion, created_at, usuario_id, detalle')
@@ -198,7 +203,7 @@ export async function listPublicacionesDaily(ctx: DbCtx, mesaId: string, desdeIs
     accion: string;
     created_at: string;
     usuario_id: string | null;
-    detalle: { message_id?: number; url?: string; ids?: string[]; notas?: string[] };
+    detalle: { message_id?: number; url?: string; ids?: string[]; notas?: string[]; fecha?: string };
   }>((a, b) =>
     db
       .from('audit_log')
@@ -214,16 +219,25 @@ export async function listPublicacionesDaily(ctx: DbCtx, mesaId: string, desdeIs
 
 // ---------------------------------------------------------------- fotos diarias
 
+export interface FotoGuardada {
+  id: string;
+  origen: string;
+  publicado: boolean;
+  seleccion: string[];
+  metricas: unknown;
+  por_persona: unknown;
+}
+
 /** Foto diaria existente de la mesa en `fecha` (el error se ignora: sin foto se inserta una nueva). */
-export async function getDailySnapshot(ctx: DbCtx, mesaId: string, fecha: string): Promise<{ id: string; origen: string } | null> {
+export async function getDailySnapshot(ctx: DbCtx, mesaId: string, fecha: string): Promise<FotoGuardada | null> {
   const { data } = await serviceClient()
     .from('daily_snapshots')
-    .select('id, origen')
+    .select('id, origen, publicado, seleccion, metricas, por_persona')
     .eq('tenant_id', ctx.tenantId)
     .eq('mesa_id', mesaId)
     .eq('fecha', fecha)
     .maybeSingle();
-  return data as { id: string; origen: string } | null;
+  return data as FotoGuardada | null;
 }
 
 /** Actualiza la foto `existenteId` o inserta una nueva si es null. */
@@ -251,15 +265,19 @@ export async function listDailySnapshots(ctx: DbCtx, mesaId: string, desde: stri
 // ---------------------------------------------------------------- fotos semanales
 
 /** Foto semanal existente de la mesa (el error se ignora: sin foto se inserta una nueva). */
-export async function getWeeklySnapshot(ctx: DbCtx, mesaId: string, semanaId: string): Promise<{ id: string; origen: string } | null> {
+export async function getWeeklySnapshot(
+  ctx: DbCtx,
+  mesaId: string,
+  semanaId: string,
+): Promise<{ id: string; origen: string; metricas: unknown } | null> {
   const { data } = await serviceClient()
     .from('weekly_snapshots')
-    .select('id, origen')
+    .select('id, origen, metricas')
     .eq('tenant_id', ctx.tenantId)
     .eq('mesa_id', mesaId)
     .eq('semana_id', semanaId)
     .maybeSingle();
-  return data as { id: string; origen: string } | null;
+  return data as { id: string; origen: string; metricas: unknown } | null;
 }
 
 /** Actualiza la foto `existenteId` o inserta una nueva si es null. */

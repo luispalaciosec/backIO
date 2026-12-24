@@ -40,6 +40,11 @@ describe('ventanas de los jobs (B10)', () => {
     expect(informe.ventana(gye('2026-11-01T08:10:00-05:00'))).toBe('2026-11-01');
     expect(informe.ventana(gye('2026-11-02T08:10:00-05:00'))).toBeNull();
   });
+  it('la foto del día sale a las 00:10 y mide el día que terminó', () => {
+    const foto = JOBS.find((j) => j.nombre === 'foto_daily')!;
+    expect(foto.ventana(gye('2027-01-12T19:30:00-05:00'))).toBeNull();
+    expect(foto.ventana(gye('2027-01-13T00:12:00-05:00'))).toBe('2027-01-13');
+  });
   it('intervalos: misma ventana dentro del tramo, otra en el siguiente', () => {
     const v = cada(30);
     expect(v(gye('2026-10-10T10:01:00-05:00'))).toBe(v(gye('2026-10-10T10:29:00-05:00')));

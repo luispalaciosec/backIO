@@ -7,8 +7,15 @@ function baseFalsa(total: number) {
   const consultas: [number, number][] = [];
   const filas = Array.from({ length: total }, (_, i) => ({ id: `r${i}`, peso: '1' }));
   const q: Record<string, unknown> = {};
+  let tabla = '';
   for (const m of ['from', 'select', 'eq', 'in', 'not', 'gte', 'lte', 'ilike', 'or', 'contains', 'order']) q[m] = () => q;
+  q.from = (t: string) => {
+    tabla = t;
+    return q;
+  };
   q.range = (a: number, b: number) => {
+    // La selección del daily se consulta aparte (sin filas aquí).
+    if (tabla === 'daily_seleccion') return Promise.resolve({ data: [], error: null });
     consultas.push([a, b]);
     return Promise.resolve({ data: filas.slice(a, Math.min(b + 1, a + 1000)), error: null });
   };

@@ -21,7 +21,6 @@ const evo = (completado_at: string): TareaEvo => ({
   planificacion: 'planificado',
   fecha_entrega: VENCE,
   fecha_entrega_original: VENCE,
-  daily_fecha: null,
 });
 const kpiReq = (completado_at: string) =>
   ({

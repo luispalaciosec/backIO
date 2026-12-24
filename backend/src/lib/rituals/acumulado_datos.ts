@@ -23,9 +23,9 @@ export async function acumuladoDeMesa(
   // reconstruye desde la auditoría, y la de hoy se toma en vivo.
   const ultimo = hoy < semana.fin ? hoy : semana.fin;
   const selecciones = new Map<string, Set<string>>();
-  for (const dia of diasHabiles(semana.inicio, ultimo)) {
+  for (const dia of diasHabiles(semana.inicio, ultimo, datos.feriados)) {
     const foto = fotos.find((f) => f.fecha === dia);
-    selecciones.set(dia, foto && dia < hoy ? new Set(foto.seleccion ?? []) : new Set(fotoDeDia(datos, dia, dia < hoy).seleccion));
+    selecciones.set(dia, foto && dia < hoy ? new Set(foto.seleccion ?? []) : new Set(fotoDeDia(datos, dia).seleccion));
   }
   // Equipo de cada cliente: el configurado en Admin → Clientes; si no tiene, el de su ejecutiva de cuenta («Cuentas de …»,
   // decisión del 28/11 para las mesas sin equipos propios). Sin ninguno de los dos, «Sin equipo».
