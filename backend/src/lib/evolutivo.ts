@@ -6,7 +6,10 @@
 import type { Mesa } from '@backio/shared';
 import {
   MOTIVOS_REPROGRAMACION,
+  anteriorHabil,
   diaLocal,
+  diaQueCuenta,
+  esHabil,
   hoyLocal,
   inicioDiaLocal,
   porcentaje,
@@ -17,6 +20,8 @@ import {
   nombrePersona,
 } from '@backio/shared';
 import type { DbCtx } from './db/client';
+import { listSeleccion } from './db/daily_seleccion';
+import { leerFeriados } from './db/feriados';
 import { alcanceMesa, listMesas } from './db/mesas';
 import { listUsuarios } from './db/usuarios';
 import { ensureSemana } from './db/semanas';
@@ -51,7 +56,6 @@ export interface TareaEvo {
   planificacion: string | null;
   fecha_entrega: string | null;
   fecha_entrega_original: string | null;
-  daily_fecha: string | null;
   /** Día real del pedido. En lo importado de Basecamp es la fecha de creación del to-do, no la de importación. */
   fecha_pedido?: string | null;
   responsables_cierre?: string[] | null;
@@ -89,6 +93,8 @@ export interface MetricasDia {
   reprogramaciones_24h: number;
   bloqueos_nuevos: number;
   vencidas_abiertas: number;
+  /** Cerradas ese día después de la hora en que se publicó su cierre. */
+  cerradas_tras_cierre?: number;
 }
 export interface PersonaDia {
   usuario_id: string;
@@ -131,13 +137,9 @@ export interface MetricasSemana {
 export const inicioDia = inicioDiaLocal;
 export const finDia = (dia: string) => inicioDia(sumarDias(dia, 1));
 const enRango = (iso: string | null | undefined, desde: string, hasta: string) => !!iso && iso >= desde && iso < hasta;
-export const esHabil = (dia: string) => {
-  const d = new Date(`${dia}T12:00:00Z`).getUTCDay();
-  return d !== 0 && d !== 6;
-};
-export function diasHabiles(desde: string, hasta: string): string[] {
+export function diasHabiles(desde: string, hasta: string, feriados: readonly string[] = []): string[] {
   const out: string[] = [];
-  for (let d = desde; d <= hasta; d = sumarDias(d, 1)) if (esHabil(d)) out.push(d);
+  for (let d = desde; d <= hasta; d = sumarDias(d, 1)) if (esHabil(d, feriados)) out.push(d);
   return out;
 }
 
@@ -150,7 +152,7 @@ export function reconstruirSeleccion(
   dia: string,
   corte: string,
   eventos: EventoSeleccion[],
-  tareas: Pick<TareaEvo, 'id' | 'daily_fecha'>[],
+  tareas: { id: string; daily_fecha: string | null }[],
 ): Set<string> {
   const ultimo = new Map<string, EventoSeleccion>();
   const conEventos = new Set<string>();
@@ -166,22 +168,45 @@ export function reconstruirSeleccion(
   return sel;
 }
 
+/**
+ * Fecha de entrega que tenía una tarea en `corte`. Un día terminado no mejora después: si la tarea se movió más tarde,
+ * para aquel día vale la fecha de entonces (la `fecha_anterior` del primer cambio posterior).
+ */
+export function fechaEntregaAl(
+  t: Pick<TareaEvo, 'id' | 'fecha_entrega'>,
+  corte: string,
+  reprogramaciones: { requerimiento_id: string; fecha_anterior?: string | null; created_at: string }[],
+): string | null {
+  let primera: (typeof reprogramaciones)[number] | null = null;
+  const instante = Date.parse(corte);
+  for (const r of reprogramaciones)
+    if (r.requerimiento_id === t.id && Date.parse(r.created_at) > instante && (!primera || r.created_at < primera.created_at)) primera = r;
+  return primera?.fecha_anterior ?? t.fecha_entrega;
+}
+
 export function metricasDia(p: {
   dia: string;
   seleccion: Set<string>;
   tareas: TareaEvo[];
   reprocesos: { requerimiento_id: string; abierto_at: string }[];
-  reprogramaciones: { requerimiento_id: string; created_at: string }[];
+  reprogramaciones: { requerimiento_id: string; created_at: string; fecha_anterior?: string | null }[];
   bloqueos: number;
   nombres: Map<string, string>;
   /** Tareas con horas del timesheet o un cambio de estado ese día. */
   avance?: Set<string>;
   /** Tareas con un cierre registrado ese día, aunque después se hayan reabierto. */
   cierres?: Set<string>;
+  /** Momento en que se fijó lo comprometido (las fechas de entrega de entonces). Por defecto, el fin del día. */
+  corte?: string;
+  feriados?: readonly string[];
 }): { metricas: MetricasDia; por_persona: PersonaDia[] } {
   const desde = inicioDia(p.dia),
     hasta = finDia(p.dia);
-  const cerradaEseDia = (t: TareaEvo) => enRango(t.completado_at, desde, hasta) || !!p.cierres?.has(t.id);
+  // Lo terminado en un fin de semana o feriado cuenta en el siguiente día hábil.
+  const cerradaEseDia = (t: TareaEvo) =>
+    (!!t.completado_at && diaMedido(diaLocal(t.completado_at), p.dia, p.feriados) === p.dia) || !!p.cierres?.has(t.id);
+  const movidas = new Set(p.reprogramaciones.map((r) => r.requerimiento_id));
+  const entrega = (t: TareaEvo) => (movidas.has(t.id) ? fechaEntregaAl(t, p.corte ?? hasta, p.reprogramaciones) : t.fecha_entrega);
   const ids = new Set(p.tareas.map((t) => t.id));
   const cerradasHoy = p.tareas.filter(cerradaEseDia);
   const planificadas = p.tareas.filter((t) => p.seleccion.has(t.id));
@@ -189,7 +214,7 @@ export function metricasDia(p: {
   // Pedido de Carolina (27/11): elegir una tarea para hoy no es comprometer su entrega hoy. Un guion o una gráfica con
   // revisiones se trabaja lunes, martes y miércoles y se entrega el miércoles: lunes y martes está «en curso», no
   // incumplida. El cumplimiento se mide sobre lo que se entregaba ese día (o antes) y sobre lo que se cerró ese día.
-  const esParaHoy = (t: TareaEvo) => cerradaEseDia(t) || (!!t.fecha_entrega && t.fecha_entrega <= p.dia);
+  const esParaHoy = (t: TareaEvo) => cerradaEseDia(t) || (entrega(t) ?? '9999') <= p.dia;
   const paraHoy = planificadas.filter(esParaHoy);
   const enCurso = planificadas.filter((t) => !esParaHoy(t));
   const conAvance = (t: TareaEvo) => !!p.avance?.has(t.id);
@@ -201,7 +226,7 @@ export function metricasDia(p: {
   // Completada sin fecha de cierre = histórico importado: se cerró antes de cualquier periodo medido.
   const cerradaAntes = (t: TareaEvo) => (t.completado_at ? t.completado_at < hasta : t.estado_operativo === 'completado');
   const vencidas = p.tareas.filter(
-    (t) => t.estado_operativo !== 'cancelado' && t.fecha_entrega && t.fecha_entrega < p.dia && t.created_at < hasta && !cerradaAntes(t),
+    (t) => t.estado_operativo !== 'cancelado' && (entrega(t) ?? '9999') < p.dia && t.created_at < hasta && !cerradaAntes(t),
   );
   const porPersona = new Map<string, PersonaDia>();
   const pp = (id: string) => {
@@ -262,6 +287,7 @@ export function metricasSemana(p: {
   acuerdos: { estado: string; fecha_compromiso: string; cerrado_at: string | null }[];
   planIds: string[] | null;
   dailies: { apertura: number; cierre: number };
+  feriados?: readonly string[];
 }): MetricasSemana {
   const desde = inicioDia(p.inicio),
     hasta = finDia(p.fin);
@@ -315,7 +341,7 @@ export function metricasSemana(p: {
       .length,
     dailies_apertura: p.dailies.apertura,
     dailies_cierre: p.dailies.cierre,
-    dias_habiles: diasHabiles(p.inicio, p.fin).length,
+    dias_habiles: diasHabiles(p.inicio, p.fin, p.feriados).length,
   };
 }
 
@@ -324,10 +350,14 @@ export interface DatosMesa {
   mesa: Mesa;
   tareas: TareaEvo[];
   reprocesos: { requerimiento_id: string; abierto_at: string }[];
-  reprogramaciones: { requerimiento_id: string; created_at: string; motivo: string | null }[];
+  reprogramaciones: { requerimiento_id: string; created_at: string; motivo: string | null; fecha_anterior: string | null }[];
   eventos: EventoSeleccion[];
   bloqueos: { requerimiento_id: string; at: string }[];
-  publicaciones: { tipo: 'apertura' | 'cierre'; at: string; message_id: number | null }[];
+  /** `dia`: a qué día pertenece el mensaje; un cierre puede publicarse al día siguiente. */
+  publicaciones: { tipo: 'apertura' | 'cierre'; dia: string; at: string; message_id: number | null }[];
+  /** Lo elegido para cada día (tabla daily_seleccion). */
+  selecciones: { requerimiento_id: string; fecha: string }[];
+  feriados: string[];
   nombres: Map<string, string>;
   /** Día (Guayaquil) en que cada tarea tuvo horas o un cambio de estado. */
   avance: { requerimiento_id: string; dia: string }[];
@@ -343,7 +373,7 @@ export async function cargarMesa(ctx: DbCtx, mesa: Mesa, desdeIso: string): Prom
   ];
   const tareas = partes.length ? await listTareasEvolutivo(ctx, partes) : [];
   const ids = new Set(tareas.map((t) => t.id));
-  const [rp, rg, ev, bl, pub, usuarios, est, hs, ci] = await Promise.all([
+  const [rp, rg, ev, bl, pub, usuarios, est, hs, ci, sel, feriados] = await Promise.all([
     listReprocesosDesde(ctx, desdeIso),
     listReprogramacionesDesde(ctx, desdeIso),
     listEventosDailyFecha(ctx, desdeIso),
@@ -353,6 +383,8 @@ export async function cargarMesa(ctx: DbCtx, mesa: Mesa, desdeIso: string): Prom
     listEventosEstado(ctx, desdeIso),
     listHorasPorTareaDesde(ctx, diaLocal(desdeIso)),
     listEventosCierre(ctx, desdeIso),
+    listSeleccion(ctx, diaLocal(desdeIso), hoyLocal()),
+    leerFeriados(ctx.tenantId),
   ]);
   return {
     mesa,
@@ -365,9 +397,12 @@ export async function cargarMesa(ctx: DbCtx, mesa: Mesa, desdeIso: string): Prom
     bloqueos: bl.filter((e) => ids.has(e.entidad_id)).map((e) => ({ requerimiento_id: e.entidad_id, at: e.created_at })),
     publicaciones: pub.map((x) => ({
       tipo: x.accion === 'publicar_daily_cierre' ? 'cierre' : 'apertura',
+      dia: diaDePublicacion(x),
       at: x.created_at,
       message_id: x.detalle?.message_id ?? null,
     })),
+    selecciones: sel.filter((s) => ids.has(s.requerimiento_id)),
+    feriados,
     nombres: new Map(usuarios.map((u) => [u.id, nombrePersona(u)])),
     avance: [
       ...est.filter((e) => ids.has(e.entidad_id)).map((e) => ({ requerimiento_id: e.entidad_id, dia: diaLocal(e.created_at) })),
@@ -379,17 +414,53 @@ export async function cargarMesa(ctx: DbCtx, mesa: Mesa, desdeIso: string): Prom
   };
 }
 
-/** Foto de un día a partir de los datos de la mesa. `reconstruir` usa la auditoría; si no, la selección actual. */
-export function fotoDeDia(d: DatosMesa, dia: string, reconstruir: boolean) {
+/** Desde este día lo elegido se lee de `daily_seleccion` (migración 58); antes, se reconstruye desde la auditoría. */
+const SELECCION_DESDE = '2026-12-23';
+
+/**
+ * Lo elegido para `dia` antes de `corte`. Lo que se preparó la víspera y se terminó antes de ese día ya contó cuando se
+ * terminó: adelantar trabajo no deja una tarea pendiente en el día siguiente.
+ */
+function seleccionDe(d: DatosMesa, dia: string, corte: string): Set<string> {
+  const deEseDia = d.selecciones.filter((s) => s.fecha === dia);
+  if (dia >= SELECCION_DESDE) {
+    const deEseDiaCerradas = cierresQueCuentan(d, dia);
+    const antes = new Set(
+      d.tareas
+        .filter((t) => t.completado_at && diaMedido(diaLocal(t.completado_at), dia, d.feriados) < dia && !deEseDiaCerradas.has(t.id))
+        .map((t) => t.id),
+    );
+    return new Set(deEseDia.map((s) => s.requerimiento_id).filter((id) => !antes.has(id)));
+  }
+  return reconstruirSeleccion(
+    dia,
+    corte,
+    d.eventos,
+    deEseDia.map((s) => ({ id: s.requerimiento_id, daily_fecha: s.fecha })),
+  );
+}
+
+/** En qué día cuenta algo hecho en `cuando`, visto al medir `dia`: lo de un fin de semana o feriado, en el siguiente hábil. */
+export const diaMedido = (cuando: string, dia: string, feriados: readonly string[] = []): string =>
+  esHabil(dia, feriados) ? diaQueCuenta(cuando, feriados) : cuando;
+
+/** Tareas con un cierre registrado que cuenta en `dia`, aunque después se hayan reabierto. */
+export const cierresQueCuentan = (d: Pick<DatosMesa, 'cierres' | 'feriados'>, dia: string): Set<string> =>
+  new Set(d.cierres.filter((c) => diaMedido(c.dia, dia, d.feriados) === dia).map((c) => c.requerimiento_id));
+
+/**
+ * Foto de un día completo (00:00 a 24:00) a partir de los datos de la mesa. Lo comprometido (qué se eligió y para cuándo) se
+ * fija al publicar el cierre, si salió ese mismo día, o al terminar el día. Lo cerrado se cuenta hasta la medianoche.
+ * `seleccion`: la que ya guardó una foto anterior, si la hay.
+ */
+export function fotoDeDia(d: DatosMesa, dia: string, opts: { seleccion?: string[] } = {}) {
   const desde = inicioDia(dia),
     hasta = finDia(dia);
-  const pubs = d.publicaciones.filter((x) => enRango(x.at, desde, hasta));
+  const pubs = d.publicaciones.filter((x) => x.dia === dia);
   const cierre = [...pubs].reverse().find((x) => x.tipo === 'cierre') ?? null;
-  // Corte: la hora del cierre publicado, o el fin del día.
-  const corte = cierre?.at ?? hasta;
-  const seleccion = reconstruir
-    ? reconstruirSeleccion(dia, corte, d.eventos, d.tareas)
-    : new Set(d.tareas.filter((t) => t.daily_fecha === dia).map((t) => t.id));
+  const mismoDia = !!cierre && diaLocal(cierre.at) === dia;
+  const corte = cierre && mismoDia ? cierre.at : hasta;
+  const seleccion = opts.seleccion ? new Set(opts.seleccion) : seleccionDe(d, dia, corte);
   const bloqueos = new Set(d.bloqueos.filter((b) => enRango(b.at, desde, hasta)).map((b) => b.requerimiento_id)).size;
   const { metricas, por_persona } = metricasDia({
     dia,
@@ -400,8 +471,14 @@ export function fotoDeDia(d: DatosMesa, dia: string, reconstruir: boolean) {
     bloqueos,
     nombres: d.nombres,
     avance: new Set(d.avance.filter((a) => a.dia === dia).map((a) => a.requerimiento_id)),
-    cierres: new Set(d.cierres.filter((c) => c.dia === dia).map((c) => c.requerimiento_id)),
+    cierres: cierresQueCuentan(d, dia),
+    corte,
+    feriados: d.feriados,
   });
+  if (mismoDia)
+    metricas.cerradas_tras_cierre = d.tareas.filter(
+      (t) => t.completado_at && Date.parse(t.completado_at) > Date.parse(corte) && Date.parse(t.completado_at) < Date.parse(hasta),
+    ).length;
   return {
     metricas,
     por_persona,
@@ -412,38 +489,91 @@ export function fotoDeDia(d: DatosMesa, dia: string, reconstruir: boolean) {
   };
 }
 
-async function guardarDia(
-  ctx: DbCtx,
-  mesaId: string,
-  dia: string,
-  f: ReturnType<typeof fotoDeDia>,
-  origen: 'cierre' | 'cron' | 'reconstruido',
-) {
-  const fila = {
-    tenant_id: ctx.tenantId,
-    mesa_id: mesaId,
-    fecha: dia,
-    metricas: f.metricas,
-    seleccion: f.seleccion,
-    por_persona: f.por_persona,
-    publicado: f.publicado,
-    apertura_publicada: f.apertura_publicada,
-    message_id: f.message_id,
-  };
-  const e = await getDailySnapshot(ctx, mesaId, dia);
-  // Una foto tomada en vivo (cierre/cron) no se reemplaza por una reconstruida, y la del cierre publicado no la pisa la
-  // tarea programada de las 19:30 (que es solo para los días sin cierre; revisión del 28/10/2026).
-  if (e && origen === 'reconstruido' && e.origen !== 'reconstruido') return;
-  if (e && origen === 'cron' && e.origen === 'cierre') return;
-  await guardarDailySnapshot(e?.id ?? null, { ...fila, origen: f.publicado && origen !== 'reconstruido' ? 'cierre' : origen });
+/** Datos de la mesa que hacen falta para medir `dia`: desde el día hábil anterior, por lo cerrado en fin de semana o feriado. */
+export async function cargarMesaParaDia(ctx: DbCtx, mesa: Mesa, dia: string): Promise<DatosMesa> {
+  return cargarMesa(ctx, mesa, inicioDia(anteriorHabil(dia, await leerFeriados(ctx.tenantId))));
 }
 
-/** Foto del día (cierre publicado o cron de las 19:30). */
-export async function fotoDaily(ctx: DbCtx, mesa: Mesa, dia = hoyLocal(), origen: 'cierre' | 'cron' = 'cron'): Promise<MetricasDia> {
-  const d = await cargarMesa(ctx, mesa, inicioDia(sumarDias(dia, -1)));
-  const f = fotoDeDia(d, dia, false);
-  await guardarDia(ctx, mesa.id, dia, f, origen);
-  return f.metricas;
+/**
+ * Mide un día con lo que ya se haya guardado de él. Con `conservar` (cierre de un día anterior), si la foto existe valen sus
+ * cifras: solo se pone al día quién tuvo avance, porque las horas suelen cargarse a la mañana siguiente.
+ */
+export async function medirDia(ctx: DbCtx, mesa: Mesa, dia: string, conservar: boolean) {
+  const [e, datos] = await Promise.all([getDailySnapshot(ctx, mesa.id, dia), cargarMesaParaDia(ctx, mesa, dia)]);
+  const enVivo = e && e.origen !== 'reconstruido' ? e : null;
+  const f = fotoDeDia(datos, dia, enVivo?.publicado ? { seleccion: enVivo.seleccion } : {});
+  let cifras = { metricas: f.metricas, por_persona: f.por_persona, seleccion: f.seleccion };
+  if (conservar && enVivo) {
+    const metricas = enVivo.metricas as MetricasDia;
+    const porPersona = (enVivo.por_persona ?? []) as PersonaDia[];
+    const avance = new Map(f.por_persona.map((p) => [p.usuario_id, p.con_avance ?? 0]));
+    cifras = {
+      metricas: metricas.en_curso
+        ? { ...metricas, en_curso_con_avance: Math.min(metricas.en_curso, f.metricas.en_curso_con_avance ?? 0) }
+        : metricas,
+      por_persona: porPersona.map((p) => (p.en_curso ? { ...p, con_avance: Math.min(p.en_curso, avance.get(p.usuario_id) ?? 0) } : p)),
+      seleccion: enVivo.seleccion,
+    };
+  }
+  return { existente: e, datos, foto: f, cifras };
+}
+
+/**
+ * Guarda la foto de un día. La toma el cierre al publicarse y, siempre, la tarea de las 00:10 del día siguiente, que suma lo
+ * terminado después del cierre. Un cierre publicado al día siguiente solo marca la foto como publicada: sus cifras ya están.
+ * Un fin de semana o feriado no deja foto (lo terminado cuenta en el siguiente día hábil).
+ */
+export async function fotoDaily(ctx: DbCtx, mesa: Mesa, dia = hoyLocal(), origen: 'cierre' | 'cron' = 'cron'): Promise<MetricasDia | null> {
+  if (!esHabil(dia, await leerFeriados(ctx.tenantId))) return null;
+  const { existente, foto, cifras } = await medirDia(ctx, mesa, dia, origen === 'cierre' && dia < hoyLocal());
+  await guardarDailySnapshot(existente?.id ?? null, {
+    tenant_id: ctx.tenantId,
+    mesa_id: mesa.id,
+    fecha: dia,
+    ...cifras,
+    publicado: foto.publicado,
+    apertura_publicada: foto.apertura_publicada,
+    message_id: foto.message_id,
+    origen: foto.publicado ? 'cierre' : origen,
+  });
+  return cifras.metricas;
+}
+
+/** Foto reconstruida desde la auditoría. No reemplaza una tomada en su momento. */
+async function guardarReconstruida(ctx: DbCtx, mesaId: string, dia: string, f: ReturnType<typeof fotoDeDia>): Promise<void> {
+  const e = await getDailySnapshot(ctx, mesaId, dia);
+  if (e && e.origen !== 'reconstruido') return;
+  await guardarDailySnapshot(e?.id ?? null, { tenant_id: ctx.tenantId, mesa_id: mesaId, fecha: dia, ...f, origen: 'reconstruido' });
+}
+
+/** A qué día pertenece una apertura o un cierre publicado. Los de antes del 23/12/2026 no lo guardaban: el de su publicación. */
+export const diaDePublicacion = (x: { created_at: string; detalle: { fecha?: string } | null }): string =>
+  x.detalle?.fecha ?? diaLocal(x.created_at);
+
+/**
+ * El cierre del viernes publicado el lunes llega cuando la semana ya tiene su foto: corrige solo cuántos cierres hubo. Se
+ * vuelve a contar (no se suma uno), así publicar dos veces no lo infla.
+ */
+export async function sumarCierreSemana(ctx: DbCtx, mesaId: string, dia: string): Promise<void> {
+  const { inicio, fin } = semanaDe(dia);
+  const semana = await ensureSemana(ctx, inicio);
+  const e = await getWeeklySnapshot(ctx, mesaId, semana.id);
+  if (!e) return;
+  const dias = new Set(
+    (await listPublicacionesDaily(ctx, mesaId, inicioDia(inicio)))
+      .filter((x) => x.accion === 'publicar_daily_cierre')
+      .map(diaDePublicacion)
+      .filter((f) => f >= inicio && f <= fin),
+  );
+  await guardarWeeklySnapshot(e.id, {
+    tenant_id: ctx.tenantId,
+    mesa_id: mesaId,
+    semana_id: semana.id,
+    fecha_inicio: inicio,
+    fecha_fin: fin,
+    metricas: { ...(e.metricas as object), dailies_cierre: dias.size },
+    origen: e.origen,
+  });
 }
 
 /** Semana ISO (lunes a domingo) que contiene `dia`. */
@@ -468,8 +598,8 @@ export async function calcularSemana(
     (s) => (s.entidad_tipo === 'requerimiento' && ids.has(s.entidad_id)) || (s.entidad_tipo === 'cliente' && clientes.has(s.entidad_id)),
   );
   const planIds = acta ? ((acta as { contenido: { prioridades?: { id: string }[] } }).contenido?.prioridades ?? []).map((x) => x.id) : null;
-  const pubs = d.publicaciones.filter((x) => enRango(x.at, inicioDia(inicio), finDia(fin)));
-  const diasCon = (tipo: 'apertura' | 'cierre') => new Set(pubs.filter((x) => x.tipo === tipo).map((x) => diaLocal(x.at))).size;
+  const pubs = d.publicaciones.filter((x) => x.dia >= inicio && x.dia <= fin);
+  const diasCon = (tipo: 'apertura' | 'cierre') => new Set(pubs.filter((x) => x.tipo === tipo).map((x) => x.dia)).size;
   return {
     semana_id: semana.id,
     metricas: metricasSemana({
@@ -482,6 +612,7 @@ export async function calcularSemana(
       acuerdos: (acu ?? []) as { estado: string; fecha_compromiso: string; cerrado_at: string | null }[],
       planIds,
       dailies: { apertura: diasCon('apertura'), cierre: diasCon('cierre') },
+      feriados: d.feriados,
     }),
   };
 }
@@ -527,8 +658,8 @@ export async function reconstruirDesde(ctx: DbCtx, desde: string): Promise<{ dia
     semanas = 0;
   for (const mesa of (await listMesas(ctx)).filter((m) => m.activa)) {
     const d = await cargarMesa(ctx, mesa, inicioDia(sumarDias(desde, -7)));
-    for (const dia of diasHabiles(desde, ayer)) {
-      await guardarDia(ctx, mesa.id, dia, fotoDeDia(d, dia, true), 'reconstruido');
+    for (const dia of diasHabiles(desde, ayer, d.feriados)) {
+      await guardarReconstruida(ctx, mesa.id, dia, fotoDeDia(d, dia));
       dias += 1;
     }
     for (let s = semanaDe(desde); s.fin <= ayer; s = semanaDe(sumarDias(s.fin, 1))) {
@@ -551,19 +682,7 @@ export async function recalcularDesde(ctx: DbCtx, desde: string): Promise<{ foto
     if (!snaps.length) continue;
     const d = await cargarMesa(ctx, mesa, inicioDia(sumarDias(snaps[0]!.fecha, -7)));
     for (const sn of snaps) {
-      const desdeD = inicioDia(sn.fecha),
-        hastaD = finDia(sn.fecha);
-      const { metricas, por_persona } = metricasDia({
-        dia: sn.fecha,
-        seleccion: new Set(sn.seleccion ?? []),
-        tareas: d.tareas,
-        reprocesos: d.reprocesos,
-        reprogramaciones: d.reprogramaciones,
-        bloqueos: new Set(d.bloqueos.filter((b) => enRango(b.at, desdeD, hastaD)).map((b) => b.requerimiento_id)).size,
-        nombres: d.nombres,
-        avance: new Set(d.avance.filter((a) => a.dia === sn.fecha).map((a) => a.requerimiento_id)),
-        cierres: new Set(d.cierres.filter((c) => c.dia === sn.fecha).map((c) => c.requerimiento_id)),
-      });
+      const { metricas, por_persona } = fotoDeDia(d, sn.fecha, { seleccion: sn.seleccion ?? [] });
       await actualizarMetricasSnapshot(ctx, sn.id, metricas, por_persona);
       fotos += 1;
     }
@@ -634,8 +753,8 @@ export async function evolutivoMes(ctx: DbCtx, mesa: Mesa, mes: string): Promise
   const hoy = hoyLocal();
   if (hoy >= ini && hoy <= finMes) {
     const d = await cargarMesa(ctx, mesa, inicioDia(sumarDias(semanaDe(hoy).inicio, -7)));
-    if (esHabil(hoy) && !dias.some((x) => x.fecha === hoy)) {
-      const f = fotoDeDia(d, hoy, false);
+    if (esHabil(hoy, d.feriados) && !dias.some((x) => x.fecha === hoy)) {
+      const f = fotoDeDia(d, hoy);
       dias.push({
         fecha: hoy,
         metricas: f.metricas,

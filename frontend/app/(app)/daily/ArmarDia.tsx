@@ -2,12 +2,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Cliente, RequerimientoMetricas, Usuario } from '@backio/shared';
-import { coincideBusqueda, lunesDe, sumarDias } from '@backio/shared';
+import { coincideBusqueda, diaLegible, lunesDe, sumarDias } from '@backio/shared';
 import { USUARIOS_CON_INACTIVOS, conNombrePersona } from '@/lib/personas';
 import { api, ApiError } from '@/lib/api';
 import { fecha } from '@/lib/format';
 import { EstadoChip } from '@/components/ui/EstadoChip';
-import { Recomendaciones, ETIQUETA_RAZON, type Sugerencia } from './Recomendaciones';
+import { Recomendaciones, etiquetaRazon, type Sugerencia } from './Recomendaciones';
 
 type R = RequerimientoMetricas;
 type Agrupar = 'persona' | 'cliente' | 'proyecto' | 'fecha' | 'nada';
@@ -53,22 +53,24 @@ function guardarFiltros(f: Filtros) {
 }
 
 /**
- * Armar el día (docs/05): elegir qué se trabaja hoy en la mesa. Reemplaza a la lista plana: buscador por todo, filtros
+ * Armar el día (docs/05): elegir qué se trabaja hoy, o el siguiente día hábil, en la mesa. Reemplaza a la lista plana: buscador por todo, filtros
  * combinables, agrupar por persona, cliente, proyecto o fecha, elegir por grupo y ver en vivo cuánto le toca a cada una.
  * La carga avisa, no bloquea.
  */
 export function ArmarDia({
-  hoy,
+  dia,
+  esHoy,
   mesa,
   mesaNombre,
-  seleccionadasHoy,
+  seleccionadas: yaElegidas,
   yo,
   soloMisCuentas = false,
 }: {
-  hoy: string;
+  dia: string;
+  esHoy: boolean;
   mesa: string;
   mesaNombre: string;
-  seleccionadasHoy: number;
+  seleccionadas: number;
   yo: string | null;
   /** Vista «Mis cuentas»: solo las cuentas de la persona, de cualquier mesa. */
   soloMisCuentas?: boolean;
@@ -98,11 +100,11 @@ export function ArmarDia({
     if (!abierto) return;
     setF(leerFiltros());
     Promise.all([
-      api<{ items: R[] }>(`/requerimientos?activos=1${mesa ? `&mesa=${mesa}` : ''}`),
+      api<{ items: R[] }>(`/requerimientos?activos=1&dia=${dia}${mesa ? `&mesa=${mesa}` : ''}`),
       api<{ items: Cliente[] }>('/clientes?todos=1'),
       api<{ items: { id: string; nombre: string; owner_ejecutiva?: string | null }[] }>('/proyectos').catch(() => ({ items: [] })),
       api<{ items: Usuario[] }>(USUARIOS_CON_INACTIVOS).catch(() => ({ items: [] as Usuario[] })),
-      api<CargaDia>(`/semanas/daily/carga${mesa ? `?mesa=${mesa}` : ''}`).catch(() => null),
+      api<CargaDia>(`/semanas/daily/carga?dia=${dia}${mesa ? `&mesa=${mesa}` : ''}`).catch(() => null),
     ])
       .then(([r, c, p, u, k]) => {
         // Los clientes de prueba no entran a los rituales (migración 34).
@@ -116,7 +118,7 @@ export function ArmarDia({
         setCarga(k);
       })
       .catch((e) => setMsg({ tipo: 'error', texto: e instanceof ApiError ? e.message : 'No se pudieron cargar las tareas' }));
-  }, [abierto, mesa, soloMisCuentas, yo]);
+  }, [abierto, mesa, soloMisCuentas, yo, dia]);
 
   const nc = useCallback((id: string) => clientes.find((c) => c.id === id)?.nombre ?? '', [clientes]);
   const np = useCallback((id: string | null) => (id ? (proyectos.find((p) => p.id === id)?.nombre ?? '') : ''), [proyectos]);
@@ -127,25 +129,33 @@ export function ArmarDia({
     [proyectos, clientes],
   );
 
-  const manana = sumarDias(hoy, 1);
-  const finSemana = sumarDias(lunesDe(hoy), 6);
-  // Lo elegido el último día con selección antes de hoy y que sigue abierto.
+  const manana = sumarDias(dia, 1);
+  const finSemana = sumarDias(lunesDe(dia), 6);
+  // Lo elegido el último día con selección antes de este y que sigue abierto.
   const ultimoDia = useMemo(
     () =>
-      items.reduce<string | null>((m, r) => (r.daily_fecha && r.daily_fecha < hoy && (!m || r.daily_fecha > m) ? r.daily_fecha : m), null),
-    [items, hoy],
+      items.reduce<string | null>((m, r) => (r.daily_fecha && r.daily_fecha < dia && (!m || r.daily_fecha > m) ? r.daily_fecha : m), null),
+    [items, dia],
   );
   const deAyer = useMemo(() => items.filter((r) => r.daily_fecha === ultimoDia), [items, ultimoDia]);
+
+  /** Días de atraso al día que se arma: lo que vence hoy estará atrasado mañana. */
+  const atraso = (r: R) =>
+    esHoy
+      ? r.dias_atraso
+      : r.fecha_entrega && r.fecha_entrega < dia
+        ? Math.round((Date.parse(dia) - Date.parse(r.fecha_entrega)) / 86_400_000)
+        : 0;
 
   /** Grupos de chips: dentro de un grupo suman (o), entre grupos restringen (y). */
   const GRUPOS_CHIPS: { id: string; chips: { id: string; label: string; test: (r: R) => boolean }[] }[] = [
     {
       id: 'urgencia',
       chips: [
-        { id: 'atrasadas', label: 'Atrasadas', test: (r) => r.dias_atraso > 0 },
-        { id: 'hoy', label: 'Vence hoy', test: (r) => r.fecha_entrega === hoy },
-        { id: 'manana', label: 'Vence mañana', test: (r) => r.fecha_entrega === manana },
-        { id: 'semana', label: 'Esta semana', test: (r) => !!r.fecha_entrega && r.fecha_entrega >= hoy && r.fecha_entrega <= finSemana },
+        { id: 'atrasadas', label: 'Atrasadas', test: (r) => atraso(r) > 0 },
+        { id: 'hoy', label: esHoy ? 'Vence hoy' : 'Vence ese día', test: (r) => r.fecha_entrega === dia },
+        { id: 'manana', label: esHoy ? 'Vence mañana' : 'Vence al día siguiente', test: (r) => r.fecha_entrega === manana },
+        { id: 'semana', label: 'Esta semana', test: (r) => !!r.fecha_entrega && r.fecha_entrega >= dia && r.fecha_entrega <= finSemana },
       ],
     },
     {
@@ -159,7 +169,7 @@ export function ArmarDia({
     {
       id: 'marcas',
       chips: [
-        { id: 'elegidas', label: 'Elegidas hoy', test: (r) => r.daily_fecha === hoy },
+        { id: 'elegidas', label: esHoy ? 'Elegidas hoy' : 'Elegidas ese día', test: (r) => r.daily_fecha === dia },
         { id: 'de_ayer', label: 'Quedaron del último daily', test: (r) => r.daily_fecha === ultimoDia },
         { id: 'urgentes', label: 'Urgentes', test: (r) => r.planificacion === 'urgente' },
         { id: 'reprogramadas', label: 'Reprogramadas', test: (r) => r.veces_reprogramado > 0 },
@@ -192,7 +202,7 @@ export function ArmarDia({
   const listadas = enVista ? visibles.filter((r) => enVista.has(r.id)) : visibles;
 
   const orden = (a: R, b: R) =>
-    (b.daily_fecha === hoy ? 1 : 0) - (a.daily_fecha === hoy ? 1 : 0) ||
+    (b.daily_fecha === dia ? 1 : 0) - (a.daily_fecha === dia ? 1 : 0) ||
     (a.fecha_entrega ?? '9999').localeCompare(b.fecha_entrega ?? '9999');
   const grupos = useMemo(() => {
     if (f.agrupar === 'nada') return [{ clave: 'todas', nombre: 'Todas', tareas: [...listadas].sort(orden) }];
@@ -212,9 +222,9 @@ export function ArmarDia({
       else {
         const d = r.fecha_entrega;
         if (!d) poner('5', 'Sin fecha', r);
-        else if (d < hoy) poner('0', 'Atrasadas', r);
-        else if (d === hoy) poner('1', 'Vence hoy', r);
-        else if (d === manana) poner('2', 'Vence mañana', r);
+        else if (d < dia) poner('0', 'Atrasadas', r);
+        else if (d === dia) poner('1', esHoy ? 'Vence hoy' : 'Vence ese día', r);
+        else if (d === manana) poner('2', esHoy ? 'Vence mañana' : 'Vence al día siguiente', r);
         else if (d <= finSemana) poner('3', 'Esta semana', r);
         else poner('4', 'Más adelante', r);
       }
@@ -224,14 +234,14 @@ export function ArmarDia({
       ? lista.sort((a, b) => a.clave.localeCompare(b.clave))
       : lista.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listadas, f.agrupar, hoy]);
+  }, [listadas, f.agrupar, dia]);
 
   /** Horas elegidas por persona: lo de esta mesa más lo que ya tiene elegido en otras. */
   const cargaPersonas = useMemo(() => {
     if (!carga) return [];
     const h = new Map<string, number>(Object.entries(carga.otras_mesas));
     for (const r of items)
-      if (r.daily_fecha === hoy) for (const o of r.owner_agencia) h.set(o, (h.get(o) ?? 0) + (carga.horas[r.id]?.[o] ?? 0));
+      if (r.daily_fecha === dia) for (const o of r.owner_agencia) h.set(o, (h.get(o) ?? 0) + (carga.horas[r.id]?.[o] ?? 0));
     return [...h.entries()]
       .filter(([, x]) => x > 0)
       .map(([id, horas]) => ({
@@ -242,19 +252,20 @@ export function ArmarDia({
         reunion: carga.reuniones?.[id] ?? 0,
       }))
       .sort((a, b) => (b.capacidad ? b.horas / b.capacidad : 0) - (a.capacidad ? a.horas / a.capacidad : 0));
-  }, [carga, items, hoy, npersona]);
+  }, [carga, items, dia, npersona]);
 
-  async function marcar(ids: string[], dia: string | null): Promise<void> {
+  /** Elige las tareas para el día que se arma, o las quita solo de ese día: lo elegido otros días no se toca. */
+  async function marcar(ids: string[], elegir: boolean): Promise<void> {
     if (!ids.length) return;
     setBusy(true);
     setMsg(null);
     try {
       const r = await api<{ guardadas: string[]; errores: { id: string; error: string }[] }>('/requerimientos/daily-seleccion', {
         method: 'POST',
-        json: { ids, fecha: dia },
+        json: { ids, fecha: dia, ...(elegir ? {} : { quitar: true }) },
       });
       const ok = new Set(r.guardadas);
-      setItems((xs) => xs.map((x) => (ok.has(x.id) ? { ...x, daily_fecha: dia } : x)));
+      setItems((xs) => xs.map((x) => (ok.has(x.id) ? { ...x, daily_fecha: elegir ? dia : null } : x)));
       if (r.errores.length) setMsg({ tipo: 'error', texto: `${r.errores.length} no se pudieron marcar: ${r.errores[0]!.error}` });
       router.refresh();
     } catch (e) {
@@ -276,7 +287,7 @@ export function ArmarDia({
     setBusy(false);
   }
 
-  const seleccionadas = items.length ? items.filter((r) => r.daily_fecha === hoy).length : seleccionadasHoy;
+  const seleccionadas = items.length ? items.filter((r) => r.daily_fecha === dia).length : yaElegidas;
   const hayFiltros = !!(f.q || f.cliente || f.proyecto || f.persona || f.ejecutiva || f.chips.length);
   const clientesConTareas = [...new Set(items.map((r) => r.cliente_id))]
     .map((id) => ({ id, nombre: nc(id) }))
@@ -300,7 +311,8 @@ export function ArmarDia({
   return (
     <>
       <button className="btn-secondary" onClick={() => setAbierto(true)}>
-        🎯 Armar el día{seleccionadas ? ` (${seleccionadas})` : ''}
+        🎯 Armar el {esHoy ? 'día' : diaLegible(dia)}
+        {seleccionadas ? ` (${seleccionadas})` : ''}
       </button>
       {abierto && (
         <div className="fixed inset-0 bg-black/40 flex items-stretch justify-center p-2 sm:p-6 z-50" onClick={() => setAbierto(false)}>
@@ -308,7 +320,7 @@ export function ArmarDia({
             <div className="p-4 border-b border-gray-200 space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="font-semibold flex-1 min-w-48">
-                  Armar el día · {fecha(hoy)} · <span className="text-brand-dark">{mesaNombre}</span>
+                  Armar el día · {esHoy ? fecha(dia) : diaLegible(dia, true)} · <span className="text-brand-dark">{mesaNombre}</span>
                   <span className="ml-2 text-sm font-normal text-gray-500">{seleccionadas} elegidas</span>
                 </div>
                 {deAyer.length > 0 && (
@@ -319,7 +331,7 @@ export function ArmarDia({
                     onClick={() =>
                       marcar(
                         deAyer.filter((r) => r.owner_agencia.length).map((r) => r.id),
-                        hoy,
+                        true,
                       )
                     }
                   >
@@ -441,7 +453,7 @@ export function ArmarDia({
                       <button
                         key={p.id}
                         onClick={() => cambiar({ persona: f.persona === p.id ? '' : p.id })}
-                        title={`Horas elegidas para hoy, en todas sus mesas, contra lo que registra en un día de una semana fuerte${p.reunion ? ` (ya sin ${horasTxt(p.reunion)} de reuniones de hoy)` : ''}`}
+                        title={`Horas elegidas para ${esHoy ? 'hoy' : 'ese día'}, en todas sus mesas, contra lo que registra en un día de una semana fuerte${p.reunion ? ` (ya sin ${horasTxt(p.reunion)} de reuniones ${esHoy ? 'de hoy' : 'de ese día'})` : ''}`}
                         className={`rounded-md px-2 py-0.5 tabular-nums ${pasa ? 'bg-red-50 text-red-700 font-semibold' : 'bg-gray-100 text-gray-700'} ${f.persona === p.id ? 'ring-1 ring-brand' : ''}`}
                       >
                         {p.nombre.split(' ')[0]} {horasTxt(p.horas)}
@@ -465,7 +477,8 @@ export function ArmarDia({
               viendo={viendo?.id ?? null}
               onVer={(x) => setViendo(x)}
               onMarcar={marcar}
-              hoy={hoy}
+              dia={dia}
+              esHoy={esHoy}
             />
             {msg && (
               <p className={`px-4 pt-2 text-sm ${msg.tipo === 'ok' ? 'text-green-700' : 'text-red-600'}`} role="status">
@@ -475,7 +488,7 @@ export function ArmarDia({
             <div className="overflow-auto flex-1 min-h-0">
               {grupos.map((g) => {
                 const elegibles = g.tareas.filter((r) => r.owner_agencia.length > 0);
-                const todas = elegibles.length > 0 && elegibles.every((r) => r.daily_fecha === hoy);
+                const todas = elegibles.length > 0 && elegibles.every((r) => r.daily_fecha === dia);
                 return (
                   <section key={g.clave}>
                     {f.agrupar !== 'nada' && (
@@ -490,7 +503,7 @@ export function ArmarDia({
                             onClick={() =>
                               marcar(
                                 elegibles.map((r) => r.id),
-                                todas ? null : hoy,
+                                !todas,
                               )
                             }
                           >
@@ -501,7 +514,7 @@ export function ArmarDia({
                     )}
                     <div className="divide-y divide-gray-100">
                       {g.tareas.map((r) => {
-                        const elegida = r.daily_fecha === hoy;
+                        const elegida = r.daily_fecha === dia;
                         const h = f.agrupar === 'persona' ? carga?.horas[r.id]?.[g.clave] : undefined;
                         return (
                           <div key={r.id} className={`flex items-center gap-3 px-4 py-2 text-sm ${elegida ? 'bg-brand/5' : ''}`}>
@@ -510,7 +523,7 @@ export function ArmarDia({
                               type="checkbox"
                               checked={elegida}
                               disabled={busy || r.owner_agencia.length === 0}
-                              onChange={() => marcar([r.id], elegida ? null : hoy)}
+                              onChange={() => marcar([r.id], !elegida)}
                             />
                             <label htmlFor={`armar-${g.clave}-${r.id}`} className="flex-1 min-w-0 cursor-pointer">
                               <span className="font-medium break-words">{r.titulo_interno}</span>
@@ -545,7 +558,7 @@ export function ArmarDia({
                                   key={x}
                                   className="rounded-full bg-brand/10 text-brand-dark px-2 text-[10px] font-semibold whitespace-nowrap"
                                 >
-                                  {ETIQUETA_RAZON[x]}
+                                  {etiquetaRazon(x, esHoy)}
                                 </span>
                               ))}
                             {r.estado_aprobacion === 'pendiente_cliente' && (
@@ -563,11 +576,9 @@ export function ArmarDia({
                             {h !== undefined && (
                               <span className="text-xs text-gray-500 tabular-nums whitespace-nowrap">~{horasTxt(h)}</span>
                             )}
-                            <span
-                              className={`text-xs whitespace-nowrap tabular-nums ${r.dias_atraso > 0 ? 'text-red-700' : 'text-gray-500'}`}
-                            >
+                            <span className={`text-xs whitespace-nowrap tabular-nums ${atraso(r) > 0 ? 'text-red-700' : 'text-gray-500'}`}>
                               {fecha(r.fecha_entrega)}
-                              {r.dias_atraso > 0 ? ` · ${r.dias_atraso} d` : ''}
+                              {atraso(r) > 0 ? ` · ${atraso(r)} d` : ''}
                             </span>
                           </div>
                         );
@@ -585,8 +596,8 @@ export function ArmarDia({
               )}
             </div>
             <p className="px-4 py-2 text-xs text-gray-500 border-t border-gray-100">
-              Lo elegido sale en «Hoy se trabaja» y en la apertura. Las horas son una estimación con el timesheet: avisan, no bloquean. La
-              selección es del día; mañana empieza vacía.
+              Lo elegido sale en {esHoy ? '«Hoy se trabaja» y en la apertura' : `la apertura del ${diaLegible(dia)}`}. Las horas son una
+              estimación con el timesheet: avisan, no bloquean. La selección es de cada día: elegir para otro no quita lo de este.
             </p>
           </div>
         </div>

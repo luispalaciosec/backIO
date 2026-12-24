@@ -72,6 +72,7 @@ requerimientos.get('/', requireScope('read:backlog'), async (c) => {
     desde: q.desde || undefined,
     hasta: q.hasta || undefined,
     query: q.q || undefined,
+    dia: /^\d{4}-\d{2}-\d{2}$/.test(q.dia ?? '') ? q.dia : undefined,
     mesa: q.ejecutiva ? await alcanceEjecutiva(ctxOf(c), q.ejecutiva) : q.mesa ? await alcanceMesa(ctxOf(c), q.mesa) : undefined,
   });
   return c.json({ items, total: items.length });
@@ -257,22 +258,30 @@ requerimientos.post(
 );
 
 /**
- * Marca o quita varias tareas de «hoy se trabaja» de una vez (armar el día, docs/05). Pasa por las mismas reglas que una
+ * Marca o quita varias tareas del daily de un día, de una vez (armar el día, docs/05). Pasa por las mismas reglas que una
  * por una: una tarea sin responsable no entra. Las que fallan se devuelven con su motivo y las demás quedan guardadas.
  */
 requerimientos.post(
   '/daily-seleccion',
   requireScope('write:requerimientos'),
-  zValidator('json', z.object({ ids: z.array(z.string().uuid()).min(1).max(200), fecha: fecha.nullable() })),
+  zValidator(
+    'json',
+    z.object({ ids: z.array(z.string().uuid()).min(1).max(200), fecha: fecha.nullable(), quitar: z.boolean().optional() }),
+  ),
   async (c) => {
     if (esColaborador(c.get('auth'))) return c.json({ error: 'Elegir las tareas del día es de gestión' }, 403);
     const ctx = ctxOf(c);
-    const { ids, fecha: dia } = c.req.valid('json');
+    const { ids, fecha: dia, quitar } = c.req.valid('json');
     const guardadas: string[] = [];
     const errores: { id: string; error: string }[] = [];
     for (const id of ids) {
       try {
-        await actualizarRequerimiento(ctx, id, { daily_fecha: dia }, { colaborador: false, exigirMotivo: false });
+        await actualizarRequerimiento(
+          ctx,
+          id,
+          { daily_fecha: quitar ? null : dia },
+          { colaborador: false, exigirMotivo: false, ...(quitar && dia ? { quitarDia: dia } : {}) },
+        );
         guardadas.push(id);
       } catch (e) {
         if (!(e instanceof ReglaError)) throw e;

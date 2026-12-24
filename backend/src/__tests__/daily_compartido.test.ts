@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Hono } from 'hono';
 import type { AuthInfo } from '../lib/auth/middleware';
 
@@ -16,6 +16,7 @@ const m = vi.hoisted(() => {
     armar: vi.fn(),
     guardar: vi.fn(),
     notificar: vi.fn(),
+    sumarSemana: vi.fn(),
     clientes: [] as { id: string; activo: boolean; mesa_id: string | null; ejecutiva_id: string | null; nombre: string }[],
     mesas: [] as Record<string, unknown>[],
   };
@@ -26,6 +27,13 @@ vi.mock('../lib/db/evolutivo', async (orig) => ({
   listAgregadosDaily: async () => m.agregados,
 }));
 vi.mock('../lib/db/daily_preparacion', () => ({ listPreparacion: async () => m.prep, guardarPreparacion: m.guardar }));
+vi.mock('../lib/db/daily_programacion', () => ({ getProgramacion: async () => null }));
+vi.mock('../lib/db/feriados', () => ({ leerFeriados: async () => [] }));
+vi.mock('../lib/evolutivo', async (orig) => ({
+  ...(await orig<object>()),
+  fotoDaily: async () => null,
+  sumarCierreSemana: m.sumarSemana,
+}));
 vi.mock('../lib/db/audit', () => ({ audit: m.audit }));
 vi.mock('../lib/db/usuarios', async (orig) => ({
   ...(await orig<object>()),
@@ -210,6 +218,36 @@ describe('publicar sin barreras', () => {
   });
 });
 
+describe('publicar el daily de otro día', () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-13T14:20:00Z') }));
+  afterEach(() => vi.useRealTimers());
+  it('el cierre de ayer guarda en la auditoría el día que cierra, aunque hoy ya haya otro cierre', async () => {
+    m.publicaciones = [{ ...publicada({ message_id: 3, ids: [] }), accion: 'publicar_daily_cierre' }];
+    m.publicar.mockResolvedValue({ id: 5, url: 'https://bc/5' });
+    expect((await post('publicar', { tipo: 'cierre', dia: '2027-01-12' })).status).toBe(200);
+    expect(m.audit.mock.calls[0]![1]).toMatchObject({ accion: 'publicar_daily_cierre', detalle: { fecha: '2027-01-12' } });
+    expect(m.sumarSemana).toHaveBeenCalledWith(expect.anything(), 'm1', '2027-01-12');
+  });
+  it('si el cierre de ayer ya salió esta mañana, no se repite', async () => {
+    m.publicaciones = [{ ...publicada({ message_id: 3, fecha: '2027-01-12' }), accion: 'publicar_daily_cierre' }];
+    m.publicar.mockResolvedValue({ id: 5, url: 'https://bc/5' });
+    expect((await post('publicar', { tipo: 'cierre', dia: '2027-01-12' })).status).toBe(409);
+    expect((await post('publicar', { tipo: 'cierre' })).status).toBe(200);
+  });
+  it('la apertura de mañana se puede ver, no publicar', async () => {
+    m.publicar.mockResolvedValue({ id: 5, url: 'https://bc/5' });
+    expect((await post('vista-previa', { dia: '2027-01-14' })).status).toBe(200);
+    const r = await post('publicar', { dia: '2027-01-14' });
+    expect(r.status).toBe(422);
+    expect(((await r.json()) as { error: string }).error).toContain('jueves 14/01');
+    expect(m.publicar).not.toHaveBeenCalled();
+  });
+  it('un día fuera de rango se rechaza con el motivo', async () => {
+    expect((await post('vista-previa', { dia: '2027-01-20' })).status).toBe(422);
+    expect((await post('publicar', { tipo: 'cierre', dia: '2027-01-08' })).status).toBe(422);
+  });
+});
+
 describe('Agregar a la apertura', () => {
   it('comenta en el mismo mensaje con lo nuevo y no crea otro', async () => {
     m.publicaciones = [publicada({ message_id: 77, ids: ['a'], notas: [] })];
@@ -229,7 +267,9 @@ describe('Agregar a la apertura', () => {
     m.publicaciones = [publicada({ message_id: 77, ids: ['a'], notas: [] })];
     expect((await post('publicar', { agregar: true })).status).toBe(422);
     m.armar.mockImplementation(async () => mensaje({ hoy: [item('a'), item('b')] }));
-    m.agregados = [{ accion: 'agregar_daily_apertura', created_at: '', usuario_id: 'grace', detalle: { ids: ['b'], notas: [] } }];
+    m.agregados = [
+      { accion: 'agregar_daily_apertura', created_at: new Date().toISOString(), usuario_id: 'grace', detalle: { ids: ['b'], notas: [] } },
+    ];
     expect((await post('publicar', { agregar: true })).status).toBe(422);
     expect(m.comentar).not.toHaveBeenCalled();
   });
@@ -270,6 +310,8 @@ describe('preparación', () => {
 });
 
 describe('recordatorio del daily', () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-13T16:30:00Z') }));
+  afterEach(() => vi.useRealTimers());
   const omega = { id: 'm1', nombre: 'Mesa Omega', activa: true, lider_id: 'julio', basecamp_board_daily_id: 8 };
   it('va a las ejecutivas de la mesa y a su líder', () => {
     expect(

@@ -6,11 +6,13 @@
  */
 import { BasecampClient } from '../basecamp/client';
 import type { ActualizarRequerimientoInput, MotivoReprogramacion, Requerimiento } from '@backio/shared';
-import { CAMPOS_COLABORADOR } from '@backio/shared';
+import { CAMPOS_COLABORADOR, fechaDMA, hoyLocal, siguienteHabil } from '@backio/shared';
 import type { DbCtx } from '../db/client';
 import { audit, getRequerimiento, updateRequerimiento } from '../db';
 import { completarUltimaReprogramacion } from '../db/historial';
 import { marcarDueOnVisto } from '../db/requerimientos';
+import { agregarSeleccion, conSeleccion, quitarSeleccion } from '../db/daily_seleccion';
+import { leerFeriados } from '../db/feriados';
 import { cerrarReproceso, registrarReproceso } from '../cumplimiento';
 import { archivarTodo, pushDueDate, pushResponsables } from '../basecamp/write';
 import { log } from '../logger';
@@ -30,6 +32,8 @@ export interface OpcionesActualizar {
   colaborador: boolean;
   /** Exigir motivo al cambiar la fecha de entrega (la UI y el MCP lo exigen; la API REST puede omitirlo). */
   exigirMotivo: boolean;
+  /** De qué día se quita la tarea cuando `daily_fecha` llega en null. Por defecto, hoy. */
+  quitarDia?: string;
   /** Datos extra para la auditoría (p. ej. plan_id del MCP). */
   auditoriaExtra?: Record<string, unknown>;
 }
@@ -76,6 +80,13 @@ export function validarActualizacion(
     throw new ReglaError('Para cambiar la fecha de entrega indica el motivo de la reprogramación.', 422);
 }
 
+/** Se elige (o se quita) para hoy o para el siguiente día hábil: lo pasado no se cambia y más adelante no se planifica aquí. */
+async function validarDiaDeSeleccion(ctx: DbCtx, dia: string, hoy: string): Promise<void> {
+  const siguiente = siguienteHabil(hoy, await leerFeriados(ctx.tenantId));
+  if (dia !== hoy && dia !== siguiente)
+    throw new ReglaError(`En el daily solo se puede elegir para hoy o para el siguiente día hábil (${fechaDMA(siguiente)}).`, 422);
+}
+
 export async function actualizarRequerimiento(
   ctx: DbCtx,
   id: string,
@@ -85,6 +96,10 @@ export async function actualizarRequerimiento(
   const previo = await getRequerimiento(ctx, id);
   if (!previo) throw new ReglaError('No encontrado', 404);
   validarActualizacion(ctx, previo, patch, opts);
+  const { daily_fecha, ...resto } = patch;
+  const hoy = hoyLocal();
+  const diaDaily = daily_fecha === undefined ? null : (daily_fecha ?? opts.quitarDia ?? hoy);
+  if (diaDaily) await validarDiaDeSeleccion(ctx, diaDaily, hoy);
 
   const reprogramado = esReprogramacion(previo, patch);
   const rechazo = patch.estado_aprobacion === 'rechazado' && previo.estado_aprobacion !== 'rechazado';
@@ -107,8 +122,12 @@ export async function actualizarRequerimiento(
     previo.basecamp_todo_id && (fechaNueva || rechazo || reapertura || cancelacion || reactivacion || responsables)
       ? await BasecampClient.forActor(ctx)
       : undefined;
-  const { motivo_reprogramacion, observacion_reprogramacion, ...cambios } = patch;
-  const r = await updateRequerimiento(ctx, id, cambios);
+  const { motivo_reprogramacion, observacion_reprogramacion, ...cambios } = resto;
+  // Elegir para el daily no toca la tarea: si es lo único que llega, no hay fila que actualizar.
+  const guardada = Object.keys(cambios).length || !diaDaily ? await updateRequerimiento(ctx, id, cambios) : previo;
+  if (diaDaily) await (daily_fecha ? agregarSeleccion : quitarSeleccion)(ctx, [id], diaDaily);
+  // La respuesta lleva la selección vista desde hoy, no la columna anterior.
+  const r = { ...guardada, daily_fecha: diaDaily ? ((await conSeleccion(ctx, [guardada]))[0]?.daily_fecha ?? null) : previo.daily_fecha };
   if (reprogramado)
     await completarUltimaReprogramacion(ctx, id, {
       motivo: (motivo_reprogramacion as MotivoReprogramacion | null | undefined) ?? null,
@@ -125,11 +144,17 @@ export async function actualizarRequerimiento(
   if (patch.estado_operativo === 'completado' && previo.estado_operativo !== 'completado')
     await cerrarReproceso(ctx, id).catch((e) => log.error('[requerimientos] cerrar reproceso', id, e));
 
+  // La auditoría dice qué día se eligió o se quitó (la lee el evolutivo y la actividad de la tarea).
+  const enAuditoria = !diaDaily ? {} : daily_fecha ? { daily_fecha } : { daily_fecha: null, daily_quita: diaDaily };
   await audit(ctx, {
     accion: reprogramado ? 'reprogramar' : 'actualizar',
     entidad: 'requerimiento',
     entidad_id: id,
-    detalle: { ...(reprogramado ? { de: previo.fecha_entrega, a: patch.fecha_entrega, ...patch } : cambios), ...opts.auditoriaExtra },
+    detalle: {
+      ...(reprogramado ? { de: previo.fecha_entrega, a: patch.fecha_entrega, ...patch } : cambios),
+      ...enAuditoria,
+      ...opts.auditoriaExtra,
+    },
   });
 
   // El cliente decidió sobre algo que esperaba su respuesta: aviso a los responsables (campana y push, docs/24).

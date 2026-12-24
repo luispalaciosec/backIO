@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import type { RequerimientoMetricas } from '@backio/shared';
+import { diaLegible } from '@backio/shared';
 import { api, ApiError } from '@/lib/api';
 import { useIA } from '@/lib/useIA';
 
@@ -15,7 +16,7 @@ export type Razon =
   | 'urgente'
   | 'cliente_rojo'
   | 'cliente_amarillo';
-export const ETIQUETA_RAZON: Record<Razon, string> = {
+const ETIQUETA_RAZON: Record<Razon, string> = {
   ya_elegida: 'Ya elegida',
   vence_hoy: 'Vence hoy',
   vence_manana: 'Vence mañana',
@@ -27,6 +28,9 @@ export const ETIQUETA_RAZON: Record<Razon, string> = {
   cliente_rojo: 'Cliente en rojo',
   cliente_amarillo: 'Cliente en amarillo',
 };
+/** «Vence hoy» solo es cierto cuando se arma el día de hoy. */
+export const etiquetaRazon = (r: Razon, esHoy: boolean) =>
+  esHoy ? ETIQUETA_RAZON[r] : r === 'vence_hoy' ? 'Vence ese día' : r === 'vence_manana' ? 'Vence al día siguiente' : ETIQUETA_RAZON[r];
 export interface Sugerencia {
   id: string;
   titulo: string;
@@ -69,7 +73,8 @@ export function Recomendaciones({
   viendo,
   onVer,
   onMarcar,
-  hoy,
+  dia,
+  esHoy,
 }: {
   mesa: string;
   soloMiasInicial?: boolean;
@@ -81,8 +86,10 @@ export function Recomendaciones({
   ocupado: boolean;
   viendo: string | null;
   onVer: (e: Sugerencia | null) => void;
-  onMarcar: (ids: string[], dia: string | null) => Promise<void>;
-  hoy: string;
+  /** Elige las tareas para el día que se arma, o las quita de ese día. */
+  onMarcar: (ids: string[], elegir: boolean) => Promise<void>;
+  dia: string;
+  esHoy: boolean;
 }) {
   const ia = useIA();
   const [abierto, setAbierto] = useState(true);
@@ -100,25 +107,26 @@ export function Recomendaciones({
       const q = new URLSearchParams();
       if (mesa) q.set('mesa', mesa);
       if (soloMias) q.set('solo_mias', '1');
+      if (!esHoy) q.set('dia', dia);
       setD(await api<Datos>(`/semanas/daily/escenarios?${q}`));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'No se pudieron calcular las recomendaciones');
     }
-  }, [mesa, soloMias]);
+  }, [mesa, soloMias, dia, esHoy]);
   useEffect(() => {
     void cargar();
   }, [cargar]);
 
   async function aplicar(e: Sugerencia) {
     const ids = e.tareas.filter((t) => !t.razones.includes('ya_elegida')).map((t) => t.id);
-    await onMarcar(ids, hoy);
+    await onMarcar(ids, true);
     setAplicado({ titulo: e.titulo, ids });
     onVer(null);
     await cargar();
   }
   async function deshacer() {
     if (!aplicado) return;
-    await onMarcar(aplicado.ids, null);
+    await onMarcar(aplicado.ids, false);
     setAplicado(null);
     await cargar();
   }
@@ -126,7 +134,7 @@ export function Recomendaciones({
     setExplicando(true);
     try {
       setExplicacion(
-        (await api<{ texto: string }>('/ia/daily-escenario', { method: 'POST', json: { mesa_id: mesa || null, solo_mias: soloMias } }))
+        (await api<{ texto: string }>('/ia/daily-escenario', { method: 'POST', json: { mesa_id: mesa || null, solo_mias: soloMias, dia } }))
           .texto,
       );
     } catch (e) {
@@ -154,7 +162,7 @@ export function Recomendaciones({
     <section className="border-b border-gray-200 bg-gray-50/60">
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
         <button className="text-sm font-semibold" aria-expanded={abierto} onClick={() => setAbierto((x) => !x)}>
-          {abierto ? '▾' : '▸'} Recomendaciones para hoy
+          {abierto ? '▾' : '▸'} Recomendaciones para {esHoy ? 'hoy' : `el ${diaLegible(dia)}`}
         </button>
         <div className="flex flex-wrap items-center gap-3 text-xs">
           {tieneCuentas && yo && (
@@ -207,7 +215,7 @@ export function Recomendaciones({
                         </li>
                         {i.vencen_hoy > 0 && (
                           <li>
-                            Cubre {i.vencen_hoy_cubiertas} de {i.vencen_hoy} que vencen hoy
+                            Cubre {i.vencen_hoy_cubiertas} de {i.vencen_hoy} que vencen {esHoy ? 'hoy' : 'ese día'}
                           </li>
                         )}
                         {i.atraso_antes > 0 && (

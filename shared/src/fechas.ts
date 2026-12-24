@@ -29,6 +29,31 @@ export function sumarDias(dia: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** ¿Se trabaja ese día? De lunes a viernes, menos los feriados (Admin → Feriados). */
+export function esHabil(dia: string, feriados: readonly string[] = []): boolean {
+  const d = new Date(`${dia}T12:00:00Z`).getUTCDay();
+  return d !== 0 && d !== 6 && !feriados.includes(dia);
+}
+
+/** El día hábil que sigue a `dia`. */
+export function siguienteHabil(dia: string, feriados: readonly string[] = []): string {
+  let d = sumarDias(dia, 1);
+  while (!esHabil(d, feriados)) d = sumarDias(d, 1);
+  return d;
+}
+
+/** El día hábil anterior a `dia`. */
+export function anteriorHabil(dia: string, feriados: readonly string[] = []): string {
+  let d = sumarDias(dia, -1);
+  while (!esHabil(d, feriados)) d = sumarDias(d, -1);
+  return d;
+}
+
+/** En qué día hábil cuenta lo que pasó en `dia`: el mismo o, si no fue hábil, el siguiente que sí. */
+export function diaQueCuenta(dia: string, feriados: readonly string[] = []): string {
+  return esHabil(dia, feriados) ? dia : siguienteHabil(dia, feriados);
+}
+
 /** Lunes de la semana de una fecha YYYY-MM-DD. */
 export function lunesDe(dia: string): string {
   const dow = (new Date(`${dia}T12:00:00Z`).getUTCDay() + 6) % 7;
@@ -56,6 +81,14 @@ export function horaLocal(iso: string): string {
 export function fechaDMA(iso: string): string {
   const [a, m, d] = iso.slice(0, 10).split('-');
   return `${d}/${m}/${a}`;
+}
+
+const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
+/** '2026-12-23' → 'miércoles 23' o, con el mes, 'miércoles 23/12'. */
+export function diaLegible(dia: string, conMes = false): string {
+  const d = `${DIAS_SEMANA[new Date(`${dia}T12:00:00Z`).getUTCDay()]} ${Number(dia.slice(8, 10))}`;
+  return conMes ? `${d}/${dia.slice(5, 7)}` : d;
 }
 
 /** '2026-10' → 'octubre 2026'. */

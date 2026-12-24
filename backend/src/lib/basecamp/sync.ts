@@ -174,7 +174,7 @@ export async function applyBasecampUpdate(ctx: DbCtx, safe: BasecampSyncPayload)
   if (safe.eliminado === true) {
     if (req.estado_operativo === 'cancelado' || req.estado_operativo === 'completado')
       return { aplicado: false, requerimiento_id: req.id, motivo: 'ya cerrado' };
-    await updateRequerimiento(tenantCtx0, req.id, { estado_operativo: 'cancelado', daily_fecha: null });
+    await updateRequerimiento(tenantCtx0, req.id, { estado_operativo: 'cancelado' });
     await audit(tenantCtx0, {
       accion: 'basecamp_eliminado',
       entidad: 'requerimiento',

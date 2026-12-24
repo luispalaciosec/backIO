@@ -34,6 +34,8 @@ export async function avisarPublicacion(
   ctx: DbCtx,
   mesa: Pick<Mesa, 'id' | 'nombre'> & { lider_id?: string | null },
   que: 'apertura' | 'cierre' | 'plan_operativo' | 'acta' | 'acumulado',
+  /** Solo si no es el de hoy: «martes 22». */
+  dia?: string,
 ): Promise<void> {
   try {
     const equipo = (await equipoDeMesa(ctx, mesa)).filter((u) => u !== ctx.usuarioId);
@@ -50,7 +52,7 @@ export async function avisarPublicacion(
       ctx,
       {
         tipo: esDaily ? 'daily_publicado' : 'weekly_publicado',
-        titulo: `${nombre} ${esDaily ? 'del daily' : 'del weekly'} de ${mesa.nombre} está publicad${que === 'apertura' || que === 'acta' ? 'a' : 'o'}`,
+        titulo: `${nombre} ${esDaily ? 'del daily' : 'del weekly'}${dia ? ` del ${dia}` : ''} de ${mesa.nombre} está publicad${que === 'apertura' || que === 'acta' ? 'a' : 'o'}`,
         cuerpo: 'Revísalo en Basecamp.',
         ruta: esDaily ? `/daily?mesa=${mesa.id}` : `/weekly?mesa=${mesa.id}`,
       },

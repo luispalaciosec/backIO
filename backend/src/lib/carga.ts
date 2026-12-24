@@ -340,12 +340,12 @@ export async function cargaDelDia(
 ): Promise<CargaDia> {
   const lunes = lunesDe(hoy);
   const [activos, usuarios, horas, tipos, prueba, deLaMesa, reuniones] = await Promise.all([
-    listBacklog(ctx, { solo_activos: true }),
+    listBacklog(ctx, { solo_activos: true, dia: hoy }),
     listUsuarios(ctx),
     listHorasConTarea(ctx, sumarDias(lunes, -7 * SEMANAS_RITMO)),
     listTiposPieza(ctx, true),
     idsClientesDePrueba(ctx),
-    mesa ? listBacklog(ctx, { solo_activos: true, mesa }) : Promise.resolve(null),
+    mesa ? listBacklog(ctx, { solo_activos: true, mesa, dia: hoy }) : Promise.resolve(null),
     listReunionesEntre(ctx, hoy, hoy),
   ]);
   const reales = activos.filter((r) => !prueba.has(r.cliente_id));

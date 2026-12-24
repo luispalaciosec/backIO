@@ -26,6 +26,7 @@ interface MetricasDia {
   reprogramaciones_24h: number;
   bloqueos_nuevos: number;
   vencidas_abiertas: number;
+  cerradas_tras_cierre?: number;
 }
 interface PersonaDia {
   usuario_id: string;
@@ -174,8 +175,8 @@ function EvolutivoVista() {
           <div className="text-sm text-gray-500">
             <ComoSeCalcula>
               <p>
-                Cómo le fue a la mesa día a día (daily) y semana a semana (weekly). Cada día hábil queda una foto a las 19:30 o al publicar
-                el cierre.
+                Cómo le fue a la mesa día a día (daily) y semana a semana (weekly). Cada día hábil se mide completo, de 00:00 a 24:00: la
+                foto queda lista pasada la medianoche e incluye lo que se terminó después de publicar el cierre.
               </p>
               <p>
                 Los días marcados «reconstruido» se rehicieron desde la auditoría: la selección del daily es exacta desde el 21/09; lo
@@ -421,6 +422,9 @@ function FilaDia({ x, abierto, onToggle }: { x: Dia; abierto: boolean; onToggle:
           <span>
             {m.cerradas_planificadas}/{m.para_hoy ?? m.planificadas}
             {m.en_curso ? <span className="block text-[11px] text-gray-500">+{m.en_curso} en curso</span> : null}
+            {m.cerradas_tras_cierre ? (
+              <span className="block text-[11px] text-gray-500">incluye {m.cerradas_tras_cierre} después del cierre</span>
+            ) : null}
           </span>
         </td>
         <td className={`td text-center tabular-nums font-semibold ta-lado ${tonoFinal}`}>

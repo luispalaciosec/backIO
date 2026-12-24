@@ -1,0 +1,68 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`apertura de hoy: mismo título y mismo cuerpo 1`] = `
+"🟢APERTURA DE MESA - 12/01/2027 - MESA
+<p><strong>RESPONSABLE:</strong> Ana · <strong>Hora:</strong> 18H05</p>
+<p>📌 <strong>Notas clave del día</strong></p>
+<ul><li>Una nota</li></ul>
+<div><br></div>
+<p>🎯 <strong>Hoy se trabaja</strong></p>
+<p><em>Por persona</em></p>
+<ul><li><strong>👤 Ana</strong> · 1 tarea<ul><li><strong>Cliente A</strong><ul><li><a href="https://bc/a">Tarea a</a> · 12/01/2027</li></ul></li></ul></li><li><strong>👤 Beto</strong> · 1 tarea<ul><li><strong>Cliente A</strong><ul><li><a href="https://bc/a">Tarea a</a> · 12/01/2027</li></ul></li></ul></li></ul>
+<p><em>Por tarea</em></p>
+<ul><li><strong>Cliente A</strong> · <a href="https://bc/a">Tarea a</a> · Ana, Beto · 12/01/2027</li></ul>
+<div><br></div>
+<p>⏰ <strong>Vence hoy o mañana sin iniciar</strong></p>
+<ul><li><strong>Cliente A</strong> · Cuenta: Caro<ul><li><a href="https://bc/b">Tarea b</a> · Ana, Beto · 12/01/2027</li></ul></li></ul>
+<div><br></div>
+<p>⏳ <strong>Atrasado sin iniciar (1)</strong></p>
+<ul><li><strong>Cliente A</strong><ul><li><a href="https://bc/c">Tarea c</a> · Ana, Beto · 12/01/2027 <span style="color:#c0392b">(3 d de atraso)</span></li></ul></li></ul>
+<div><br></div>
+<p>⛔ <strong>Bloqueos nuevos</strong></p>
+<p><em>Nada.</em></p>
+<div><br></div>
+<p>📅 <strong>Fechas cambiadas</strong></p>
+<ul><li><strong>Cliente A</strong> · <a href="https://bc/d">Tarea d</a> · Ana, Beto · 8/01/2027 → <strong>12/01/2027</strong> · Motivo: Insumos</li></ul>
+<p style="color:#888;font-size:12px">Generado por BackIO</p>"
+`;
+
+exports[`cierre de hoy: mismo título y mismo cuerpo 1`] = `
+"🔴CIERRE DE MESA - 12/01/2027 - MESA
+<p><strong>RESPONSABLE:</strong> Ana · <strong>Hora:</strong> 18H05</p>
+<p>📌 <strong>Notas clave del día</strong></p>
+<ul><li>Una nota</li></ul>
+<div><br></div>
+<p>📊 <strong>Métricas del día</strong></p>
+<ul><li>Cumplimiento de lo que se entregaba hoy: <strong>1 de 2 · <span style="color:#c0392b">50%</span></strong></li><li>En curso (se entregan otro día): <strong>1 · 1 con avance hoy</strong></li><li>Cerradas fuera del daily: <strong>1</strong></li><li>Total cerradas hoy: <strong>2</strong></li><li>Entraron hoy fuera de planificación: <strong>2 de 2 nuevas (1 urgente)</strong></li><li>Reprocesos abiertos hoy: <strong>0</strong></li><li>Reprogramaciones (24 h): <strong>1</strong></li><li>Bloqueos nuevos: <strong>0</strong></li><li>Vencidas que siguen abiertas: <strong>4</strong></li></ul><p><em>Por persona · cerradas / para entregar hoy</em></p><ul><li>Ana: <strong>1 / 2</strong> · 50% · 1 en curso (1 con avance hoy) · +1 fuera del daily</li></ul>
+<div><br></div>
+<p>✅ <strong>Completado hoy</strong></p>
+<p><em>Por persona</em></p>
+<ul><li><strong>👤 Ana</strong> · 1 tarea<ul><li><strong>Cliente A</strong><ul><li><a href="https://bc/e">Tarea e</a> · 12/01/2027</li></ul></li></ul></li><li><strong>👤 Beto</strong> · 1 tarea<ul><li><strong>Cliente A</strong><ul><li><a href="https://bc/e">Tarea e</a> · 12/01/2027</li></ul></li></ul></li></ul>
+<p><em>Por tarea</em></p>
+<ul><li><strong>Cliente A</strong> · <a href="https://bc/e">Tarea e</a> · Ana, Beto · 12/01/2027</li></ul>
+<div><br></div>
+<p>➕ <strong>Completadas fuera del daily</strong></p>
+<p><em>Por persona</em></p>
+<ul><li><strong>👤 Ana</strong> · 1 tarea<ul><li><strong>Cliente A</strong><ul><li><a href="https://bc/f">Tarea f</a> · 12/01/2027</li></ul></li></ul></li><li><strong>👤 Beto</strong> · 1 tarea<ul><li><strong>Cliente A</strong><ul><li><a href="https://bc/f">Tarea f</a> · 12/01/2027</li></ul></li></ul></li></ul>
+<p><em>Por tarea</em></p>
+<ul><li><strong>Cliente A</strong> · <a href="https://bc/f">Tarea f</a> · Ana, Beto · 12/01/2027</li></ul>
+<div><br></div>
+<p>🎯 <strong>Quedó abierto de lo de hoy</strong></p>
+<p><em>Por persona</em></p>
+<ul><li><strong>👤 Ana</strong> · 1 tarea<ul><li><strong>Cliente A</strong><ul><li><a href="https://bc/a">Tarea a</a> · 12/01/2027</li></ul></li></ul></li><li><strong>👤 Beto</strong> · 1 tarea<ul><li><strong>Cliente A</strong><ul><li><a href="https://bc/a">Tarea a</a> · 12/01/2027</li></ul></li></ul></li></ul>
+<p><em>Por tarea</em></p>
+<ul><li><strong>Cliente A</strong> · <a href="https://bc/a">Tarea a</a> · Ana, Beto · 12/01/2027</li></ul>
+<div><br></div>
+<p>⏰ <strong>Vence hoy o mañana sin iniciar</strong></p>
+<ul><li><strong>Cliente A</strong> · Cuenta: Caro<ul><li><a href="https://bc/b">Tarea b</a> · Ana, Beto · 12/01/2027</li></ul></li></ul>
+<div><br></div>
+<p>⏳ <strong>Atrasado sin iniciar (1)</strong></p>
+<ul><li><strong>Cliente A</strong><ul><li><a href="https://bc/c">Tarea c</a> · Ana, Beto · 12/01/2027 <span style="color:#c0392b">(3 d de atraso)</span></li></ul></li></ul>
+<div><br></div>
+<p>⛔ <strong>Bloqueos nuevos</strong></p>
+<p><em>Nada.</em></p>
+<div><br></div>
+<p>📅 <strong>Fechas cambiadas</strong></p>
+<ul><li><strong>Cliente A</strong> · <a href="https://bc/d">Tarea d</a> · Ana, Beto · 8/01/2027 → <strong>12/01/2027</strong> · Motivo: Insumos</li></ul>
+<p style="color:#888;font-size:12px">Generado por BackIO</p>"
+`;

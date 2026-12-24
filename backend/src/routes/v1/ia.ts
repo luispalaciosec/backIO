@@ -13,21 +13,30 @@ import { redactarRecordatorio } from '../../lib/ia/recordatorio';
 import { generarInformeMensual } from '../../lib/ia/informe';
 import { informeCanal, gruposInforme } from '../../lib/informe_canal';
 import { hoyLocal } from '@backio/shared';
+import { leerFeriados } from '../../lib/db/feriados';
+import { validarDia } from '../../lib/rituals/publicar_daily';
 import { listInformesMensuales } from '../../lib/db/semanas';
 
 /** Capa de IA: redacta, nunca publica. Todo lo que sale de aquí lo revisa y publica una persona. */
 export const ia = new Hono();
 
+const DIA = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha no válida');
+
 /** Explica en dos frases por qué se recomienda el escenario de hoy. Las reglas ya decidieron: la IA solo lo dice. */
 ia.post(
   '/daily-escenario',
   requireScope('write:actas'),
-  zValidator('json', z.object({ mesa_id: z.string().uuid().nullable().optional(), solo_mias: z.boolean().optional() })),
+  zValidator(
+    'json',
+    z.object({ mesa_id: z.string().uuid().nullable().optional(), solo_mias: z.boolean().optional(), dia: DIA.optional() }),
+  ),
   async (c) => {
     if (!iaDisponible()) return c.json({ error: 'La capa de IA no está configurada' }, 503);
     const ctx = ctxOf(c);
     const b = c.req.valid('json');
-    return c.json({ texto: await explicarEscenario(ctx, b.mesa_id ?? undefined, b.solo_mias ? (ctx.usuarioId ?? undefined) : undefined) });
+    return c.json({
+      texto: await explicarEscenario(ctx, b.mesa_id ?? undefined, b.solo_mias ? (ctx.usuarioId ?? undefined) : undefined, b.dia),
+    });
   },
 );
 
@@ -38,16 +47,24 @@ ia.post(
   requireScope('write:actas'),
   zValidator(
     'json',
-    z.object({ mesa_id: z.string().uuid(), tipo: z.enum(['apertura', 'cierre']), notas: z.array(z.string()).default([]) }),
+    z.object({
+      mesa_id: z.string().uuid(),
+      tipo: z.enum(['apertura', 'cierre']),
+      notas: z.array(z.string()).default([]),
+      dia: DIA.optional(),
+    }),
   ),
   async (c) => {
     const ctx = ctxOf(c);
     const b = c.req.valid('json');
     const mesa = await getMesa(ctx, b.mesa_id);
     if (!mesa) return c.json({ error: 'Mesa no encontrada' }, 404);
+    const dia = b.dia ?? hoyLocal();
+    const motivo = validarDia(b.tipo, dia, hoyLocal(), await leerFeriados(ctx.tenantId));
+    if (motivo) return c.json({ error: motivo }, 422);
     let m;
     try {
-      m = await armarDailyMensaje(ctx, mesa, b.tipo, b.notas, c.get('auth').nombre);
+      m = await armarDailyMensaje(ctx, mesa, b.tipo, b.notas, c.get('auth').nombre, dia);
     } catch (err) {
       if (err instanceof DailySinResponsable) return c.json({ error: err.message, tareas: err.tareas }, 422);
       throw err;

@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { hoyLocal, sumarDias, type MotivoReprogramacion } from '@backio/shared';
+import { diaLegible, hoyLocal, sumarDias, type MotivoReprogramacion } from '@backio/shared';
 import { api, ApiError } from '@/lib/api';
 import { fecha } from '@/lib/format';
 import { MotivoReprogramacionModal } from '@/components/backlog/MotivoReprogramacion';
@@ -16,21 +16,33 @@ export interface PendienteCierre {
 }
 
 /**
- * En la vista previa del cierre: lo elegido que vencía hoy y no se cerró. Si salió otra prioridad, se le da nueva fecha
+ * En la vista previa del cierre: lo elegido que vencía ese día y no se cerró. Si salió otra prioridad, se le da nueva fecha
  * con motivo ahí mismo (pedido del 27/11); queda como reprogramación y el mensaje del cierre se vuelve a armar.
  */
-export function PendientesCierre({ pendientes, onCambio }: { pendientes: PendienteCierre[]; onCambio: () => Promise<void> }) {
+export function PendientesCierre({
+  pendientes,
+  dia,
+  onCambio,
+}: {
+  pendientes: PendienteCierre[];
+  /** Día que se cierra. */
+  dia: string;
+  onCambio: () => Promise<void>;
+}) {
+  const hoy = hoyLocal();
+  // Al cerrar un día anterior, lo que quedó puede pasar para hoy.
+  const primera = dia < hoy ? hoy : sumarDias(hoy, 1);
+  const vencian = dia < hoy ? `Vencían el ${diaLegible(dia)}` : 'Vencían hoy';
   const [abierta, setAbierta] = useState<string | null>(null);
-  const [nueva, setNueva] = useState(sumarDias(hoyLocal(), 1));
+  const [nueva, setNueva] = useState(primera);
   const [motivo, setMotivo] = useState<PendienteCierre | null>(null);
   const [error, setError] = useState<string | null>(null);
   if (!pendientes.length) return null;
-  const manana = sumarDias(hoyLocal(), 1);
   return (
-    <section className="px-5 py-3 border-b border-gray-200 text-sm space-y-2" aria-label="Vencían hoy y no se cerraron">
+    <section className="px-5 py-3 border-b border-gray-200 text-sm space-y-2" aria-label={`${vencian} y no se cerraron`}>
       <div>
         <div className="font-medium">
-          Vencían hoy y no se cerraron <span className="text-gray-500 tabular-nums">({pendientes.length})</span>
+          {vencian} y no se cerraron <span className="text-gray-500 tabular-nums">({pendientes.length})</span>
         </div>
         <p className="text-xs text-gray-500">
           Si salió otra prioridad, dales nueva fecha con su motivo antes de publicar. Lo que se entrega otro día ya va como «en curso».
@@ -56,11 +68,16 @@ export function PendientesCierre({ pendientes, onCambio }: { pendientes: Pendien
                   id={`nueva-${p.id}`}
                   type="date"
                   className="input py-1 text-xs w-auto"
-                  min={manana}
+                  min={primera}
                   value={nueva}
                   onChange={(e) => setNueva(e.target.value)}
                 />
-                <button type="button" className="btn-primary text-xs py-1" disabled={!nueva || nueva < manana} onClick={() => setMotivo(p)}>
+                <button
+                  type="button"
+                  className="btn-primary text-xs py-1"
+                  disabled={!nueva || nueva < primera}
+                  onClick={() => setMotivo(p)}
+                >
                   Continuar
                 </button>
                 <button type="button" className="btn-ghost text-xs py-1" onClick={() => setAbierta(null)}>
@@ -73,7 +90,7 @@ export function PendientesCierre({ pendientes, onCambio }: { pendientes: Pendien
                 className="btn-secondary text-xs py-1"
                 onClick={() => {
                   setAbierta(p.id);
-                  setNueva(manana);
+                  setNueva(primera);
                   setError(null);
                 }}
               >

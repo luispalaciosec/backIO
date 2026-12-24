@@ -1,4 +1,6 @@
+import { hoyLocal, sumarDias } from '@backio/shared';
 import { serviceClient, throwIf, DbError, type DbCtx } from './client';
+import { conSeleccion } from './daily_seleccion';
 import { paginar } from './paginar';
 
 // Lo que tiene a su nombre una persona que se va. Lo lee un admin (su sesión ve todo el tenant por RLS).
@@ -16,10 +18,10 @@ export interface TareaDeSalida {
 }
 
 export async function tareasAbiertasDe(ctx: DbCtx, usuarioId: string): Promise<TareaDeSalida[]> {
-  return paginar<TareaDeSalida>((from, to) =>
+  const filas = await paginar<Omit<TareaDeSalida, 'daily_fecha'>>((from, to) =>
     ctx.db
       .from('requerimientos')
-      .select('id, titulo_interno, cliente_id, proyecto_id, fecha_entrega, estado_operativo, owner_agencia, basecamp_todo_id, daily_fecha')
+      .select('id, titulo_interno, cliente_id, proyecto_id, fecha_entrega, estado_operativo, owner_agencia, basecamp_todo_id')
       .eq('tenant_id', ctx.tenantId)
       .is('deleted_at', null)
       .not('estado_operativo', 'in', '("completado","cancelado")')
@@ -28,6 +30,8 @@ export async function tareasAbiertasDe(ctx: DbCtx, usuarioId: string): Promise<T
       .order('id')
       .range(from, to),
   );
+  // Dos semanas hacia adelante: también cuenta lo que ya está elegido para el próximo daily.
+  return conSeleccion(ctx, filas, sumarDias(hoyLocal(), 14));
 }
 
 /** Proyectos: los abiertos donde la persona es ejecutiva, más los que se piden por id (para la mesa de sus tareas). */

@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { describir } from '../lib/actividad';
 
 describe('describir (tabla de frases de la actividad)', () => {
+  it('dice para qué día se eligió o se quitó', () => {
+    expect(describir('actualizar', { daily_fecha: '2026-12-24' })).toBe('la marcó para el daily del 24/12');
+    expect(describir('actualizar', { daily_fecha: null, daily_quita: '2026-12-24' })).toBe('la quitó del daily del 24/12');
+  });
   it('acciones fijas y con detalle', () => {
     expect(describir('crear', {})).toBe('creó la tarea');
     expect(describir('reprogramar', { de: '2026-10-01', a: '2026-10-05' })).toBe('movió la entrega del 01/10 al 05/10');

@@ -20,7 +20,6 @@ const t = (p: Partial<TareaEvo>): TareaEvo => ({
   planificacion: 'planificado',
   fecha_entrega: null,
   fecha_entrega_original: null,
-  daily_fecha: null,
   ...p,
 });
 

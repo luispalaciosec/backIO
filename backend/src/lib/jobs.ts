@@ -27,6 +27,7 @@ import { fotoDaily, fotoWeekly } from './evolutivo';
 import { vigilar } from './vigia';
 import { fotoSaludClientes } from './salud_clientes';
 import { recordarDaily } from './rituals/daily_compartido';
+import { publicarProgramadas } from './rituals/daily_programado';
 import { avisarRiesgoSemana } from './carga';
 import { miDia, resumenMiDia } from './mi_dia';
 import { listClientes } from './db/clientes';
@@ -255,11 +256,15 @@ export const JOBS: Job[] = [
     },
   },
   {
-    // El cierre publicado ya deja la foto; esto cubre los días sin cierre.
+    // El día completo, recién terminado: suma lo que se cerró después de publicar el cierre y cubre los días sin cierre. Un
+    // fin de semana o feriado no deja foto (fotoDaily).
     nombre: 'foto_daily',
-    descripcion: 'Evolutivo: foto del día de cada mesa, L-V 19:30',
-    ventana: aLas(19, 30, { cuando: esLaborable }),
-    ejecutar: (m) => porTenant((ctx) => porMesaActiva(ctx, (mesa) => fotoDaily(ctx, mesa, m.clave, 'cron').then(() => 'ok'))),
+    descripcion: 'Evolutivo: foto del día que terminó, de cada mesa, 00:10',
+    ventana: aLas(0, 10),
+    ejecutar: (m) =>
+      porTenant((ctx) =>
+        porMesaActiva(ctx, (mesa) => fotoDaily(ctx, mesa, sumarDias(m.clave, -1), 'cron').then((f) => (f ? 'ok' : 'no hábil'))),
+      ),
   },
   {
     nombre: 'foto_semana',
@@ -336,6 +341,14 @@ export const JOBS: Job[] = [
       }),
   },
   {
+    // Aperturas que alguien dejó programadas (docs/05). Si a la hora falta algo, avisa e insiste durante 60 minutos.
+    nombre: 'daily_programado',
+    descripcion: 'Publica las aperturas programadas que ya llegaron a su hora, cada 5 min',
+    ventana: cada(5),
+    intervaloMin: 5,
+    ejecutar: () => porTenant((ctx) => publicarProgramadas(ctx)),
+  },
+  {
     nombre: 'daily_recordatorio_apertura',
     descripcion: 'Recuerda por la campana la apertura que no se ha publicado, L-V 11:30',
     ventana: aLas(11, 30, { cuando: esLaborable }),
@@ -343,8 +356,9 @@ export const JOBS: Job[] = [
   },
   {
     nombre: 'daily_recordatorio_cierre',
-    descripcion: 'Recuerda por la campana el cierre que no se ha publicado, L-V 18:00',
-    ventana: aLas(18, 0, { cuando: esLaborable }),
+    // A la mañana siguiente (23/12/2026; antes a las 18:00): el cierre se puede hacer hasta el final del siguiente día hábil.
+    descripcion: 'Recuerda por la campana el cierre del día hábil anterior que no se ha publicado, L-V 09:30',
+    ventana: aLas(9, 30, { cuando: esLaborable }),
     ejecutar: () => porTenant((ctx) => recordarDaily(ctx, 'cierre')),
   },
   {

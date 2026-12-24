@@ -25,6 +25,7 @@ vi.mock('../lib/db/evolutivo', async (orig) => ({
 }));
 vi.mock('../lib/db/daily_preparacion', () => ({ listPreparacion: async () => [], guardarPreparacion: vi.fn() }));
 vi.mock('../lib/db/usuarios', async (orig) => ({ ...(await orig<object>()), listUsuarios: async () => [] }));
+vi.mock('../lib/db/feriados', () => ({ leerFeriados: async () => [] }));
 vi.mock('../lib/db/audit', () => ({ audit: m.audit }));
 vi.mock('../lib/db/mesas', async (orig) => ({
   ...(await orig<object>()),
@@ -63,7 +64,10 @@ beforeEach(() => {
 describe('reglas del daily (tablero, mensaje y borrador)', () => {
   it('cambios de fecha: los de reprogramaciones (también los hechos en Basecamp), no cualquier movimiento', async () => {
     m.reprogramaciones = [{ requerimiento_id: 'desde-basecamp', created_at: hace(3), motivo: null }];
-    const s = await seccionesDaily(ctx, [tarea('desde-basecamp'), tarea('solo-movida', { ultima_actualizacion: hace(1) })], ahora);
+    const s = await seccionesDaily(ctx, [tarea('desde-basecamp'), tarea('solo-movida', { ultima_actualizacion: hace(1) })], {
+      dia: '2026-10-29',
+      ahora,
+    });
     expect(s.cambios.map((r) => r.id)).toEqual(['desde-basecamp']);
   });
   it('bloqueo nuevo: según cuándo pasó a bloqueado, no cuándo se movió por última vez', async () => {
@@ -80,7 +84,7 @@ describe('reglas del daily (tablero, mensaje y borrador)', () => {
         tarea('sin-registro', { estado_operativo: 'bloqueado', ultima_actualizacion: hace(5) }),
         tarea('sin-registro-viejo', { estado_operativo: 'bloqueado', ultima_actualizacion: hace(48) }),
       ],
-      ahora,
+      { dia: '2026-10-29', ahora },
     );
     expect(s.bloqueos.map((r) => r.id)).toEqual(['nuevo', 'sin-registro']);
   });
@@ -92,7 +96,7 @@ describe('reglas del daily (tablero, mensaje y borrador)', () => {
         tarea('vence', { estado_operativo: 'priorizado', fecha_entrega: '2026-10-30' }),
         tarea('vence-en-curso', { fecha_entrega: '2026-10-30' }),
       ],
-      ahora,
+      { dia: '2026-10-29', ahora },
     );
     expect(s.hoy.map((r) => r.id)).toEqual(['hoy']);
     expect(s.vencen.map((r) => r.id)).toEqual(['vence']);
@@ -107,7 +111,7 @@ describe('reglas del daily (tablero, mensaje y borrador)', () => {
         tarea('vence-hoy', { estado_operativo: 'priorizado', fecha_entrega: '2026-10-29' }),
         tarea('atrasada-en-curso', { fecha_entrega: '2026-10-01' }),
       ],
-      ahora,
+      { dia: '2026-10-29', ahora },
     );
     expect(s.vencen.map((r) => r.id)).toEqual(['vence-hoy']);
     expect(s.atrasadas.map((r) => r.id)).toEqual(['atrasada-63d', 'atrasada-1d']);

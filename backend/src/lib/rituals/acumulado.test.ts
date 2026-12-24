@@ -13,7 +13,6 @@ const t = (p: Partial<TareaEvo>): TareaEvo => ({
   planificacion: 'planificado',
   fecha_entrega: '2026-11-12',
   fecha_entrega_original: '2026-11-12',
-  daily_fecha: null,
   piezas: 1,
   cliente_id: 'c1',
   titulo_interno: 'Tarea',

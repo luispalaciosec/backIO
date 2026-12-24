@@ -85,6 +85,7 @@ const ADMIN_GRUPOS: Grupo[] = [
       { href: '/admin/integraciones', label: 'Integraciones', icon: 'integraciones' },
       { href: '/admin/api-keys', label: 'API keys', icon: 'llave' },
       { href: '/admin/avisos', label: 'Avisos push', icon: 'campana' },
+      { href: '/admin/feriados', label: 'Feriados', icon: 'calendario' },
       { href: '/admin/servicios', label: 'Servicios', icon: 'servicios' },
       { href: '/admin/auditoria', label: 'Auditoría', icon: 'auditoria' },
       { href: '/admin/mantenimiento', label: 'Mantenimiento', icon: 'mantenimiento' },

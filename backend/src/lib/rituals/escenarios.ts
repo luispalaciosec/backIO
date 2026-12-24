@@ -99,6 +99,8 @@ function esCandidata(r: R, hoy: string, compromisos: Set<string>): boolean {
 export function calcularEscenarios(e: {
   activos: R[];
   hoy: string;
+  /** false al preparar el siguiente día hábil: cambia solo cómo se nombra el día. */
+  esHoy?: boolean;
   carga: Pick<CargaDia, 'horas' | 'capacidad_dia' | 'otras_mesas'>;
   salud: Map<string, Salud>;
   /** Solo sugerir de estas tareas («mis cuentas»); la carga de las personas sigue siendo la de toda la mesa. */
@@ -219,7 +221,9 @@ export function calcularEscenarios(e: {
   if (vencenHoy.length || atrasadasVivas.length) {
     recomendado = sinVencidos;
     const partes = [
-      vencenHoy.length ? `Hoy ${vencenHoy.length === 1 ? 'vence 1 tarea' : `vencen ${vencenHoy.length} tareas`}` : null,
+      vencenHoy.length
+        ? `${e.esHoy === false ? 'Ese día' : 'Hoy'} ${vencenHoy.length === 1 ? 'vence 1 tarea' : `vencen ${vencenHoy.length} tareas`}`
+        : null,
       atrasadasVivas.length
         ? `hay ${atrasadasVivas.length} ${atrasadasVivas.length === 1 ? 'atrasada que sigue viva' : 'atrasadas que siguen vivas'}`
         : null,
@@ -264,11 +268,17 @@ export function calcularEscenarios(e: {
   };
 }
 
-/** Escenarios de hoy para una mesa (o toda la agencia), opcionalmente solo con las cuentas de una ejecutiva. */
+/** Al preparar el siguiente día hábil, lo que vence antes ya contará como atrasado. */
+export const atrasoAl = <T extends { fecha_entrega: string | null; dias_atraso: number }>(r: T, dia: string, hoyReal: string): T =>
+  dia > hoyReal && r.fecha_entrega && r.fecha_entrega < dia
+    ? { ...r, dias_atraso: Math.max(r.dias_atraso, Math.round((Date.parse(dia) - Date.parse(r.fecha_entrega)) / 86_400_000)) }
+    : r;
+
+/** Escenarios de un día (hoy, si no se dice) para una mesa (o toda la agencia), opcionalmente solo con las cuentas de una ejecutiva. */
 export async function escenariosDelDia(ctx: DbCtx, mesaId?: string, ejecutivaId?: string, hoy = hoyLocal()): Promise<EscenariosDia> {
   const alcance = mesaId ? await alcanceMesa(ctx, mesaId, { sinPrueba: true }) : undefined;
   const [activos, prueba, carga, salud, cuentas, acuerdos] = await Promise.all([
-    listBacklog(ctx, { solo_activos: true, mesa: alcance }),
+    listBacklog(ctx, { solo_activos: true, mesa: alcance, dia: hoy }),
     idsClientesDePrueba(ctx),
     cargaDelDia(ctx, alcance, hoy),
     ultimaSaludPorCliente(ctx, sumarDias(hoy, -7), sumarDias(hoy, 1)),
@@ -277,8 +287,9 @@ export async function escenariosDelDia(ctx: DbCtx, mesaId?: string, ejecutivaId?
   ]);
   const horizonte = sumarDias(hoy, DIAS_HORIZONTE);
   return calcularEscenarios({
-    activos: activos.filter((r) => !prueba.has(r.cliente_id)),
+    activos: activos.filter((r) => !prueba.has(r.cliente_id)).map((r) => atrasoAl(r, hoy, hoyLocal())),
     hoy,
+    esHoy: hoy === hoyLocal(),
     carga,
     salud,
     soloIds: cuentas ? new Set(cuentas.map((r) => r.id)) : undefined,

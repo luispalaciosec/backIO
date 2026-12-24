@@ -35,12 +35,28 @@ minuto. Cada corrida queda en `cron_runs`. Las de hora fija se recuperan si un d
 | Cada 2 h | Trae las reuniones y visitas de los eventos de Basecamp y del Google Calendar de quien lo conectó ([Reuniones y visitas](./23-reuniones.md)) |
 | Diario 03:30 | Limpia contadores viejos de límites y registros de más de 60 días |
 | Diario 08:05 | Genera los fees recurrentes cuyo día llegó |
-| Lunes a viernes 19:30 | Foto del día de cada mesa (evolutivo) |
+| Diario 00:10 | Foto del día que acaba de terminar, de cada mesa (evolutivo). Solo días hábiles |
+| Cada 5 min | Publica las [aperturas programadas](./05-rituales.md#apertura-programada) que ya llegaron a su hora |
 | Domingo 17:55 | Foto de la semana de cada mesa (evolutivo) |
-| L-V 11:30 y 18:00 | Recuerda por la campana la apertura o el cierre que la mesa no ha publicado. No publica nada |
+| L-V 09:30 y 11:30 | Recuerda por la campana el cierre del día hábil anterior (09:30) o la apertura de hoy (11:30) que la mesa no ha publicado. No publica nada. En feriado no corre |
 | Domingo 18:00 | Calcula las señales del weekly **de la semana que empieza el lunes** y manda por correo las que faltan atender |
 | Día 1, 08:00 | Redacta el informe mensual por mesa, si la IA está configurada; operaciones lo revisa y publica |
 | Día 1, 08:10 | Congela los KPIs del mes anterior (y del trimestre, si cerró) |
+
+### Una apertura programada no salió
+
+La campana dice el motivo a quien la programó y al líder de la mesa. En `daily_programacion`, `estado` y `detalle` lo repiten:
+
+- `programada` con `detalle`: falta algo y sigue insistiendo, hasta 60 minutos después de su hora.
+- `vencida`: ya no sale sola. Se publica con un clic desde el daily, o se le da otra hora.
+- `revisar`: Basecamp no confirmó si el mensaje llegó. Mira el board Daily: si está, no hagas nada; si no está, publícala con un clic.
+
+El error técnico de Basecamp queda en los logs de Railway (`[daily programado]`).
+
+### Feriados
+
+Se cargan en **Admin → Feriados**. Esos días no hay recordatorios y se saltan al calcular el siguiente día hábil y el anterior.
+Conviene cargar los del año en enero: uno que falte solo hace que ese día cuente como hábil.
 
 ### El vigía
 

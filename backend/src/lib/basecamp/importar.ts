@@ -243,7 +243,7 @@ async function importar(
         otro && otro.id !== ex.id && !otro.deleted_at ? otro : null,
       );
       if (d.tipo === 'baja') {
-        await actualizarEnlazado(ctx, ex.id, { deleted_at: new Date().toISOString(), daily_fecha: null });
+        await actualizarEnlazado(ctx, ex.id, { deleted_at: new Date().toISOString() });
         await audit(ctx, {
           accion: 'basecamp_movido',
           entidad: 'requerimiento',
@@ -283,7 +283,7 @@ async function importar(
       if (d.tipo !== 'ninguno') continue;
     }
     if (!eliminado) continue;
-    await actualizarEnlazado(ctx, ex.id, { estado_operativo: 'cancelado', daily_fecha: null });
+    await actualizarEnlazado(ctx, ex.id, { estado_operativo: 'cancelado' });
     await audit(ctx, {
       accion: 'basecamp_eliminado',
       entidad: 'requerimiento',

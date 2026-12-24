@@ -7,6 +7,7 @@ import type {
 } from '@backio/shared';
 import { type DbCtx, throwIf, DbError, serviceClient } from './client';
 import { enCache } from './cache';
+import { conSeleccion } from './daily_seleccion';
 import { paginar } from './paginar';
 
 export interface FiltroBacklog {
@@ -23,6 +24,8 @@ export interface FiltroBacklog {
   query?: string;
   /** Alcance de mesa: requerimientos de estos clientes O de estos proyectos */
   mesa?: { clienteIds: string[]; proyectoIds: string[] };
+  /** Desde qué día se mira la selección del daily (`daily_fecha`). Por defecto, hoy. */
+  dia?: string;
 }
 
 /**
@@ -37,9 +40,13 @@ export async function listBacklog(ctx: DbCtx, f: FiltroBacklog = {}): Promise<Re
   // mismas reglas que la consulta. La búsqueda por texto sigue yendo a la base.
   if (f.solo_activos && !f.query) {
     const activas = await enCache(ctx.tenantId, 'backlog:activas', ['requerimientos'], () => leerBacklog(ctx, { solo_activos: true }));
-    return activas.filter((r) => cumpleFiltro(r, f));
+    return conSeleccion(
+      ctx,
+      activas.filter((r) => cumpleFiltro(r, f)),
+      f.dia,
+    );
   }
-  return leerBacklog(ctx, f);
+  return conSeleccion(ctx, await leerBacklog(ctx, f), f.dia);
 }
 
 /** El mismo filtro de `consultaBacklog`, en memoria (sin la búsqueda por texto). */
@@ -102,7 +109,9 @@ export async function getRequerimiento(ctx: DbCtx, id: string): Promise<Requerim
     .is('deleted_at', null)
     .maybeSingle();
   throwIf(error);
-  return data ? { ...(data as Requerimiento), peso: Number((data as Requerimiento).peso) } : null;
+  if (!data) return null;
+  const [r] = await conSeleccion(ctx, [data as Requerimiento]);
+  return { ...r!, peso: Number(r!.peso) };
 }
 
 export async function findByBasecampTodo(ctx: DbCtx, todoId: number): Promise<Requerimiento | null> {
@@ -143,7 +152,8 @@ export async function updateRequerimiento(
   ctx: DbCtx,
   id: string,
   // Sin los campos de motivo: no son columnas (van a la tabla reprogramaciones vía actualizarRequerimiento).
-  patch: Omit<ActualizarRequerimientoInput, 'motivo_reprogramacion' | 'observacion_reprogramacion'> &
+  // Sin `daily_fecha`: la selección del daily vive en su tabla (lib/db/daily_seleccion.ts).
+  patch: Omit<ActualizarRequerimientoInput, 'motivo_reprogramacion' | 'observacion_reprogramacion' | 'daily_fecha'> &
     Partial<
       Pick<
         Requerimiento,

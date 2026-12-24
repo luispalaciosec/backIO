@@ -178,7 +178,7 @@ describe('aplicar la salida', () => {
     expect(e.forActor).not.toHaveBeenCalled();
   });
   it('parte los to-dos de Basecamp en lotes de 50', async () => {
-    e.tareas = Array.from({ length: 120 }, (_, i) => tarea(`t${i}`, { basecamp_todo_id: 1000 + i }));
+    e.tareas = Array.from({ length: 120 }, (_, i) => tarea(`t${i}`, { basecamp_todo_id: 1000 + i, fecha_entrega: null }));
     await aplicarSalida(ctx, SALE, { ...planVacio, tareas: e.tareas.map((t) => ({ id: t.id as string, a: LIDER })) });
     expect(e.reemplazar.mock.calls.map((c) => c[1].length)).toEqual([50, 50, 20]);
   });
