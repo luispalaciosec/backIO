@@ -1,9 +1,10 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
-import { horaLocal } from '@backio/shared';
+import { diaLegible, horaLocal } from '@backio/shared';
 import { useIA } from '@/lib/useIA';
 import { hrefExterno } from '@/lib/url';
+import { ProgramarApertura, type Programacion } from './ProgramarApertura';
 import { PendientesCierre, type PendienteCierre } from './PendientesCierre';
 
 type Tipo = 'apertura' | 'cierre';
@@ -19,6 +20,7 @@ interface Estado {
   personas: Persona[];
   publicacion: { hora: string; por: string; url: string | null; agregados: number } | null;
   yo: string | null;
+  programacion: Programacion | null;
 }
 interface Vista {
   modo: 'publicar' | 'agregar';
@@ -47,10 +49,28 @@ const lineas = (t: string) =>
  * Paso 3 del daily, compartido entre las ejecutivas de la mesa: cada una deja sus notas y ve cómo van las demás, sin esperar
  * a nadie. Publicar abre el mensaje real y un clic lo envía; si ya salió, lo nuevo se agrega como comentario del mismo mensaje.
  */
-export function DailyPublicar({ mesa, mesaNombre, tieneBoard }: { mesa: string; mesaNombre: string; tieneBoard: boolean }) {
+export function DailyPublicar({
+  mesa,
+  mesaNombre,
+  tieneBoard,
+  dia,
+  hoy,
+}: {
+  mesa: string;
+  mesaNombre: string;
+  tieneBoard: boolean;
+  /** Día del daily: uno anterior solo se cierra; uno siguiente solo se abre. */
+  dia: string;
+  hoy: string;
+}) {
   const ia = useIA();
+  const esHoy = dia === hoy;
+  const cuando = esHoy ? 'hoy' : `el ${diaLegible(dia)}`;
+  const tipos: Tipo[] = esHoy ? ['apertura', 'cierre'] : dia < hoy ? ['cierre'] : ['apertura'];
   // Por la tarde lo normal es cerrar: la pantalla arranca en el que toca y se puede cambiar.
-  const [tipo, setTipo] = useState<Tipo>(() => (horaLocal(new Date().toISOString()) >= '14:00' ? 'cierre' : 'apertura'));
+  const [tipo, setTipo] = useState<Tipo>(() =>
+    tipos.length === 1 ? tipos[0]! : horaLocal(new Date().toISOString()) >= '14:00' ? 'cierre' : 'apertura',
+  );
   const [estado, setEstado] = useState<Estado | null>(null);
   const [notas, setNotas] = useState('');
   const [narrativa, setNarrativa] = useState<string | null>(null);
@@ -64,7 +84,7 @@ export function DailyPublicar({ mesa, mesaNombre, tieneBoard }: { mesa: string; 
     async (alCambiar = false) => {
       if (!puede) return;
       try {
-        const e = await api<Estado>(`/semanas/daily/preparacion?mesa=${mesa}&tipo=${tipo}`);
+        const e = await api<Estado>(`/semanas/daily/preparacion?mesa=${mesa}&tipo=${tipo}&dia=${dia}`);
         setEstado(e);
         // Las notas propias se cargan al abrir o al cambiar de tipo; luego no se pisa lo que se está escribiendo.
         if (alCambiar) setNotas((e.personas.find((p) => p.usuario_id === e.yo)?.notas ?? []).join('\n'));
@@ -72,7 +92,7 @@ export function DailyPublicar({ mesa, mesaNombre, tieneBoard }: { mesa: string; 
         // Sin el estado se puede publicar igual: es información.
       }
     },
-    [mesa, tipo, puede],
+    [mesa, tipo, dia, puede],
   );
   useEffect(() => {
     void cargar(true);
@@ -111,7 +131,7 @@ export function DailyPublicar({ mesa, mesaNombre, tieneBoard }: { mesa: string; 
     setEstado(
       await api<Estado>('/semanas/daily/preparacion', {
         method: 'PUT',
-        json: { mesa_id: mesa, tipo, notas: lineas(notas) },
+        json: { mesa_id: mesa, tipo, dia, notas: lineas(notas) },
       }),
     );
   }
@@ -119,7 +139,7 @@ export function DailyPublicar({ mesa, mesaNombre, tieneBoard }: { mesa: string; 
     setBusy('lista');
     try {
       await guardarNotas();
-      setEstado(await api<Estado>('/semanas/daily/preparacion', { method: 'PUT', json: { mesa_id: mesa, tipo, listo } }));
+      setEstado(await api<Estado>('/semanas/daily/preparacion', { method: 'PUT', json: { mesa_id: mesa, tipo, dia, listo } }));
     } catch (e) {
       setMsg({ tipo: 'error', texto: e instanceof ApiError ? e.message : 'No se pudo guardar' });
     }
@@ -132,12 +152,12 @@ export function DailyPublicar({ mesa, mesaNombre, tieneBoard }: { mesa: string; 
       const r = await api<{
         texto: string;
         resumen: { hoy: number; vencen: number; atrasadas?: number; bloqueos: number; cambios: number; completadas?: number };
-      }>('/ia/daily', { method: 'POST', json: { mesa_id: mesa, tipo, notas: [...lineas(notas), ...notasDeOtras] } });
+      }>('/ia/daily', { method: 'POST', json: { mesa_id: mesa, tipo, dia, notas: [...lineas(notas), ...notasDeOtras] } });
       setNarrativa(r.texto);
       setNarrativaTipo(tipo);
       setMsg({
         tipo: 'info',
-        texto: `Borrador de ${tipo} listo: ${tipo === 'cierre' ? `${r.resumen.completadas ?? 0} completadas hoy, ${r.resumen.hoy} quedaron abiertas` : `${r.resumen.hoy} para hoy`}, ${r.resumen.vencen} vencen, ${r.resumen.atrasadas ?? 0} atrasadas sin iniciar, ${r.resumen.bloqueos} bloqueos, ${r.resumen.cambios} cambios. Edítalo y luego publica.`,
+        texto: `Borrador de ${tipo} listo: ${tipo === 'cierre' ? `${r.resumen.completadas ?? 0} completadas${esHoy ? ' hoy' : ''}, ${r.resumen.hoy} quedaron abiertas` : `${r.resumen.hoy} para ${cuando}`}, ${r.resumen.vencen} vencen, ${r.resumen.atrasadas ?? 0} atrasadas sin iniciar, ${r.resumen.bloqueos} bloqueos, ${r.resumen.cambios} cambios. Edítalo y luego publica.`,
       });
     } catch (e) {
       setMsg({ tipo: 'error', texto: e instanceof ApiError ? e.message : 'No se pudo redactar' });
@@ -153,7 +173,7 @@ export function DailyPublicar({ mesa, mesaNombre, tieneBoard }: { mesa: string; 
       setVista(
         await api<Vista>('/semanas/daily/vista-previa', {
           method: 'POST',
-          json: { mesa_id: mesa, tipo, narrativa: borradorValido, notas: yo ? [] : lineas(notas) },
+          json: { mesa_id: mesa, tipo, dia, narrativa: borradorValido, notas: yo ? [] : lineas(notas) },
         }),
       );
     } catch (e) {
@@ -174,6 +194,7 @@ export function DailyPublicar({ mesa, mesaNombre, tieneBoard }: { mesa: string; 
         json: {
           mesa_id: mesa,
           tipo,
+          dia,
           narrativa: borradorValido,
           notas: yo ? [] : lineas(notas),
           agregar: vista.modo === 'agregar',
@@ -184,7 +205,7 @@ export function DailyPublicar({ mesa, mesaNombre, tieneBoard }: { mesa: string; 
         tipo: 'ok',
         texto: r.agregado
           ? `Agregado a ${ETIQUETA[tipo].la} en el mismo mensaje de Basecamp.`
-          : `${ETIQUETA[tipo].nombre} publicado en Basecamp: ${tipo === 'cierre' ? `${r.resumen.completadas ?? 0} completadas hoy, ${r.resumen.hoy} quedaron abiertas` : `${r.resumen.hoy} para hoy`}, ${r.resumen.vencen} vencen, ${r.resumen.atrasadas ?? 0} atrasadas sin iniciar, ${r.resumen.bloqueos} bloqueos, ${r.resumen.cambios} cambios.`,
+          : `${ETIQUETA[tipo].nombre} publicado en Basecamp: ${tipo === 'cierre' ? `${r.resumen.completadas ?? 0} completadas${esHoy ? ' hoy' : ''}, ${r.resumen.hoy} quedaron abiertas` : `${r.resumen.hoy} para ${cuando}`}, ${r.resumen.vencen} vencen, ${r.resumen.atrasadas ?? 0} atrasadas sin iniciar, ${r.resumen.bloqueos} bloqueos, ${r.resumen.cambios} cambios.`,
         url: r.url,
       });
       setNarrativa(null);
@@ -197,7 +218,7 @@ export function DailyPublicar({ mesa, mesaNombre, tieneBoard }: { mesa: string; 
         setVista(
           await api<Vista>('/semanas/daily/vista-previa', {
             method: 'POST',
-            json: { mesa_id: mesa, tipo, notas: yo ? [] : lineas(notas) },
+            json: { mesa_id: mesa, tipo, dia, notas: yo ? [] : lineas(notas) },
           }),
         );
         setMsg({ tipo: 'info', texto: `Alguien publicó ${ETIQUETA[tipo].la} hace un momento. Esto es lo que falta agregar.` });
@@ -210,26 +231,28 @@ export function DailyPublicar({ mesa, mesaNombre, tieneBoard }: { mesa: string; 
   }
 
   return (
-    <div className="flex flex-col gap-2 w-full lg:w-auto">
+    <div className="flex flex-col gap-2 w-full min-w-0 lg:w-auto">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-md border border-gray-300 overflow-hidden text-sm" role="group" aria-label="Qué se publica">
-          {(['apertura', 'cierre'] as const).map((t) => (
-            <button
-              key={t}
-              aria-pressed={tipo === t}
-              className={`px-3 py-1.5 ${tipo === t ? 'bg-brand text-white font-medium' : 'bg-white text-gray-700 hover:bg-gray-50'}`}
-              onClick={() => {
-                void guardarNotas().catch(() => undefined);
-                setTipo(t);
-                setMsg(null);
-              }}
-            >
-              {ETIQUETA[t].nombre}
-            </button>
-          ))}
-        </div>
+        {tipos.length > 1 && (
+          <div className="inline-flex rounded-md border border-gray-300 overflow-hidden text-sm" role="group" aria-label="Qué se publica">
+            {tipos.map((t) => (
+              <button
+                key={t}
+                aria-pressed={tipo === t}
+                className={`px-3 py-1.5 ${tipo === t ? 'bg-brand text-white font-medium' : 'bg-white text-gray-700 hover:bg-gray-50'}`}
+                onClick={() => {
+                  void guardarNotas().catch(() => undefined);
+                  setTipo(t);
+                  setMsg(null);
+                }}
+              >
+                {ETIQUETA[t].nombre}
+              </button>
+            ))}
+          </div>
+        )}
         <textarea
-          className="input w-72 py-1.5 text-sm"
+          className="input w-full md:w-72 py-1.5 text-base md:text-sm"
           rows={1}
           placeholder={`Mis notas para ${ETIQUETA[tipo].la} (una por línea)`}
           value={notas}
@@ -253,9 +276,28 @@ export function DailyPublicar({ mesa, mesaNombre, tieneBoard }: { mesa: string; 
           </button>
         )}
         <button className={tipo === 'apertura' ? 'btn-success' : 'btn-danger'} disabled={!!busy} onClick={abrirVista}>
-          {busy === 'vista' ? 'Armando el mensaje…' : publicada ? `Agregar a ${ETIQUETA[tipo].la}` : `Revisar y publicar ${tipo}`}
+          {busy === 'vista'
+            ? 'Armando el mensaje…'
+            : publicada
+              ? `Agregar a ${ETIQUETA[tipo].la}`
+              : esHoy
+                ? `Revisar y publicar ${tipo}`
+                : tipo === 'cierre'
+                  ? `Revisar y publicar el cierre del ${diaLegible(dia)}`
+                  : 'Revisar y publicar ahora'}
         </button>
       </div>
+
+      {estado && tipo === 'apertura' && !publicada && (
+        <ProgramarApertura
+          mesa={mesa}
+          dia={dia}
+          esHoy={esHoy}
+          programacion={estado.programacion}
+          antesDeGuardar={guardarNotas}
+          onCambio={() => cargar()}
+        />
+      )}
 
       {estado && (otras.length > 0 || publicada) && (
         <div className="text-xs text-gray-600 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -371,11 +413,12 @@ export function DailyPublicar({ mesa, mesaNombre, tieneBoard }: { mesa: string; 
             {vista.pendientes_hoy && vista.pendientes_hoy.length > 0 && (
               <PendientesCierre
                 pendientes={vista.pendientes_hoy}
+                dia={dia}
                 onCambio={async () => {
                   setVista(
                     await api<Vista>('/semanas/daily/vista-previa', {
                       method: 'POST',
-                      json: { mesa_id: mesa, tipo, narrativa: borradorValido, notas: yo ? [] : lineas(notas) },
+                      json: { mesa_id: mesa, tipo, dia, narrativa: borradorValido, notas: yo ? [] : lineas(notas) },
                     }),
                   );
                 }}

@@ -14,6 +14,7 @@ export function MesaPaso({
   todas,
   misCuentas = false,
   cuentasPorMesa = {},
+  dia = null,
 }: {
   mesas: { id: string; nombre: string }[];
   mesa: string;
@@ -21,6 +22,8 @@ export function MesaPaso({
   misCuentas?: boolean;
   /** Cuentas de la ejecutiva por mesa donde se producen: para que abra el daily de la mesa correcta. */
   cuentasPorMesa?: Record<string, string[]>;
+  /** Día elegido, si no es hoy: se conserva al cambiar de mesa. */
+  dia?: string | null;
 }) {
   const router = useRouter();
   const ir = (id: string) => {
@@ -29,7 +32,7 @@ export function MesaPaso({
     } catch {
       /* sin storage */
     }
-    router.replace(id ? `/daily?mesa=${id}` : '/daily?mesa=todas');
+    router.replace(`/daily?mesa=${id || 'todas'}${dia ? `&dia=${dia}` : ''}`);
     router.refresh();
   };
   useEffect(() => {
