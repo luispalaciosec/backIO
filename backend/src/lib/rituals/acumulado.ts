@@ -180,9 +180,9 @@ export function armarAcumulado(p: {
   return { semana: { ...semana, dias_medidos: dias }, resumen, equipos, estados: ESTADOS_SEMANA };
 }
 
-/** Enlace de un mensaje de Basecamp: 3.basecamp.com/<cuenta>/buckets/<proyecto>/messages/<id>. */
+/** Enlace de un mensaje de Basecamp: (app|3).basecamp.com/<cuenta>/buckets/<proyecto>/messages/<id>. La API ya entrega app. */
 export function mensajeDeEnlace(url: string): { proyecto: number; mensaje: number } | null {
-  const m = /^https:\/\/3\.basecamp\.com\/\d+\/buckets\/(\d+)\/messages\/(\d+)/.exec(url.trim());
+  const m = /^https:\/\/(?:app|3)\.basecamp\.com\/\d+\/buckets\/(\d+)\/messages\/(\d+)/.exec(url.trim());
   return m ? { proyecto: Number(m[1]), mensaje: Number(m[2]) } : null;
 }
 

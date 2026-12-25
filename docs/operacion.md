@@ -84,11 +84,11 @@ avisar. Por eso existe además un **monitor externo** (ver abajo) que no depende
 No devuelve detalle interno y guarda el resultado 30 s, así que un monitor consultando cada minuto no carga la base.
 `/health` solo dice que el proceso está prendido: el 27/10/2026 respondió «ok» durante las 14 horas de la caída.
 
-**Configurarlo:** en un servicio de monitoreo externo (Better Stack o UptimeRobot, plan gratuito), crear un monitor
-HTTP a esa URL cada 1 a 3 min, que alerte si la respuesta no es `200` dos veces seguidas, con aviso por correo y por SMS
-o app a admin.
+**Dónde está:** en Sentry (Monitors → Uptime), desde el 25/12/2026. Consulta esa URL cada 5 minutos en el proyecto
+`backio-backend` y, con dos fallos seguidos (unos 10 minutos), abre una incidencia. El correo sale de una alerta aparte,
+ligada al monitor: sin ella, Sentry registra la caída pero no avisa. El plan gratuito incluye un solo monitor.
 
-**Sentry:** además, una regla de alerta en el proyecto `backio-backend` que avise por correo si un mismo error aparece
+**Errores:** además, una regla de alerta en el proyecto `backio-backend` que avise por correo si un mismo error aparece
 más de 20 veces en 5 minutos.
 
 ## Síntomas y qué hacer
@@ -195,7 +195,7 @@ anotaba en sus registros. Desde entonces una guardia en el backend actúa sola:
   una cuenta con acceso al proyecto. Sin él, la guardia solo avisa y, a la hora, recuerda que hay que reiniciar a mano.
   Al arrancar, el log dice `[guardia] activa · reinicio automático sí|no`.
 - **Si se cae Railway** la guardia no puede avisar. Para eso está el monitor externo: revisa
-  `https://backiobackend-production.up.railway.app/health` cada 5 minutos desde fuera y avisa por correo.
+  `https://backiobackend-production.up.railway.app/health/profundo` cada 5 minutos desde fuera y avisa por correo.
 
 ### Todos ven «Credenciales inválidas» al mismo tiempo
 
