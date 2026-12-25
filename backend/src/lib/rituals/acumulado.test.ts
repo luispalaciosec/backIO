@@ -152,6 +152,12 @@ describe('enlace del mensaje de Basecamp', () => {
     });
     expect(mensajeDeEnlace('https://3.basecamp.com/4186385/buckets/41904747/todos/1')).toBeNull();
     expect(mensajeDeEnlace('https://evil.com/4186385/buckets/1/messages/2')).toBeNull();
+    // Desde diciembre de 2026 Basecamp entrega sus enlaces con app.basecamp.com.
+    expect(mensajeDeEnlace('https://app.basecamp.com/4186385/buckets/41904721/messages/10613908777')).toEqual({
+      proyecto: 41904721,
+      mensaje: 10613908777,
+    });
+    expect(mensajeDeEnlace('https://app.basecamp.com.evil.com/4186385/buckets/1/messages/2')).toBeNull();
   });
 });
 
