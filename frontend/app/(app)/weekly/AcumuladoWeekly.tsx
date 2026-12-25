@@ -433,7 +433,7 @@ function Publicar({
                   <input
                     id="mensaje-bc"
                     className="input flex-1"
-                    placeholder="https://3.basecamp.com/…/buckets/…/messages/…"
+                    placeholder="https://app.basecamp.com/…/buckets/…/messages/…"
                     value={url}
                     onChange={(e) => {
                       setUrl(e.target.value);
