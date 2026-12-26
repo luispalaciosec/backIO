@@ -19,4 +19,12 @@ describe('OpenAPI desde los esquemas de las rutas', () => {
     expect(campos('CrearProyecto')).toEqual(expect.arrayContaining(['fecha_inicio', 'repetir_mensual']));
     expect(campos('Acuerdo')).toEqual(['descripcion', 'responsable_id', 'fecha_compromiso', 'mesa_id', 'requerimiento_id', 'proyecto_id']);
   });
+  it('publica la lectura, el cierre y la reprogramación de los acuerdos del weekly', () => {
+    const { paths } = spec as unknown as { paths: Record<string, Record<string, unknown>> };
+    expect(paths['/semanas/acuerdos/abiertos']).toHaveProperty('get');
+    expect(paths['/semanas/{id}/acuerdos']).toHaveProperty('get');
+    expect(paths['/semanas/{id}/acuerdos']).toHaveProperty('post');
+    expect(paths['/semanas/{id}/acuerdos/{acuerdoId}/cerrar']).toHaveProperty('post');
+    expect(paths['/semanas/{id}/acuerdos/{acuerdoId}/fecha']).toHaveProperty('patch');
+  });
 });

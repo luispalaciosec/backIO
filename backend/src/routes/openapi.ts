@@ -77,6 +77,18 @@ export const schemas = {
     detalle: z.record(z.string(), z.unknown()),
   }),
   Acuerdo: crearAcuerdoSchema,
+  AcuerdoGuardado: z.object({
+    id: z.string().uuid(),
+    semana_id: z.string().uuid(),
+    descripcion: z.string(),
+    responsable_id: z.string().uuid(),
+    fecha_compromiso: fecha,
+    estado: z.enum(['pendiente', 'cumplido', 'cancelado']),
+    cerrado_at: z.string().nullable(),
+    mesa_id: z.string().uuid().nullable(),
+    requerimiento_id: z.string().uuid().nullable(),
+    proyecto_id: z.string().uuid().nullable(),
+  }),
   ResumenCliente: z.object({
     cliente_id: z.string().uuid(),
     proyectos_activos: z.number().int(),
@@ -237,7 +249,48 @@ export function buildSpec(base: string) {
           responses: { '200': { description: 'Capacidad' } },
         },
       },
+      '/semanas/acuerdos/abiertos': {
+        get: { operationId: 'listAcuerdosAbiertos', summary: 'Acuerdos del weekly pendientes', responses: okList('AcuerdoGuardado') },
+      },
+      '/semanas/{id}/acuerdos/{acuerdoId}/cerrar': {
+        post: {
+          operationId: 'cerrarAcuerdo',
+          summary: 'Cerrar un acuerdo como cumplido o cancelado',
+          parameters: [path('id'), path('acuerdoId')],
+          requestBody: {
+            required: true,
+            content: json({
+              type: 'object',
+              properties: { estado: { type: 'string', enum: ['cumplido', 'cancelado'] } },
+              required: ['estado'],
+            }),
+          },
+          responses: { '204': { description: 'Cerrado' } },
+        },
+      },
+      '/semanas/{id}/acuerdos/{acuerdoId}/fecha': {
+        patch: {
+          operationId: 'reprogramarAcuerdo',
+          summary: 'Cambiar la fecha de un acuerdo pendiente (no puede quedar en el pasado)',
+          parameters: [path('id'), path('acuerdoId')],
+          requestBody: {
+            required: true,
+            content: json({
+              type: 'object',
+              properties: { fecha_compromiso: { type: 'string', format: 'date' } },
+              required: ['fecha_compromiso'],
+            }),
+          },
+          responses: { '204': { description: 'Reprogramado' }, '422': { description: 'Fecha pasada', content: json(ref('Error')) } },
+        },
+      },
       '/semanas/{id}/acuerdos': {
+        get: {
+          operationId: 'listAcuerdosSemana',
+          summary: 'Acuerdos de una semana, en cualquier estado',
+          parameters: [path('id')],
+          responses: okList('AcuerdoGuardado'),
+        },
         post: {
           operationId: 'crearAcuerdo',
           summary: 'Acuerdo del weekly (fecha real obligatoria)',

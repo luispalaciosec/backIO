@@ -2,14 +2,14 @@
  * Tools de lectura. Ninguna devuelve texto de Basecamp: nunca entra a la base.
  */
 import { z } from 'zod';
-import { listBacklog } from '../../db/requerimientos';
+import { getRequerimientoMetricas, listBacklog } from '../../db/requerimientos';
 import { getProyectoDetalle, listProyectos } from '../../db/proyectos';
 import { listClientes } from '../../db/clientes';
 import { listPlantillas, getPlantillaArbol } from '../../db/plantillas';
 import { listUsuarios } from '../../db/usuarios';
-import { resolverMesa, alcanceMesa } from '../../db/mesas';
+import { resolverMesa, alcanceMesa, listMesas } from '../../db/mesas';
 import { listTiposPieza } from '../../db/tipos_pieza';
-import { ensureSemana, getSemana, listSenales, listAcuerdosAbiertos } from '../../db/semanas';
+import { ensureSemana, getSemana, listSenales, listAcuerdosAbiertos, listAcuerdosSemana } from '../../db/semanas';
 import { sanitizeForClient } from '../../visibility';
 import { capacidadSemana, recalcularSenales } from '../../rituals/service';
 import { temaAgenda } from '../../rituals/signals';
@@ -17,7 +17,7 @@ import { buildDashboard } from '../../dashboard';
 import { resumenHoras } from '../../horas';
 import { narrarWeekly } from '../../ia/weekly';
 import { hoyLocal } from '@backio/shared';
-import { type Herramientas, ok, fail, tiene, esScopeCliente, reqInterno, mapas, resolverCliente } from '../comun';
+import { type Herramientas, ok, fail, tiene, esScopeCliente, reqInterno, mapas, resolverCliente, resolverPersona } from '../comun';
 
 export function registrarLectura({ server, auth, ctx, guard }: Herramientas): void {
   server.registerTool(
@@ -69,6 +69,65 @@ export function registrarLectura({ server, auth, ctx, guard }: Herramientas): vo
           mesa: alcance,
         });
         return ok({ total: items.length, items: items.slice(0, args.limite).map((r) => reqInterno(r, m.nombres, m.clientes)) });
+      })(),
+  );
+
+  server.registerTool(
+    'get_requirement',
+    {
+      description:
+        'Una tarea por id, con sus métricas. Solo datos de BackIO: no trae descripción, comentarios ni adjuntos de Basecamp. Nivel 0 (solo lee). Ejemplo: el id que devolvió list_backlog.',
+      inputSchema: { requerimiento_id: z.string().uuid() },
+    },
+    ({ requerimiento_id }) =>
+      guard(['read:backlog'], async () => {
+        if (esScopeCliente(auth)) return fail('Esta tool no está disponible con scope cliente');
+        const r = await getRequerimientoMetricas(ctx, requerimiento_id);
+        if (!r) return fail('Requerimiento no encontrado');
+        const m = await mapas(ctx);
+        return ok(reqInterno(r, m.nombres, m.clientes));
+      })(),
+  );
+
+  server.registerTool(
+    'list_agreements',
+    {
+      description:
+        'Acuerdos del weekly: qué, quién y para cuándo. Por defecto, todos los pendientes; con semana_id, los de esa semana en cualquier estado. Nivel 0 (solo lee). Ejemplo: responsable "Ana" para ver qué debe.',
+      inputSchema: {
+        semana_id: z.string().uuid().optional(),
+        responsable: z.string().optional().describe('nombre o id de la persona'),
+        mesa: z.string().optional().describe('nombre o slug de la mesa en cuyo weekly se acordó'),
+      },
+    },
+    (args) =>
+      guard(['read:senales'], async () => {
+        if (esScopeCliente(auth)) return fail('Esta tool no está disponible con scope cliente');
+        if (args.semana_id && !(await getSemana(ctx, args.semana_id))) return fail('Semana no encontrada');
+        // Con los inactivos: el acuerdo de quien ya se fue sigue teniendo su nombre.
+        const [usuarios, mesas] = await Promise.all([listUsuarios(ctx, { incluirInactivos: true }), listMesas(ctx)]);
+        const persona = args.responsable ? resolverPersona(usuarios, args.responsable) : null;
+        if (persona && 'error' in persona) return fail(persona.error);
+        const mesa = args.mesa ? await resolverMesa(ctx, args.mesa) : null;
+        if (args.mesa && !mesa) return fail(`Mesa "${args.mesa}" no encontrada`);
+        const todos = args.semana_id ? await listAcuerdosSemana(ctx, args.semana_id) : await listAcuerdosAbiertos(ctx);
+        const items = todos.filter((a) => (!persona || a.responsable_id === persona.id) && (!mesa || a.mesa_id === mesa.id));
+        const hoy = hoyLocal();
+        return ok({
+          total: items.length,
+          items: items.map((a) => ({
+            id: a.id,
+            semana_id: a.semana_id,
+            descripcion: a.descripcion,
+            responsable: usuarios.find((u) => u.id === a.responsable_id)?.nombre ?? a.responsable_id,
+            fecha_compromiso: a.fecha_compromiso,
+            estado: a.estado,
+            vencido: a.estado === 'pendiente' && a.fecha_compromiso < hoy,
+            mesa: mesas.find((x) => x.id === a.mesa_id)?.nombre ?? null,
+            requerimiento_id: a.requerimiento_id ?? null,
+            proyecto_id: a.proyecto_id ?? null,
+          })),
+        });
       })(),
   );
 

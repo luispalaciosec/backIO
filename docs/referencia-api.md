@@ -338,6 +338,57 @@ Carga por persona
 
 - `200` Capacidad
 
+### `GET /semanas/acuerdos/abiertos`
+
+Acuerdos del weekly pendientes
+
+**Respuestas:**
+
+- `200` OK — lista de [AcuerdoGuardado](#acuerdoguardado) en `items`
+
+### `POST /semanas/{id}/acuerdos/{acuerdoId}/cerrar`
+
+Cerrar un acuerdo como cumplido o cancelado
+
+| Parámetro | En | Tipo | Descripción |
+|---|---|---|---|
+| `id` (obligatorio) | ruta | string (uuid) |  |
+| `acuerdoId` (obligatorio) | ruta | string (uuid) |  |
+
+**Cuerpo:** objeto
+
+**Respuestas:**
+
+- `204` Cerrado
+
+### `PATCH /semanas/{id}/acuerdos/{acuerdoId}/fecha`
+
+Cambiar la fecha de un acuerdo pendiente (no puede quedar en el pasado)
+
+| Parámetro | En | Tipo | Descripción |
+|---|---|---|---|
+| `id` (obligatorio) | ruta | string (uuid) |  |
+| `acuerdoId` (obligatorio) | ruta | string (uuid) |  |
+
+**Cuerpo:** objeto
+
+**Respuestas:**
+
+- `204` Reprogramado
+- `422` Fecha pasada — [Error](#error)
+
+### `GET /semanas/{id}/acuerdos`
+
+Acuerdos de una semana, en cualquier estado
+
+| Parámetro | En | Tipo | Descripción |
+|---|---|---|---|
+| `id` (obligatorio) | ruta | string (uuid) |  |
+
+**Respuestas:**
+
+- `200` OK — lista de [AcuerdoGuardado](#acuerdoguardado) en `items`
+
 ### `POST /semanas/{id}/acuerdos`
 
 Acuerdo del weekly (fecha real obligatoria)
@@ -537,6 +588,21 @@ Las tres señales del daily
 | `mesa_id` | string (uuid) |  | admite null |
 | `requerimiento_id` | string (uuid) |  | admite null |
 | `proyecto_id` | string (uuid) |  | admite null |
+
+### AcuerdoGuardado
+
+| Campo | Tipo | Obligatorio | Notas |
+|---|---|---|---|
+| `id` | string (uuid) | sí |  |
+| `semana_id` | string (uuid) | sí |  |
+| `descripcion` | string | sí |  |
+| `responsable_id` | string (uuid) | sí |  |
+| `fecha_compromiso` | string | sí | fecha YYYY-MM-DD |
+| `estado` | `pendiente` · `cumplido` · `cancelado` | sí |  |
+| `cerrado_at` | string | sí | admite null |
+| `mesa_id` | string (uuid) | sí | admite null |
+| `requerimiento_id` | string (uuid) | sí | admite null |
+| `proyecto_id` | string (uuid) | sí | admite null |
 
 ### ResumenCliente
 
