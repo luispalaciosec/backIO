@@ -101,6 +101,21 @@ export async function resolverCliente(ctx: DbCtx, ref: string | undefined) {
   );
 }
 
+/**
+ * Cliente activo para una escritura: id, slug, nombre exacto o un único nombre que lo contenga. Si hay varios, error con
+ * las opciones (resolverCliente toma el primero: sirve para consultar, no para crear algo en la cuenta equivocada).
+ */
+export async function resolverClienteUnico(ctx: DbCtx, ref: string): Promise<{ id: string; nombre: string } | { error: string }> {
+  const todos = await listClientes(ctx);
+  const q = normalizar(ref);
+  if (!q) return { error: 'Falta el cliente' };
+  const exactos = todos.filter((c) => c.id === ref || c.slug === q || normalizar(c.nombre) === q);
+  const candidatos = exactos.length ? exactos : todos.filter((c) => normalizar(c.nombre).includes(q));
+  if (candidatos.length === 1) return { id: candidatos[0]!.id, nombre: candidatos[0]!.nombre };
+  if (!candidatos.length) return { error: `Cliente «${ref}» no encontrado entre los activos` };
+  return { error: `«${ref}» es ambiguo: ${candidatos.map((c) => c.nombre).join(', ')}. Usa el nombre completo o el id.` };
+}
+
 /** Lo que cada grupo de tools necesita para registrarse. */
 export interface Herramientas {
   server: McpServer;

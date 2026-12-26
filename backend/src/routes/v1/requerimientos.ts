@@ -9,7 +9,6 @@ import { unaLinea } from '../../lib/validacion';
 import {
   listBacklog,
   getRequerimiento,
-  insertRequerimientos,
   softDeleteRequerimiento,
   audit,
   listClientes,
@@ -19,11 +18,8 @@ import {
   listProyectos,
   getUsuarioByEmail,
   setPrimeraRespuesta,
-  DbError,
 } from '../../lib/db';
 import { parseCSV, validarFilas, esVisible } from '../../lib/builder/import';
-import { pushRequerimiento } from '../../lib/basecamp/write';
-import { getProyecto } from '../../lib/db';
 import { generarPortalToken } from '../../lib/portal/token';
 import type { EstadoOperativo, Prioridad, MotivoReprogramacion, MotivoReproceso, OrigenReproceso } from '@backio/shared';
 import { MOTIVOS_REPROCESO, MOTIVOS_REPROGRAMACION, finDiaLocal, hoyLocal, inicioDiaLocal } from '@backio/shared';
@@ -43,10 +39,10 @@ import { BasecampSinConectar } from '../../lib/basecamp/client';
 import { tareasParaCausas } from '../../lib/db/requerimientos';
 import { env } from '../../config/env';
 import { log } from '../../lib/logger';
+import { crearTarea } from '../../lib/requerimientos/crear';
 import { actualizarRequerimiento, ReglaError } from '../../lib/requerimientos/actualizar';
 import { pendientesDeEntrega, responderEntrega } from '../../lib/entregas';
 import { crearLote, type ProyectoDelLote, type RequerimientoDelLote } from '../../lib/db/lote';
-import { ensureSemana, semanaTienePlan } from '../../lib/db/semanas';
 
 /** La nota como HTML de Basecamp: escapada y con sus saltos de línea. */
 export function comentarioDeNota(nota: string): string {
@@ -169,37 +165,11 @@ export const crearRequerimientoSchema = z.object({
   proactiva: z.boolean().optional(),
 });
 
-/** Marca 'no_planificado' si la semana ya tiene plan y la tarea vence dentro de esa semana. */
-async function planificacionAutomatica(
-  ctx: ReturnType<typeof ctxOf>,
-  fechaEntrega: string | null | undefined,
-): Promise<'planificado' | 'no_planificado'> {
-  if (!fechaEntrega) return 'planificado';
-  const semana = await ensureSemana(ctx, hoyLocal());
-  const hayPlan = !!semana.plan_publicado_at || (await semanaTienePlan(ctx, semana.id));
-  return hayPlan && fechaEntrega <= semana.fecha_fin ? 'no_planificado' : 'planificado';
-}
-
 requerimientos.post('/', requireScope('write:requerimientos'), zValidator('json', crearRequerimientoSchema), async (c) => {
   const ctx = ctxOf(c);
-  const body = c.req.valid('json');
-  // Si pertenece a un proyecto ya sincronizado y tiene fecha, baja a Basecamp (regla: cliente → BackIO → Basecamp),
-  // con la cuenta de quien la crea. Se pide antes de crearla: sin Basecamp conectado no queda una tarea sin to-do.
-  const p = body.proyecto_id && body.fecha_entrega ? await getProyecto(ctx, body.proyecto_id) : null;
-  const bc = p?.basecamp_todolist_id ? await BasecampClient.forActor(ctx) : null;
-  const planificacion = body.planificacion ?? (await planificacionAutomatica(ctx, body.fecha_entrega));
-  const [r] = await insertRequerimientos(ctx, [{ ...body, planificacion }]);
-  if (!r) throw new DbError('No se pudo crear', 500);
-  await audit(ctx, { accion: 'crear', entidad: 'requerimiento', entidad_id: r.id });
-  let basecamp: unknown = null;
-  if (p && bc) {
-    try {
-      basecamp = await pushRequerimiento(ctx, p, r, bc);
-    } catch (err) {
-      basecamp = { error: err instanceof Error ? err.message : String(err) };
-    }
-  }
-  return c.json({ ...r, basecamp }, 201);
+  // Con proyecto sincronizado y fecha también baja a Basecamp, con la cuenta de quien la crea (lib/requerimientos/crear.ts).
+  const { requerimiento, basecamp } = await crearTarea(ctx, c.req.valid('json'));
+  return c.json({ ...requerimiento, basecamp }, 201);
 });
 
 export const actualizarRequerimientoSchema = z.object({
