@@ -82,6 +82,18 @@ Clientes de la agencia (mismo id que en PrometIO), con su proyecto de Basecamp y
 | `dominios_correo` | text[] | sí |  |
 | `equipo` | texto |  |  |
 
+### clientes_datos_fiscales
+
+RUC de cada cliente, enviado por PrometIO. Aparte de `clientes` para que solo lo lea gestión.
+
+| Columna | Tipo | Obligatoria | Notas |
+|---|---|---|---|
+| `cliente_id` | uuid | sí | clave primaria; → [clientes](#clientes).id |
+| `tenant_id` | uuid | sí | → [tenants](#tenants).id |
+| `ruc` | texto | sí |  |
+| `created_at` | fecha y hora | sí | por defecto `now()` |
+| `updated_at` | fecha y hora | sí | por defecto `now()` |
+
 ### mesas
 
 Equipos de trabajo (Orión, Omega) con su proyecto y sus boards de Basecamp.
@@ -1001,18 +1013,6 @@ Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
 | `dispositivo` | texto |  |  |
 | `created_at` | fecha y hora | sí | por defecto `now()` |
 | `ultimo_envio` | fecha y hora |  |  |
-
-### clientes_datos_fiscales
-
-Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
-
-| Columna | Tipo | Obligatoria | Notas |
-|---|---|---|---|
-| `cliente_id` | uuid | sí | clave primaria; → [clientes](#clientes).id |
-| `tenant_id` | uuid | sí | → [tenants](#tenants).id |
-| `ruc` | texto | sí |  |
-| `created_at` | fecha y hora | sí | por defecto `now()` |
-| `updated_at` | fecha y hora | sí | por defecto `now()` |
 
 ### fees_cliente
 
