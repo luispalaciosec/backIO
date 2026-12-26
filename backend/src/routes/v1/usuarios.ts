@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { zValidator } from '../../lib/validacion';
 import { getMesa, listUsuarios } from '../../lib/db';
 import { guardarMesaPreferida } from '../../lib/db/usuarios';
+import { listMesas } from '../../lib/db/mesas';
+import type { DbCtx } from '../../lib/db/client';
 
 export const usuarios = new Hono();
 
@@ -12,6 +14,16 @@ usuarios.get('/', requireScope('read:capacidad'), async (c) => {
   const items = await listUsuarios(ctxOf(c), { incluirInactivos: c.req.query('incluir') === 'inactivos' });
   return c.json({ items: items.map(({ email: _e, mesa_preferida: _m, ...u }) => u), total: items.length });
 });
+
+/**
+ * La mesa guardada, solo si sigue activa. Si no, null (toda la agencia): filtrar por una mesa desactivada deja todas las
+ * pantallas en cero y sin ningún botón marcado. Si no se pueden leer las mesas, también null: /me no debe fallar por esto.
+ */
+async function preferidaActiva(ctx: DbCtx, mesaId: string | null | undefined): Promise<string | null> {
+  if (!mesaId) return null;
+  const mesas = await listMesas(ctx).catch(() => []);
+  return mesas.some((m) => m.id === mesaId && m.activa) ? mesaId : null;
+}
 
 usuarios.get('/me', async (c) => {
   const a = c.get('auth');
@@ -24,7 +36,7 @@ usuarios.get('/me', async (c) => {
     scopes: a.scopes,
     tenant_id: a.ctx.tenantId,
     usuario_id: a.ctx.usuarioId,
-    mesa_preferida: yo?.mesa_preferida ?? null,
+    mesa_preferida: await preferidaActiva(ctxOf(c), yo?.mesa_preferida),
   });
 });
 
