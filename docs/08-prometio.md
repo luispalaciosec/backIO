@@ -17,15 +17,15 @@ después.
 
 ## Fuente de verdad por entidad
 
-| Entidad | Fuente de verdad | El otro sistema |
-|---|---|---|
-| Cliente / cuenta | **PrometIO** | BackIO consume (read-only) |
-| Contacto del cliente | **PrometIO** | BackIO consume para el portal |
-| Cotización | **PrometIO** | BackIO referencia por ID |
-| Etapa comercial | **PrometIO** | BackIO no toca |
-| Proyecto en ejecución | **BackIO** | PrometIO consume para ver entrega |
-| Requerimiento / tarea | **BackIO** | PrometIO no toca |
-| Avance de entrega | **BackIO** | PrometIO lo muestra en la ficha |
+| Entidad               | Fuente de verdad | El otro sistema                   |
+| --------------------- | ---------------- | --------------------------------- |
+| Cliente / cuenta      | **PrometIO**     | BackIO consume (read-only)        |
+| Contacto del cliente  | **PrometIO**     | BackIO consume para el portal     |
+| Cotización            | **PrometIO**     | BackIO referencia por ID          |
+| Etapa comercial       | **PrometIO**     | BackIO no toca                    |
+| Proyecto en ejecución | **BackIO**       | PrometIO consume para ver entrega |
+| Requerimiento / tarea | **BackIO**       | PrometIO no toca                  |
+| Avance de entrega     | **BackIO**       | PrometIO lo muestra en la ficha   |
 
 Regla: cada dato tiene un dueño. Ninguno se edita en ambos lados.
 
@@ -153,6 +153,7 @@ a la ejecutiva de la empresa y a operaciones.
 cliente con el mismo id). En BackIO se desactiva el que sobra, si no tiene tareas, proyectos ni horas.
 
 Campos que BackIO agrega y PrometIO no conoce:
+
 - `empresa_id` (empresa dueña de un fee)
 - `basecamp_project_id`
 - `color_primario`, `logo_url` (branding del portal)
@@ -173,14 +174,21 @@ X-Prometio-Timestamp: <unix>
 { "evento": "cotizacion.aprobada", "timestamp": "...", "data": { ... } }
 ```
 
-| Evento | `data` | Efecto en BackIO |
-|---|---|---|
-| `cotizacion.aprobada` | `cotizacion_id, numero, oportunidad_id, empresa{id,nombre,activo,ruc?,logo_url?}, valor, valido_hasta, lineas[{servicio,cantidad,descripcion?}]` | Crea el cliente si falta, guarda un borrador de proyecto y avisa a ejecutiva y operaciones |
-| `empresa.creada` / `empresa.actualizada` | `id, nombre, activo, ruc?, logo_url?` | Upsert de cliente con el mismo id; logo solo si falta |
-| Cualquier otro | — | Responde 200 `{ ignorado: evento }` para que PrometIO no reintente |
+| Evento                                   | `data`                                                                                                                                           | Efecto en BackIO                                                                                                   |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `cotizacion.aprobada`                    | `cotizacion_id, numero, oportunidad_id, empresa{id,nombre,activo,ruc?,logo_url?}, valor, valido_hasta, lineas[{servicio,cantidad,descripcion?}]` | Crea el cliente si falta, guarda su RUC si viene, guarda un borrador de proyecto y avisa a ejecutiva y operaciones |
+| `empresa.creada` / `empresa.actualizada` | `id, nombre, activo, ruc?, logo_url?`                                                                                                            | Upsert de cliente con el mismo id; logo solo si falta; RUC si viene                                                |
+| Cualquier otro                           | —                                                                                                                                                | Responde 200 `{ ignorado: evento }` para que PrometIO no reintente                                                 |
 
 El `secreto` lo genera PrometIO al crear la fila de `organizacion_webhook`; el mismo valor va en
 `PROMETIO_WEBHOOK_SECRET` de BackIO. Una fila por evento, las tres con el mismo secreto.
+
+### RUC del cliente
+
+El RUC se guarda en `clientes_datos_fiscales` (migración 60), aparte de `clientes`, que lee todo el equipo. Cada RUC que
+llega reemplaza al anterior; si viene vacío o no parece un RUC, queda el que ya estaba. No se guarda en el borrador de la
+cotización. Lo ven en la ficha del cliente las personas de gestión con sesión en BackIO: no sale en el portal, ni con
+llaves de API, ni en las herramientas de agentes.
 
 ### Controles del webhook
 
@@ -195,11 +203,11 @@ El `secreto` lo genera PrometIO al crear la fila de `organizacion_webhook`; el m
 
 ## Autenticación entre sistemas
 
-| Dirección | Método |
-|---|---|
-| PrometIO → BackIO (consulta) | API key de perfil `prometio` (`read:proyectos`, `write:proyectos`) |
-| PrometIO → BackIO (webhook) | HMAC-SHA256 con secreto compartido en `X-Prometio-Signature` |
-| BackIO → PrometIO | Ninguna llamada autenticada. BackIO solo usa `PROMETIO_URL` para revisar `/health` en Admin → Servicios |
+| Dirección                    | Método                                                                                                  |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------- |
+| PrometIO → BackIO (consulta) | API key de perfil `prometio` (`read:proyectos`, `write:proyectos`)                                      |
+| PrometIO → BackIO (webhook)  | HMAC-SHA256 con secreto compartido en `X-Prometio-Signature`                                            |
+| BackIO → PrometIO            | Ninguna llamada autenticada. BackIO solo usa `PROMETIO_URL` para revisar `/health` en Admin → Servicios |
 
 El secreto del webhook va en las variables del backend en Railway, nunca en el repo.
 
@@ -231,10 +239,10 @@ cualquier proyecto. Corregir después implica reescribir referencias.
 
 ## Lo que NO se comparte
 
-| No compartido | Razón |
-|---|---|
-| Comisiones y montos por vendedor | Dato sensible de PrometIO, BackIO no lo necesita |
-| Actividades comerciales (llamadas, visitas) | Vive en PrometIO |
-| Notas internas de cuenta (`notas_cuenta`) | Vive en BackIO |
-| Señales del weekly | Operativo, no comercial |
-| Comentarios de producción | No existen en ninguno de los dos. Viven en Basecamp |
+| No compartido                               | Razón                                               |
+| ------------------------------------------- | --------------------------------------------------- |
+| Comisiones y montos por vendedor            | Dato sensible de PrometIO, BackIO no lo necesita    |
+| Actividades comerciales (llamadas, visitas) | Vive en PrometIO                                    |
+| Notas internas de cuenta (`notas_cuenta`)   | Vive en BackIO                                      |
+| Señales del weekly                          | Operativo, no comercial                             |
+| Comentarios de producción                   | No existen en ninguno de los dos. Viven en Basecamp |
