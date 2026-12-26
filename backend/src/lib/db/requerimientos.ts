@@ -114,6 +114,19 @@ export async function getRequerimiento(ctx: DbCtx, id: string): Promise<Requerim
   return { ...r!, peso: Number(r!.peso) };
 }
 
+/** Una tarea con sus métricas (atraso, días sin movimiento), como sale en el backlog. */
+export async function getRequerimientoMetricas(ctx: DbCtx, id: string): Promise<RequerimientoMetricas | null> {
+  const { data, error } = await ctx.db
+    .from('v_requerimientos_metricas')
+    .select('*')
+    .eq('tenant_id', ctx.tenantId)
+    .eq('id', id)
+    .is('deleted_at', null)
+    .maybeSingle();
+  throwIf(error);
+  return data ? { ...(data as RequerimientoMetricas), peso: Number((data as RequerimientoMetricas).peso) } : null;
+}
+
 export async function findByBasecampTodo(ctx: DbCtx, todoId: number): Promise<Requerimiento | null> {
   const { data, error } = await ctx.db
     .from('requerimientos')

@@ -19,7 +19,7 @@ puede usar la API REST. Ver los perfiles y scopes en [07-api-mcp.md](./07-api-mc
 
 ## Tools
 
-**Lectura**: `list_backlog`, `get_project_status`, `get_weekly_signals`, `get_capacity`,
+**Lectura**: `list_backlog`, `get_requirement`, `list_agreements`, `get_project_status`, `get_weekly_signals`, `get_capacity`,
 `get_client_health`, `search_requirements`, `list_clients_and_templates`, `get_dashboard`, `get_hours`,
 `get_weekly_narrative`.
 

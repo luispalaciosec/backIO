@@ -103,6 +103,8 @@ servidor y revisa permisos.
 | Tool | Parámetros | Devuelve |
 |---|---|---|
 | `list_backlog` | `cliente?`, `owner?`, `estado?`, `semana?` (solo `'actual'`), `mesa?`, `min_dias_atraso?`, `solo_activos?` (por defecto sí), `limite?` (por defecto 50) | Requerimientos filtrados |
+| `get_requirement` | `requerimiento_id` | Una tarea con sus métricas; sin descripción, comentarios ni adjuntos |
+| `list_agreements` | `semana_id?`, `responsable?`, `mesa?` | Acuerdos del weekly: los pendientes o, con `semana_id`, todos los de esa semana. Marca los vencidos |
 | `get_project_status` | `proyecto_id` | Avance ponderado, hitos, bloqueos |
 | `get_weekly_signals` | `semana_id?` (uuid; por defecto la actual), `recalcular?` | Señales ordenadas por severidad, con su tema de agenda |
 | `get_capacity` | `semana_id?` (uuid) | Carga por persona vs capacidad declarada |
