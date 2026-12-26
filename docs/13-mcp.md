@@ -5,14 +5,14 @@
 Endpoint: `https://backiobackend-production.up.railway.app/mcp` (Streamable HTTP, sin estado).
 Auth: `Authorization: Bearer bk_live_…` con una API key creada en Admin → API keys.
 
-| Perfil de key | Tools disponibles |
-|---|---|
-| gerencial | todas las de lectura |
-| ejecutiva | lectura + `plan_requirement_update` / `confirm_plan` |
-| operaciones | lectura + escritura completa (proyectos, requerimientos, actas, publicar) |
-| prometio | lectura de proyectos (`get_project_status`, `get_client_health`, `list_clients_and_templates`) + `plan_project_from_template` / `confirm_plan` |
-| cliente | solo `get_project_status`, sanitizado y únicamente para proyectos del cliente asignado a la key |
-| custom | las que permitan los scopes elegidos al crear la key |
+| Perfil de key | Tools disponibles                                                                                                                              |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| gerencial     | todas las de lectura                                                                                                                           |
+| ejecutiva     | lectura + `plan_requirement_create` / `plan_requirement_update` / `confirm_plan`                                                               |
+| operaciones   | lectura + escritura completa (proyectos, requerimientos, actas, publicar)                                                                      |
+| prometio      | lectura de proyectos (`get_project_status`, `get_client_health`, `list_clients_and_templates`) + `plan_project_from_template` / `confirm_plan` |
+| cliente       | solo `get_project_status`, sanitizado y únicamente para proyectos del cliente asignado a la key                                                |
+| custom        | las que permitan los scopes elegidos al crear la key                                                                                           |
 
 Una key de perfil cliente recibe error en cualquier otra tool, incluida `get_client_health`. Tampoco
 puede usar la API REST. Ver los perfiles y scopes en [07-api-mcp.md](./07-api-mcp.md#scopes-de-api-key).
@@ -24,7 +24,8 @@ puede usar la API REST. Ver los perfiles y scopes en [07-api-mcp.md](./07-api-mc
 `get_weekly_narrative`.
 
 **Escritura (preview + confirm)**: `plan_project_from_template` → `confirm_plan`,
-`plan_requirement_update` → `confirm_plan`, `generate_weekly_plan`, `generate_closing_minutes`,
+`plan_requirement_create` → `confirm_plan`, `plan_requirement_update` → `confirm_plan`,
+`plan_agreement_create` → `confirm_plan`, `generate_weekly_plan`, `generate_closing_minutes`,
 `publish_document`. `generate_weekly_plan` y `generate_closing_minutes` exigen el parámetro `mesa`. Los
 `plan_id` expiran en 15 minutos, son de un solo uso y solo los puede confirmar la misma credencial que los
 generó.

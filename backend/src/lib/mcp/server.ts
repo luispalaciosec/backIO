@@ -5,7 +5,7 @@
  * a la base). Con scope cliente, get_project_status devuelve sanitizeForClient.
  * Escrituras: preview + confirm, plan_id de 15 min y un solo uso. Todo auditado.
  *
- * ZONA DE REVISIÓN HUMANA: las tools de escritura viven en tools/write_*.ts (plan_*, confirm_plan, actas).
+ * ZONA DE REVISIÓN HUMANA: las tools de escritura viven en tools/write_*.ts (plan_*, altas, confirm_plan, actas).
  * Este archivo solo arma el servidor: contexto, guard de permisos y registro de cada grupo de tools.
  */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -15,6 +15,7 @@ import { DbError } from '../db/client';
 import { type Text, fail, tiene } from './comun';
 import { registrarLectura } from './tools/read';
 import { registrarPlanes } from './tools/write_plans';
+import { registrarAltas } from './tools/write_altas';
 import { registrarActas } from './tools/write_actas';
 import { registrarConfirmacion } from './tools/write_confirm';
 
@@ -33,6 +34,7 @@ export function buildMcpServer(auth: AuthInfo): McpServer {
   const h = { server, auth, ctx, guard };
   registrarLectura(h);
   registrarPlanes(h);
+  registrarAltas(h);
   registrarActas(h);
   registrarConfirmacion(h);
   return server;
