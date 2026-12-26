@@ -9,11 +9,12 @@ import { registrarWebhookCliente, diagnosticoWebhookCliente, actualizarWebhooksT
 import { importarBasecampCliente } from '../../lib/basecamp/importar';
 import { guardarPin, clientesConPin, migrarPinesEnClaro } from '../../lib/portal/pin';
 import { clienteDuplicado, insertCliente } from '../../lib/db/clientes';
+import { rucDeCliente } from '../../lib/db/datos_fiscales';
 import { usuarioDelTenant } from '../../lib/db/admin';
 import { fichaCliente } from '../../lib/clientes/ficha';
 import { sugerenciasCliente } from '../../lib/ia/cliente';
 import { iaDisponible } from '../../lib/ia';
-import { esColaborador } from '../../lib/auth/roles';
+import { esColaborador, esGestionHumana } from '../../lib/auth/roles';
 import { generarInformeCliente } from '../../lib/clientes/informe';
 import { listInformesCliente, updateInformeCliente } from '../../lib/db/informes_cliente';
 
@@ -48,8 +49,11 @@ clientes.get('/:id', requireScope('read:proyectos'), async (c) => {
  */
 clientes.get('/:id/ficha', requireScope('read:proyectos'), async (c) => {
   if (esColaborador(c.get('auth'))) return c.json({ error: 'La ficha del cliente es para gestión' }, 403);
-  const f = await fichaCliente(ctxOf(c), c.req.param('id'));
-  return f ? c.json(f) : c.json({ error: 'No encontrado' }, 404);
+  const ctx = ctxOf(c);
+  const f = await fichaCliente(ctx, c.req.param('id'));
+  if (!f) return c.json({ error: 'No encontrado' }, 404);
+  // El RUC se agrega aquí y no en fichaCliente: esa la usa también la IA, y a llaves de API y agentes no se les entrega.
+  return c.json(esGestionHumana(c.get('auth')) ? { ...f, ruc: await rucDeCliente(ctx, f.cliente.id) } : f);
 });
 
 /** Sugerencias de la IA sobre la ficha (docs/15: redacta, no cambia nada). Caché de 6 h por ficha idéntica. */

@@ -711,6 +711,8 @@ export interface IndicadoresCliente {
 }
 export interface FichaCliente {
   cliente: Pick<Cliente, 'id' | 'nombre' | 'logo_url' | 'color_primario' | 'mesa_id' | 'ejecutiva_id' | 'activo'>;
+  /** Solo para personas de gestión con sesión de BackIO (migración 60); llaves de API y agentes no lo reciben. */
+  ruc?: string | null;
   mesa: { id: string; nombre: string; lider: PersonaFicha | null } | null;
   ejecutiva: PersonaFicha | null;
   salud: { salud: 'verde' | 'amarillo' | 'rojo'; motivos: string[] };

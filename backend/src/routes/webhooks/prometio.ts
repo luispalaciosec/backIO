@@ -12,8 +12,11 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { env } from '../../config/env';
 import { serviceClient, upsertClienteDesdePrometio, audit, getCliente } from '../../lib/db';
 import { notificar } from '../../lib/notificaciones';
+import type { DbCtx } from '../../lib/db/client';
 import { tenantPorDefecto } from '../../lib/db/tenants';
 import { ponerLogoSiFalta } from '../../lib/db/clientes';
+import { guardarRuc } from '../../lib/db/datos_fiscales';
+import { log } from '../../lib/logger';
 import { guardarBorradorPrometio, plantillaParaServicio } from '../../lib/db/proyectos';
 
 const formatoUsd = new Intl.NumberFormat('es-EC', {
@@ -32,7 +35,15 @@ const empresa = z.object({
   id: z.string().uuid(),
   nombre: z.string(),
   activo: z.boolean().default(true),
-  ruc: z.string().nullable().optional(),
+  // Sin espacios. Vacío o con algo que no parece un RUC, se descarta (no se rechaza el evento) y queda el que ya estaba.
+  ruc: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((r) => {
+      const limpio = (r ?? '').replace(/\s/g, '');
+      return /^[0-9A-Za-z.-]{5,20}$/.test(limpio) ? limpio : null;
+    }),
   // Un logo que no sea https se descarta (no se rechaza el evento): termina en un <img> del portal del cliente.
   logo_url: z
     .string()
@@ -67,6 +78,16 @@ function verify(raw: string, sig: string | undefined): boolean {
 }
 
 const tenantDefault = tenantPorDefecto;
+
+/** El RUC es un dato de apoyo: si no se puede guardar, queda en el log y el evento sigue. */
+async function guardarRucSiViene(ctx: DbCtx, clienteId: string, ruc: string | null): Promise<void> {
+  if (!ruc) return;
+  try {
+    await guardarRuc(ctx, clienteId, ruc);
+  } catch (err) {
+    log.error('[prometio] no se pudo guardar el RUC', err);
+  }
+}
 
 const vistos = new Map<string, number>();
 
@@ -129,6 +150,7 @@ prometioWebhook.post('/', async (c) => {
     if (!e.success) return invalido(evento, e.error.issues);
     const cl = await upsertClienteDesdePrometio(ctx, { id: e.data.id, nombre: e.data.nombre, activo: e.data.activo });
     if (e.data.logo_url) await ponerLogoSiFalta(ctx, cl.id, e.data.logo_url);
+    await guardarRucSiViene(ctx, cl.id, e.data.ruc);
     await audit(ctx, { accion: evento, entidad: 'cliente', entidad_id: cl.id });
     return c.json({ ok: true, cliente_id: cl.id });
   }
@@ -141,12 +163,15 @@ prometioWebhook.post('/', async (c) => {
     const cliente =
       (await getCliente(ctx, cot.empresa.id)) ??
       (await upsertClienteDesdePrometio(ctx, { id: cot.empresa.id, nombre: cot.empresa.nombre, activo: cot.empresa.activo }));
+    await guardarRucSiViene(ctx, cliente.id, cot.empresa.ruc);
+    // El RUC no va en el borrador: lo ven más personas y agentes que los de gestión.
+    const { ruc: _ruc, ...empresaSinRuc } = cot.empresa;
     const principal = cot.lineas[0]?.servicio;
     const borrador = await guardarBorradorPrometio(ctx, {
       cliente_id: cliente.id,
       prometio_cotizacion_id: cot.cotizacion_id,
       plantilla_sugerida_id: principal ? await plantillaParaServicio(ctx, principal) : null,
-      payload: cot,
+      payload: { ...cot, empresa: empresaSinRuc },
     });
     await audit(ctx, {
       accion: 'cotizacion_ganada',

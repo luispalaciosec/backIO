@@ -134,6 +134,7 @@ const TEMAS: [tema: string, tablas: Record<string, string>][] = [
       tenants: 'Organizaciones. Hoy solo Geeks; toda tabla de negocio lleva su `tenant_id`.',
       usuarios: 'Personas con acceso: rol, capacidad semanal, área y su usuario de Basecamp.',
       clientes: 'Clientes de la agencia (mismo id que en PrometIO), con su proyecto de Basecamp y su mesa.',
+      clientes_datos_fiscales: 'RUC de cada cliente, enviado por PrometIO. Aparte de `clientes` para que solo lo lea gestión.',
       mesas: 'Equipos de trabajo (Orión, Omega) con su proyecto y sus boards de Basecamp.',
       invitaciones: 'Invitaciones pendientes para crear cuentas.',
     },

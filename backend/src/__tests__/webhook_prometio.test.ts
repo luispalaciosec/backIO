@@ -13,6 +13,7 @@ const m = vi.hoisted(() => {
     audit: vi.fn(),
     notificar: vi.fn(),
     logo: vi.fn(),
+    ruc: vi.fn(),
     borrador: vi.fn(),
     plantilla: vi.fn(),
   };
@@ -21,6 +22,7 @@ vi.mock('../lib/db', () => ({ serviceClient: () => ({}), upsertClienteDesdeProme
 vi.mock('../lib/notificaciones', () => ({ notificar: m.notificar }));
 vi.mock('../lib/db/tenants', () => ({ tenantPorDefecto: async () => 'tenant-geeks' }));
 vi.mock('../lib/db/clientes', () => ({ ponerLogoSiFalta: m.logo }));
+vi.mock('../lib/db/datos_fiscales', () => ({ guardarRuc: m.ruc }));
 vi.mock('../lib/db/proyectos', () => ({ guardarBorradorPrometio: m.borrador, plantillaParaServicio: m.plantilla }));
 
 import { prometioWebhook, montoUsd } from '../routes/webhooks/prometio';
@@ -109,6 +111,32 @@ describe('webhook de PrometIO', () => {
     await enviar('cotizacion.aprobada', { cotizacion_id: randomUUID(), empresa, lineas: [] });
     expect(m.upsert).toHaveBeenCalledWith(expect.anything(), empresa);
     expect(m.borrador).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ plantilla_sugerida_id: null }));
+  });
+  // 26/12/2026: el RUC llegaba y no se guardaba; además quedaba dentro del borrador, que ven más personas y agentes.
+  it('guarda el RUC de la empresa, sin espacios', async () => {
+    await enviar('empresa.actualizada', { ...empresa, ruc: ' 1790012345 001 ' });
+    expect(m.ruc).toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'tenant-geeks' }), empresa.id, '1790012345001');
+  });
+  it('sin RUC, vacío o con algo que no parece un RUC: no toca el que ya estaba y acepta el evento', async () => {
+    for (const ruc of [undefined, null, '', '   ', 'no tiene / pendiente', '1'.repeat(60)])
+      expect((await enviar('empresa.actualizada', { ...empresa, ruc })).status).toBe(200);
+    expect(m.ruc).not.toHaveBeenCalled();
+  });
+  it('en una cotización también lo guarda, y el borrador queda sin RUC', async () => {
+    m.getCliente.mockResolvedValue({ id: empresa.id, nombre: 'Acme EC' });
+    await enviar('cotizacion.aprobada', { cotizacion_id: randomUUID(), empresa: { ...empresa, ruc: '1790012345001' }, lineas: [] });
+    expect(m.ruc).toHaveBeenCalledWith(expect.anything(), empresa.id, '1790012345001');
+    const guardado = m.borrador.mock.calls[0]![1] as { payload: { empresa: object } };
+    expect(guardado.payload.empresa).toMatchObject({ id: empresa.id, nombre: 'Acme EC' });
+    expect(JSON.stringify(guardado)).not.toMatch(/ruc|1790012345001/);
+  });
+  it('si el RUC no se puede guardar, el cliente y el borrador se guardan igual', async () => {
+    m.ruc.mockRejectedValue(new Error('sin tabla'));
+    m.getCliente.mockResolvedValue({ id: empresa.id, nombre: 'Acme EC' });
+    const conRuc = { ...empresa, ruc: '1790012345001' };
+    expect((await enviar('empresa.creada', conRuc)).status).toBe(200);
+    expect((await enviar('cotizacion.aprobada', { cotizacion_id: randomUUID(), empresa: conRuc, lineas: [] })).status).toBe(200);
+    expect(m.borrador).toHaveBeenCalled();
   });
   it('payload inválido: 400 auditado; evento desconocido: 200 ignorado (PrometIO no reintenta)', async () => {
     const malo = await enviar('cotizacion.aprobada', { cotizacion_id: 'no-uuid' });

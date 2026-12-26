@@ -758,6 +758,45 @@ export type Database = {
           },
         ];
       };
+      clientes_datos_fiscales: {
+        Row: {
+          cliente_id: string;
+          tenant_id: string;
+          ruc: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          cliente_id: string;
+          tenant_id: string;
+          ruc: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          cliente_id?: string;
+          tenant_id?: string;
+          ruc?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'clientes_datos_fiscales_cliente_id_fkey';
+            columns: ['cliente_id'];
+            isOneToOne: false;
+            referencedRelation: 'clientes';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'clientes_datos_fiscales_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'tenants';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       costos_personal: {
         Row: {
           id: string;

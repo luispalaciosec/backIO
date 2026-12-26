@@ -171,6 +171,7 @@ export default async function FichaClientePage({ params: pP }: { params: Promise
             )}
             <div className="min-w-0">
               <h1 className="text-2xl font-bold truncate">{f.cliente.nombre}</h1>
+              {f.ruc && <p className="text-sm text-gray-600 tabular-nums">RUC {f.ruc}</p>}
               <div className="flex items-center gap-2 mt-1 text-sm">
                 <span className="inline-block w-3 h-3 rounded-full" style={{ backgroundColor: COLOR_SALUD[f.salud.salud] }} />
                 <span className="font-medium">{SALUD_TEXTO[f.salud.salud]}</span>

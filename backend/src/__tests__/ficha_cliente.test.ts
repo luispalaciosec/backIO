@@ -33,6 +33,7 @@ vi.mock('../lib/db/mesas', async (orig) => ({
   ...(await orig<object>()),
   getMesa: async () => ({ id: 'omega', nombre: 'Mesa Omega', lider_id: 'elias' }),
 }));
+vi.mock('../lib/db/datos_fiscales', () => ({ rucDeCliente: async () => null }));
 vi.mock('../lib/db/usuarios', () => ({
   listUsuarios: async () => [
     { id: 'grace', nombre: 'Grace Franco', activo: true, avatar_url: 'https://bc/grace.png', email: 'grace@geeks.ec' },
