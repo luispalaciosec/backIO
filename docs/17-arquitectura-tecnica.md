@@ -299,6 +299,7 @@ la elección explícita de toda la agencia. Sin `?mesa=`, la pantalla usa `usuar
 devuelve `GET /usuarios/me` y guarda `PUT /usuarios/me/mesa` al elegir una mesa. El Dashboard acepta `?dias=7|30|90`
 (los campos `_30d` miden esa ventana; `ventana_dias` la informa). El Backlog guarda la mesa en sus filtros, pero no en el
 respaldo local, para que al volver mande la mesa preferida. Daily y Mi día no usan la barra.
+Si la mesa preferida ya no está activa, `GET /usuarios/me` la devuelve vacía y las pantallas abren en toda la agencia.
 
 ### Celular e instalación (PWA, 29/11/2026)
 
