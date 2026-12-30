@@ -34,8 +34,7 @@ qué se avisó, la nota y hasta cuándo se pospuso. Todo entra por rutas propias
   y a los agentes.
 - **Empezó:** el proyecto tiene al menos una tarea en ejecución, en revisión o completada. **Entregado:** todas sus tareas
   terminadas, o el proyecto marcado como completado.
-- **Vencida sin pago (etapa 1):** primero la ejecutiva, para que confirme con administración; a los 2 días hábiles, también
-  operaciones y gerencia.
+- **Vencida sin pago:** desde el día siguiente avisa a la ejecutiva, operaciones y gerencia, como dice el diseño.
 
 ## Review Focus
 

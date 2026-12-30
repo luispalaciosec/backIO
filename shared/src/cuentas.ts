@@ -336,15 +336,13 @@ function alertaDeFactura(c: CuentaDatos, f: Factura, hoy: string, feriados: read
       accion: 'Llama y confirma que la recibieron y que está en proceso de pago.',
     };
   }
-  return alertaVencida(c, f, p, hoy, feriados, base);
+  return alertaVencida(f, p, hoy, base);
 }
 
 function alertaVencida(
-  c: CuentaDatos,
   f: Factura,
   p: Pagador | undefined,
   hoy: string,
-  feriados: readonly string[],
   base: Pick<AlertaCuenta, 'cliente_id' | 'factura_id' | 'proyecto_id' | 'contacto_id' | 'llamar'>,
 ): AlertaCuenta | null {
   const vence = vencimientoDe(f, p, hoy);
@@ -353,7 +351,8 @@ function alertaVencida(
     ...base,
     clave: `vencida:${f.id}`,
     tipo: 'vencida',
-    nivel: hoy >= sumarHabiles(sumarDias(vence, 1), 2, feriados) ? 2 : 1,
+    // Diseño aprobado: vencida avisa a todos desde el primer día.
+    nivel: 2,
     color: 'rojo',
     titulo: `${nombreFactura(f)}: venció el ${fechaDMA(vence)} y no figura pagada`,
     accion: 'Confirma con administración si ya entró el pago. Si entró, márcala pagada; si no, llama al cliente.',
@@ -438,7 +437,8 @@ export function alertasDeCuenta(c: CuentaDatos, hoy: string, feriados: readonly 
     as.push({
       clave: `persona_salio:${persona.id}`,
       tipo: 'persona_salio',
-      nivel: 1,
+      // Es la causa de lo demás: va primera y avisa a todos desde el inicio.
+      nivel: 2,
       color: 'rojo',
       cliente_id: c.cliente_id,
       titulo: `${persona.nombre} ya no trabaja ahí y era quien ${papeles.map((p) => (p === 'recibe' ? 'recibía las facturas' : 'pagaba')).join(' y ')}`,

@@ -230,12 +230,11 @@ describe('alertas de facturas', () => {
     expect(tipos(cuenta({ facturas: [enviada('2026-12-01', { pagada_el: '2026-12-09' })] }), '2027-03-01')).toEqual([]);
     expect(tipos(cuenta({ facturas: [enviada('2026-12-01', { anulada_at: '2026-12-09T00:00:00Z' })] }), '2027-03-01')).toEqual([]);
   });
-  it('vencida: el día siguiente a la ejecutiva; 2 hábiles después sube', () => {
+  it('vencida: desde el día siguiente avisa también a operaciones y gerencia', () => {
     // Emitida 01/12 + 30 = jueves 31/12.
     const c = cuenta({ facturas: [enviada('2026-12-01', { recibida_el: '2026-12-02', recibida_medio: 'llamada' })] });
     expect(tipos(c, '2026-12-31')).toEqual([]);
-    expect(tipos(c, '2027-01-01')).toEqual(['vencida:1']);
-    expect(tipos(c, '2027-01-05')).toEqual(['vencida:2']);
+    expect(tipos(c, '2027-01-01')).toEqual(['vencida:2']);
   });
 });
 

@@ -15,6 +15,16 @@ Los tres pendientes de código que quedaban se cerraron el 11/10/2026 (ver más 
   ([cómo](./operacion.md#rotar-el-secreto-del-webhook-de-basecamp)). No hay rotación automática ni calendario.
 - **Capturas del manual con datos reales** (M15) y **reparaciones por script** (M10): ver la tabla de medios.
 
+## Superficie pública nueva: confirmar una factura (30/12/2026)
+
+`/factura/<enlace>` y `/api/confirmar/<enlace>` se abren sin sesión ([Cuentas al día](./25-cuentas-al-dia.md)):
+- el enlace tiene 256 bits al azar, caduca a los 60 días y admite una sola respuesta; en la base queda solo su huella;
+- muestra el número de la factura y la fecha de envío, nunca el monto, el cliente ni la persona;
+- abrirlo no cambia nada: la respuesta va por POST;
+- límite de peticiones por dirección, sin indexar, sin `Referer`, y el enlace se tacha en los registros y en Sentry.
+
+`/api/webhooks/resend` recibe los correos rebotados y exige la firma de Resend; sin secreto configurado rechaza todo.
+
 ## Cerrado el 11/10/2026
 
 | Hallazgo | Qué se hizo | Prueba |

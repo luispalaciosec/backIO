@@ -34,6 +34,11 @@ describe('rutaInterna (redirección después del login)', () => {
 });
 
 describe('limpiarUrl (lo que se manda a Sentry)', () => {
+  it('quita el enlace personal del correo de facturas', () => {
+    expect(limpiarUrl('https://backio.vercel.app/factura/secreto?no=1')).toBe('https://backio.vercel.app/factura/[redactado]');
+    expect(limpiarUrl('https://api.test/api/confirmar/secreto')).toBe('https://api.test/api/confirmar/[redactado]');
+    expect(limpiarUrl('https://backio.vercel.app/cuentas')).toBe('https://backio.vercel.app/cuentas');
+  });
   it('quita el token del portal y toda query', () => {
     expect(limpiarUrl('https://backio.vercel.app/p/tok_secreto/x?pin=1')).toBe('https://backio.vercel.app/p/[redactado]/x');
     expect(limpiarUrl('https://backio.vercel.app/auth/establecer-clave?token_hash=abc&type=invite')).toBe(

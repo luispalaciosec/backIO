@@ -6,6 +6,7 @@ const PUBLICAS = [
   /^\/auth\//,
   /^\/oauth\//,
   /^\/p\//,
+  /^\/factura\//,
   /^\/robots\.txt/,
   /^\/_next\//,
   /^\/favicon/,

@@ -35,6 +35,8 @@ const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
 export interface CorreoConfirmacion {
   asunto: string;
+  /** Lo que muestra la bandeja de entrada junto al asunto. */
+  vista_previa: string;
   parrafos: string[];
   firma: string;
   pie: string;
@@ -43,19 +45,19 @@ export interface CorreoConfirmacion {
 /** El texto del correo. La ejecutiva ve exactamente esto antes de enviarlo. Nunca lleva el monto. */
 export function textoConfirmacion(
   f: Pick<Factura, 'numero' | 'enviada_el'>,
-  contacto: string,
-  firma: string,
-  hoy: string,
+  x: { contacto: string; razonSocial: string; firma: string; hoy: string },
 ): CorreoConfirmacion {
   return {
-    asunto: `¿Recibió la factura ${f.numero}?`,
+    asunto: `Factura ${f.numero} de Geeks Ecuador: ¿la recibió?`,
+    vista_previa: 'Confírmenos que le llegó, o avísenos si ya no le corresponde.',
     parrafos: [
-      `Hola, ${contacto}:`,
-      `El ${fechaDMA(f.enviada_el!)} le enviamos la factura ${f.numero} de Geeks. ¿Nos confirma que la recibió?`,
-      'Si no le llegó, responda a este correo y se la volvemos a enviar.',
+      `Hola, ${x.contacto}:`,
+      `Soy ${x.firma}, de Geeks Ecuador. El ${fechaDMA(f.enviada_el!)} enviamos la factura ${f.numero} a nombre de ${x.razonSocial.replace(/\.$/, '')}. ¿Nos confirma que la recibió?`,
+      'Al pulsar un botón se abre una página donde confirma su respuesta. No le pediremos claves ni datos. «Ya no me corresponde» es para avisarnos que usted ya no recibe estas facturas.',
+      'Si no le llegó, responda a este correo y se la volvemos a enviar. Si sabe quién las recibe ahora, cuéntenos también por aquí.',
     ],
-    firma,
-    pie: `Este enlace es personal, sirve una sola vez y caduca el ${fechaDMA(sumarDias(hoy, DIAS_ENLACE))}.`,
+    firma: x.firma,
+    pie: `Este enlace es personal, sirve una sola vez y caduca el ${fechaDMA(sumarDias(x.hoy, DIAS_ENLACE))}.`,
   };
 }
 
@@ -63,6 +65,7 @@ export function htmlConfirmacion(c: CorreoConfirmacion, url: string): string {
   const p = (t: string) => `<p style="margin:0 0 14px;font-size:16px;line-height:1.5;color:#1D2939">${esc(t)}</p>`;
   const [saludo, pregunta, ...resto] = c.parrafos;
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#FFFFFF;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<div style="display:none;max-height:0;overflow:hidden">${esc(c.vista_previa)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:28px 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px"><tr><td>
 ${p(saludo ?? '')}${p(pregunta ?? '')}
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 20px"><tr>
@@ -106,7 +109,8 @@ async function preparar(ctx: DbCtx, facturaId: string, puedeTodas: boolean) {
     usuarios.find((u) => a.cuenta.ejecutivas.includes(u.id)) ??
     usuarios.find((u) => u.id === ctx.usuarioId);
   if (!ejecutiva) throw new DbError('La cuenta no tiene ejecutiva que reciba la respuesta', 422);
-  return { f, contacto, ejecutiva, correo: textoConfirmacion(f, contacto.nombre, ejecutiva.nombre, hoy) };
+  const razonSocial = a.datos.pagadores.find((p) => p.id === f.pagador_id)?.nombre ?? a.cuenta.duena.nombre;
+  return { f, contacto, ejecutiva, correo: textoConfirmacion(f, { contacto: contacto.nombre, razonSocial, firma: ejecutiva.nombre, hoy }) };
 }
 
 /** Lo que la ejecutiva revisa antes de enviar. */

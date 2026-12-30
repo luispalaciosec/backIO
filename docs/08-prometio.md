@@ -21,6 +21,8 @@ después.
 | --------------------- | ---------------- | --------------------------------- |
 | Cliente / cuenta      | **PrometIO**     | BackIO consume (read-only)        |
 | Contacto del cliente  | **PrometIO**     | BackIO consume para el portal     |
+| Quién recibe y paga   | **BackIO**       | PrometIO no lo tiene              |
+| Proforma y su número  | **PrometIO**     | BackIO anota número y aprobación  |
 | Cotización            | **PrometIO**     | BackIO referencia por ID          |
 | Etapa comercial       | **PrometIO**     | BackIO no toca                    |
 | Proyecto en ejecución | **BackIO**       | PrometIO consume para ver entrega |

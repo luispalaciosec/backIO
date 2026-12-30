@@ -198,3 +198,15 @@ body {
     position-try-fallbacks: flip-block, flip-inline;
   }
 }
+
+/* Ventanas (<dialog> modal): el desplazamiento no pasa a la página de atrás. */
+.ventana:modal {
+  overscroll-behavior: contain;
+}
+.ventana::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.ventana .input:user-invalid {
+  border-color: theme('colors.red.600');
+}

@@ -8,6 +8,7 @@ import { Barras, Kpi, Semaforo } from '@/components/dashboard/Charts';
 import { fechaCorta, ESTADO_LABEL } from '@/lib/format';
 import { COLOR_ESTADO } from '@/components/backlog/colores';
 import { useAvisosCarga } from '@/lib/useAvisosCarga';
+import { CobrosEnRiesgo } from '@/components/cuentas/CobrosEnRiesgo';
 import { AvisoCarga } from '@/components/ui/AvisoCarga';
 import { ComoSeCalcula } from '@/components/ui/ComoSeCalcula';
 import { BarraContexto, MesaChips, OpcionesPeriodo, useIrA, useMesaElegida } from '@/components/ui/BarraContexto';
@@ -131,6 +132,8 @@ export default function DashboardPage() {
           />
         }
       />
+
+      <CobrosEnRiesgo />
 
       {k && (
         <section aria-label="Resumen" className="grid gap-3 grid-cols-2 lg:grid-cols-5">

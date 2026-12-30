@@ -1,6 +1,7 @@
 import type { Cliente } from '@backio/shared';
 import { apiServer } from '@/lib/api.server';
 import { meServer } from '@/lib/me.server';
+import { CobrosEnRiesgo } from '@/components/cuentas/CobrosEnRiesgo';
 import { PreguntasEntrega } from './PreguntasEntrega';
 import { MiDiaVista } from './MiDiaVista';
 
@@ -16,6 +17,7 @@ export default async function MiDiaPage() {
         <h1 className="text-2xl font-bold">Mi día{me.nombre ? ` · ${me.nombre.split(' ')[0]}` : ''}</h1>
         <p className="text-sm text-gray-500">Lo tuyo para hoy, empezando por lo que necesita una respuesta.</p>
       </header>
+      <CobrosEnRiesgo soloMias />
       <PreguntasEntrega clientes={nombres} />
       <MiDiaVista clientes={nombres} />
     </div>

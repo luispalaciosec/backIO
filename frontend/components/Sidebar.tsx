@@ -27,6 +27,7 @@ const GRUPOS: Grupo[] = [
     items: [
       { href: '/backlog', label: 'Backlog', icon: 'backlog' },
       { href: '/clientes', label: 'Clientes', icon: 'clientes' },
+      { href: '/cuentas', label: 'Cuentas al día', icon: 'cobro' },
       { href: '/proyectos', label: 'Proyectos', icon: 'proyectos' },
       { href: '/huerfanos', label: 'Entradas Basecamp', icon: 'entradas' },
     ],
@@ -232,7 +233,7 @@ export function Sidebar({ email, rol, cajon = false }: { email: string; rol: Rol
                 : {
                     ...g,
                     items: g.items
-                      .filter((i) => i.href !== '/evolutivo' && i.href !== '/personas' && i.href !== '/clientes')
+                      .filter((i) => !['/evolutivo', '/personas', '/clientes', '/cuentas'].includes(i.href))
                       .map((i) => (i.href === '/kpis' ? { ...i, label: 'Mis KPIs' } : i)),
                   }
             }
