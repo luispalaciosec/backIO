@@ -92,6 +92,19 @@ const ADMIN_GRUPOS: Grupo[] = [
     ],
   },
 ];
+/** Accesos personales del pie del menú. */
+const CUENTA: (Hoja & { titulo: string })[] = [
+  {
+    href: '/mi-basecamp',
+    label: 'Mi Basecamp',
+    icon: 'basecamp',
+    titulo: 'Mi Basecamp: lo que haces aquí sale a tu nombre en Basecamp',
+  },
+  { href: '/mi-avisos', label: 'Mis avisos', icon: 'campana', titulo: 'Mis avisos: recíbelos en el celular o la computadora' },
+  { href: '/mi-google', label: 'Mi Calendar', icon: 'calendario', titulo: 'Mi Google Calendar: tus reuniones cuentan como trabajo' },
+];
+const CASILLA =
+  'flex items-center gap-2 min-w-0 rounded-md px-2 py-1.5 text-xs [@media(pointer:coarse)]:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50';
 const KEY_ABIERTOS = 'backio:sidebar:abiertos'; // preferencia de UI
 const KEY = 'backio:sidebar:colapsado'; // preferencia de UI, no dato de negocio
 
@@ -204,7 +217,7 @@ export function Sidebar({ email, rol, cajon = false }: { email: string; rol: Rol
           )}
         </Link>
       </div>
-      <nav className="flex-1 p-2 space-y-1 overflow-y-auto">
+      <nav className="flex-1 min-h-0 p-2 space-y-1 overflow-y-auto overscroll-contain">
         {PRINCIPALES.map((i) => (
           <Item key={i.href} {...i} />
         ))}
@@ -244,35 +257,46 @@ export function Sidebar({ email, rol, cajon = false }: { email: string; rol: Rol
           </Link>
         )}
       </nav>
+      {/* Pie: cada acceso en su casilla (dos por fila); en una sola fila no cabían en 240 px y se montaban sobre la página. */}
       <div
-        className={`p-2 border-t border-gray-200 text-xs text-gray-500 flex items-center gap-2 ${colapsado ? 'flex-col' : 'justify-between'} ${cajon ? 'flex-wrap pb-[max(0.5rem,env(safe-area-inset-bottom))]' : ''}`}
+        className={`shrink-0 p-2 border-t border-gray-200 text-xs text-gray-500 space-y-1 ${cajon ? 'pb-[max(0.5rem,env(safe-area-inset-bottom))]' : ''}`}
       >
-        {!colapsado && (
-          <span className="truncate flex-1" title={rol ? `Rol: ${rol}` : ''}>
-            {email}
-            {rol ? <span className="text-gray-400"> · {rol}</span> : null}
-          </span>
-        )}
-        <Link href="/mi-basecamp" className="btn-ghost px-2 py-1" title="Mi Basecamp: lo que haces aquí sale a tu nombre en Basecamp">
-          {colapsado ? <Icono nombre="basecamp" titulo="Mi Basecamp" /> : 'Mi Basecamp'}
-        </Link>
-        <Link href="/mi-avisos" className="btn-ghost px-2 py-1" title="Mis avisos: recíbelos en el celular o la computadora">
-          {colapsado ? <Icono nombre="campana" titulo="Mis avisos" /> : 'Mis avisos'}
-        </Link>
-        <Link href="/mi-google" className="btn-ghost px-2 py-1" title="Mi Google Calendar: tus reuniones cuentan como trabajo">
-          {colapsado ? <Icono nombre="calendario" titulo="Mi Calendar" /> : 'Mi Calendar'}
-        </Link>
-        <SignOutButton />
-        {!cajon && (
-          <button
-            onClick={toggle}
-            className="btn-ghost px-2 py-1"
-            title={colapsado ? 'Expandir panel' : 'Ocultar panel'}
-            aria-label="Alternar panel"
-          >
-            <Icono nombre={colapsado ? 'expandir' : 'contraer'} className="w-4 h-4" />
-          </button>
-        )}
+        <div className={colapsado ? 'flex flex-col gap-1' : 'grid grid-cols-[auto_1fr] gap-1'}>
+          {CUENTA.map((c) => (
+            <Link
+              key={c.href}
+              href={c.href}
+              title={c.titulo}
+              aria-current={pathname === c.href ? 'page' : undefined}
+              className={`${CASILLA} ${colapsado ? 'justify-center' : ''} ${pathname === c.href ? 'bg-brand/10 text-brand font-medium' : 'text-gray-700 hover:bg-gray-100'}`}
+            >
+              <Icono nombre={c.icon} className={colapsado ? 'w-5 h-5' : 'w-4 h-4'} titulo={colapsado ? c.label : undefined} />
+              {!colapsado && <span className="truncate">{c.label}</span>}
+            </Link>
+          ))}
+          <SignOutButton
+            soloIcono={colapsado}
+            className={`${CASILLA} text-gray-700 hover:bg-gray-100 ${colapsado ? 'justify-center' : ''}`}
+          />
+        </div>
+        <div className={`flex items-center gap-2 ${colapsado ? 'justify-center' : 'pl-2'}`}>
+          {!colapsado && (
+            <span className="truncate flex-1 min-w-0" title={rol ? `${email} · Rol: ${rol}` : email}>
+              {email}
+            </span>
+          )}
+          {!cajon && (
+            <button
+              type="button"
+              onClick={toggle}
+              className={`${CASILLA} shrink-0 text-gray-700 hover:bg-gray-100`}
+              title={colapsado ? 'Expandir panel' : 'Ocultar panel'}
+              aria-label={colapsado ? 'Expandir panel' : 'Ocultar panel'}
+            >
+              <Icono nombre={colapsado ? 'expandir' : 'contraer'} className="w-4 h-4" />
+            </button>
+          )}
+        </div>
       </div>
     </aside>
   );

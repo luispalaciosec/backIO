@@ -37,6 +37,7 @@ const TRAZOS = {
   mas: 'M12 5v14M5 12h14',
   menu: 'M4 6h16M4 12h16M4 18h16',
   campana: 'M6 9a6 6 0 0 1 12 0c0 6 2.5 8 2.5 8h-17S6 15 6 9M10 20.5a2 2 0 0 0 4 0',
+  salir: 'M14 4H5v16h9M10 12h10M16 8l4 4-4 4',
   flecha: 'M9 6l6 6-6 6',
   expandir: 'M13 6l6 6-6 6M5 6l6 6-6 6',
   contraer: 'M11 6l-6 6 6 6M19 6l-6 6 6 6',
