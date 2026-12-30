@@ -131,6 +131,9 @@ export default async function ClientesPage({ searchParams: spP }: { searchParams
                     <Link className="font-medium hover:underline" href={`/clientes/${c.id}`}>
                       {c.nombre}
                     </Link>
+                    {c.empresa_id && (
+                      <div className="text-xs text-gray-600">De {clientes.find((x) => x.id === c.empresa_id)?.nombre ?? 'una empresa'}</div>
+                    )}
                     {s?.salud_motivos?.length ? <div className="text-[11px] text-gray-500">{s.salud_motivos.join(' · ')}</div> : null}
                   </td>
                   <td className="td">

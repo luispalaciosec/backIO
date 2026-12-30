@@ -12,6 +12,7 @@ import { COLOR_SALUD } from '@/components/dashboard/Charts';
 import { AvanceBar } from '@/components/ui/AvanceBar';
 import { EstadoChip } from '@/components/ui/EstadoChip';
 import { CuentaPanel } from '@/components/cuentas/CuentaPanel';
+import { Luz, TEXTO_SEMAFORO } from '@/components/cuentas/comun';
 import { Sugerencias } from './Sugerencias';
 import { InformeParaCliente } from './InformeParaCliente';
 import { RentabilidadCliente } from './Rentabilidad';
@@ -135,6 +136,38 @@ function ListaTareas({
   );
 }
 
+/** La empresa y todos sus proyectos, para pasar de uno a otro sin perder de vista que son del mismo cliente. */
+function DeLaEmpresa({ cuenta, aqui }: { cuenta: CuentaDetalle; aqui: string }) {
+  const caja = (id: string) =>
+    `block h-full rounded-md border px-3 py-2.5 ${id === aqui ? 'border-brand bg-brand/5' : 'border-gray-200 bg-white hover:border-brand'}`;
+  return (
+    <nav aria-label={`Proyectos de ${cuenta.cliente}`} className="text-sm">
+      <h2 className="font-semibold mb-2">
+        {aqui === cuenta.cliente_id ? (
+          'Sus proyectos'
+        ) : (
+          <>
+            Es de{' '}
+            <Link href={`/clientes/${cuenta.cliente_id}`} className="link-action">
+              {cuenta.cliente}
+            </Link>
+          </>
+        )}
+      </h2>
+      <ul className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))]">
+        {cuenta.clientes.map((c) => (
+          <li key={c.id}>
+            <Link href={`/clientes/${c.id}`} aria-current={c.id === aqui ? 'page' : undefined} className={caja(c.id)}>
+              <span className="block font-medium break-words">{c.nombre}</span>
+              <Luz color={c.salud} texto={TEXTO_SEMAFORO.entregables[c.salud]} />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 /** Ficha del cliente (docs/21): quién lo lleva, cómo está y qué hacer. */
 export default async function FichaClientePage({ params: pP }: { params: Promise<{ id: string }> }) {
   const { id } = await pP;
@@ -154,6 +187,23 @@ export default async function FichaClientePage({ params: pP }: { params: Promise
   const cerrados = f.proyectos.filter((p) => ['completado', 'cancelado'].includes(p.estado));
   const cotizado = enCurso.reduce((s, p) => s + (p.valor_cotizado ?? 0), 0);
   const color = f.cliente.color_primario ?? '#0073EA';
+
+  // La empresa que solo reúne proyectos no tiene tareas propias: su ficha son sus proyectos y su cobro, no una hoja en cero.
+  if (cuenta && cuenta.clientes.length > 0 && cuenta.cliente_id === f.cliente.id && !f.proyectos.length && !i.activos)
+    return (
+      <div className="space-y-5">
+        <header>
+          <h1 className="text-2xl font-bold break-words">{f.cliente.nombre}</h1>
+          <p className="text-sm text-gray-600">
+            Empresa con {cuenta.clientes.length === 1 ? '1 proyecto' : `${cuenta.clientes.length} proyectos`}
+            {cuenta.ejecutivas.length ? ` · ${cuenta.ejecutivas.map((e) => e.nombre).join(', ')}` : ' · Sin ejecutiva'}
+            {f.ruc ? ` · RUC ${f.ruc}` : ''}
+          </p>
+        </header>
+        <DeLaEmpresa cuenta={cuenta} aqui={f.cliente.id} />
+        <CuentaPanel inicial={cuenta} rol={me.rol} />
+      </div>
+    );
 
   return (
     <div className="space-y-5">
@@ -213,6 +263,7 @@ export default async function FichaClientePage({ params: pP }: { params: Promise
         </div>
       </header>
 
+      {cuenta && cuenta.clientes.length > 0 && <DeLaEmpresa cuenta={cuenta} aqui={f.cliente.id} />}
       {cuenta && <CuentaPanel inicial={cuenta} rol={me.rol} />}
 
       {f.tareas.esperando_cliente.length > 0 && (

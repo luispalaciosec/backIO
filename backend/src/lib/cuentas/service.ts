@@ -40,9 +40,10 @@ import {
   topeDeFactura,
   vencimientoDe,
 } from '@backio/shared';
+import { randomUUID } from 'node:crypto';
 import { audit } from '../db/audit';
 import { DbError, serviceClient, type DbCtx } from '../db/client';
-import { listClientes } from '../db/clientes';
+import { clienteDuplicado, insertCliente, listClientes, ponerEmpresa, slugify } from '../db/clientes';
 import { ultimaSaludPorCliente } from '../db/cliente_salud';
 import { rucDeCliente } from '../db/datos_fiscales';
 import { leerFeriados } from '../db/feriados';
@@ -159,6 +160,7 @@ function armar(
   const de = <T extends { cliente_id: string }>(xs: T[]) => cuenta.ids.flatMap((c) => xs.filter((x) => x.cliente_id === c));
   const ids = new Set(cuenta.clientes.map((c) => c.id));
   const cobros = new Map(t.cobros.map((c) => [c.proyecto_id, c]));
+  const nombreDe = new Map(cuenta.clientes.length > 1 ? cuenta.clientes.map((c) => [c.id, c.nombre]) : []);
   const suyos = proyectos
     .filter((p) => ids.has(p.cliente_id))
     .map((p): ProyectoCobro => {
@@ -167,6 +169,7 @@ function armar(
       return {
         id: p.id,
         nombre: p.nombre,
+        cliente: nombreDe.get(p.cliente_id),
         creado_el: diaLocal(p.created_at),
         ...avanceDeCobro(p, tareas.get(p.id) ?? [], hoy),
         estado: p.estado,
@@ -244,6 +247,9 @@ function resumir(
     cliente_id: a.cuenta.duena.id,
     cliente: a.cuenta.duena.nombre,
     ejecutivas: x.usuarios.filter((u) => a.cuenta.ejecutivas.includes(u.id)).map((u) => ({ id: u.id, nombre: u.nombre })),
+    clientes: a.cuenta.clientes
+      .filter((c) => c.id !== a.cuenta.duena.id)
+      .map((c) => ({ id: c.id, nombre: c.nombre, salud: x.salud.get(c.id) ?? 'gris' })),
     mia: !!x.usuarioId && a.cuenta.ejecutivas.includes(x.usuarioId),
     mapa: { color: mapa.color, motivos: mapa.motivos, paso: mapa.paso, por_confirmar: mapa.por_confirmar },
     entregables: entregables(a.cuenta, x.salud),
@@ -278,9 +284,15 @@ export function ordenarResumenes(xs: CuentaResumen[]): CuentaResumen[] {
   return [...xs].sort((a, b) => peso(b) - peso(a) || a.cliente.localeCompare(b.cliente, 'es'));
 }
 
+/** PrometIO también manda contactos del CRM que todavía no son clientes: sin mesa, ejecutiva, proyectos ni nada cargado, no salen. */
+const conTrabajo = ({ cuenta, datos }: CuentaArmada): boolean =>
+  cuenta.clientes.some((c) => c.mesa_id || c.ejecutiva_id) ||
+  datos.proyectos.length + datos.contactos.length + datos.facturas.length > 0 ||
+  datos.pagadores.some((p) => p.id !== PAGADOR_PRINCIPAL);
+
 export async function resumenCuentas(ctx: DbCtx, hoy = hoyLocal()): Promise<CuentaResumen[]> {
   const [cuentas, x] = await Promise.all([armarCuentas(ctx, { hoy }), contexto(ctx, hoy)]);
-  return ordenarResumenes(cuentas.map((a) => resumir(a, x)));
+  return ordenarResumenes(cuentas.filter(conTrabajo).map((a) => resumir(a, x)));
 }
 
 export async function detalleCuenta(ctx: DbCtx, clienteId: string, gerencia: boolean, hoy = hoyLocal()): Promise<CuentaDetalle | null> {
@@ -372,40 +384,103 @@ export async function editarContacto(
   });
 }
 
-export async function asignarPapel(
+/** Pone a una persona en uno o varios papeles; `soltar`, los que deja vacíos. */
+export async function asignarPapeles(
   ctx: DbCtx,
   clienteId: string,
-  d: { papel: Papel; pagador_id?: string | null; contacto_id: string | null; reemplazo_id: string | null },
+  d: { papeles: Papel[]; soltar?: Papel[]; pagador_id?: string | null; contacto_id: string | null; reemplazo_id: string | null },
   hoy = hoyLocal(),
 ): Promise<void> {
   const a = await cuentaDe(ctx, clienteId);
   if (d.contacto_id && d.contacto_id === d.reemplazo_id) throw new DbError('El reemplazo tiene que ser otra persona', 422);
-  const antes = a.datos.papeles.find((p) => p.papel === d.papel && (!esPapelDeCobro(d.papel) || p.pagador_id === d.pagador_id));
-  for (const id of [d.contacto_id, d.reemplazo_id]) {
-    if (!id) continue;
-    const c = a.datos.contactos.find((x: Contacto) => x.id === id);
-    if (!c) throw new DbError('Persona no encontrada', 404);
-    // Quien ya estaba puede quedarse (se cambia solo el otro); nadie que se fue entra a un papel.
-    if (seFue(c, hoy) && id !== antes?.contacto_id && id !== antes?.reemplazo_id) throw new DbError(`${c.nombre} ya no trabaja ahí`, 422);
+  const cambios = [
+    ...d.papeles.map((papel) => ({ papel, contacto_id: d.contacto_id, reemplazo_id: d.contacto_id ? d.reemplazo_id : null })),
+    ...(d.soltar ?? []).map((papel) => ({ papel, contacto_id: null, reemplazo_id: null })),
+  ].map((x) => ({
+    ...x,
+    antes: a.datos.papeles.find((p) => p.papel === x.papel && (!esPapelDeCobro(x.papel) || p.pagador_id === d.pagador_id)),
+  }));
+  // Primero se revisa todo: o cambian todos los papeles o ninguno.
+  for (const x of cambios) {
+    for (const id of [x.contacto_id, x.reemplazo_id]) {
+      if (!id) continue;
+      const c = a.datos.contactos.find((y: Contacto) => y.id === id);
+      if (!c) throw new DbError('Persona no encontrada', 404);
+      // Quien ya estaba puede quedarse (se cambia solo el otro); nadie que se fue entra a un papel.
+      if (seFue(c, hoy) && id !== x.antes?.contacto_id && id !== x.antes?.reemplazo_id)
+        throw new DbError(`${c.nombre} ya no trabaja ahí`, 422);
+    }
+    const anterior = a.datos.contactos.find((c) => c.id === x.antes?.contacto_id);
+    if (!x.contacto_id && esPapelDeCobro(x.papel) && anterior && seFue(anterior, hoy))
+      throw new DbError(`Elige quién toma el lugar de ${anterior.nombre}`, 422);
   }
-  const anterior = a.datos.contactos.find((c) => c.id === antes?.contacto_id);
-  if (!d.contacto_id && esPapelDeCobro(d.papel) && anterior && seFue(anterior, hoy))
-    throw new DbError(`Elige quién toma el lugar de ${anterior.nombre}`, 422);
-  const pagador_id = esPapelDeCobro(d.papel) ? await resolverPagador(ctx, a, d.pagador_id ?? PAGADOR_PRINCIPAL) : null;
-  await guardarPapel(ctx, a.datos.cliente_id, {
-    papel: d.papel,
-    pagador_id,
-    contacto_id: d.contacto_id,
-    reemplazo_id: d.reemplazo_id,
-  });
-  await registrar(ctx, 'asignar_papel', 'cuenta', a.datos.cliente_id, {
-    papel: d.papel,
-    pagador_id,
-    antes: antes ? { contacto_id: antes.contacto_id, reemplazo_id: antes.reemplazo_id } : null,
-    despues: { contacto_id: d.contacto_id, reemplazo_id: d.reemplazo_id },
-  });
+  const deCobro = cambios.some((x) => esPapelDeCobro(x.papel));
+  const pagador = deCobro ? await resolverPagador(ctx, a, d.pagador_id ?? PAGADOR_PRINCIPAL) : null;
+  for (const { antes, ...x } of cambios) {
+    const pagador_id = esPapelDeCobro(x.papel) ? pagador : null;
+    await guardarPapel(ctx, a.datos.cliente_id, { ...x, pagador_id });
+    await registrar(ctx, 'asignar_papel', 'cuenta', a.datos.cliente_id, {
+      papel: x.papel,
+      pagador_id,
+      antes: antes ? { contacto_id: antes.contacto_id, reemplazo_id: antes.reemplazo_id } : null,
+      despues: { contacto_id: x.contacto_id, reemplazo_id: x.reemplazo_id },
+    });
+  }
   // Al empezar a llenarlo corre la vigencia; después, cambiar un papel no es haber revisado todo el mapa.
   if (!a.datos.confirmado_el) await guardarConfirmacionMapa(ctx, a.datos.cliente_id);
+}
+
+/**
+ * Une varios clientes en una empresa: desde entonces comparten mapa, facturas y alertas. `clientes` es la lista completa: los
+ * que ya eran de esa empresa y no vienen, se separan. Devuelve el id de la empresa.
+ *
+ * Unir cambia quién ve los montos, así que una ejecutiva solo une cuentas que ya son suyas.
+ */
+export async function unirEnEmpresa(
+  ctx: DbCtx,
+  d: { empresa: { id: string } | { nombre: string }; clientes: string[] },
+  puedeTodas: boolean,
+): Promise<string> {
+  const db = { ...ctx, db: serviceClient() };
+  const todos = (await listClientes(db, { incluirInactivos: true })).filter((c) => !c.es_prueba);
+  const cuentas = agruparCuentas(todos);
+  const existente = 'id' in d.empresa ? d.empresa.id : null;
+  const elegidos = [...new Set(d.clientes)].filter((id) => id !== existente);
+  const deId = (id: string) => {
+    const c = todos.find((x) => x.id === id);
+    if (!c) throw new DbError('Cliente no encontrado', 404);
+    return c;
+  };
+  const empresa = existente ? deId(existente) : null;
+  if (empresa?.empresa_id) throw new DbError(`${empresa.nombre} ya es de otra empresa. Elige la empresa principal.`, 422);
+  if (!empresa && !elegidos.length) throw new DbError('Elige al menos un proyecto de la empresa', 422);
+  for (const c of elegidos.map(deId)) {
+    const suyos = todos.filter((x) => x.empresa_id === c.id && !elegidos.includes(x.id));
+    if (suyos.length) throw new DbError(`${c.nombre} ya agrupa a ${suyos.map((x) => x.nombre).join(', ')}. Elígelo como empresa.`, 422);
+  }
+  const salen = empresa ? todos.filter((c) => c.empresa_id === empresa.id && !elegidos.includes(c.id)).map((c) => c.id) : [];
+  if (!puedeTodas) {
+    const tocadas = cuentas.filter((c) => [...elegidos, ...(empresa ? [empresa.id] : [])].some((id) => c.ids.includes(id)));
+    // La empresa puede no tener ejecutiva todavía (llega así de PrometIO); los proyectos sí tienen que ser suyos.
+    const ajena = tocadas.find(
+      (c) => !c.ejecutivas.includes(ctx.usuarioId ?? '') && (c.ejecutivas.length > 0 || c.ids.some((id) => elegidos.includes(id))),
+    );
+    if (ajena) throw new DbError(`${ajena.duena.nombre} no es de tus cuentas. Pídelo a operaciones o gerencia.`, 403);
+  }
+  let id = existente;
+  if (!id && 'nombre' in d.empresa) {
+    const { nombre } = d.empresa;
+    const slug = slugify(nombre).slice(0, 60) || `empresa-${Date.now()}`;
+    const igual = await clienteDuplicado(db, slug, null);
+    if (igual) throw new DbError(`Ya existe ${igual.nombre}. Elígela en la lista en vez de crearla.`, 409);
+    id = randomUUID();
+    const { error } = await insertCliente(db, { id, nombre, slug, activo: true, config: { origen: 'empresa' } });
+    if (error) throw new DbError('No se pudo crear la empresa', 500);
+  }
+  await ponerEmpresa(ctx, elegidos, id);
+  await ponerEmpresa(ctx, salen, null);
+  await registrar(ctx, 'unir_en_empresa', 'cliente', id, { creada: !existente, clientes: elegidos, separados: salen });
+  return id!;
 }
 
 export async function confirmarMapa(ctx: DbCtx, clienteId: string): Promise<void> {

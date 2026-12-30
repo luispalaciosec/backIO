@@ -9,7 +9,7 @@ import { avisarTrasCambio } from '../../lib/cuentas/avisos';
 import { enviarConfirmacion, previaConfirmacion } from '../../lib/cuentas/confirmacion';
 import {
   anotarAlerta,
-  asignarPapel,
+  asignarPapeles,
   avanzarFactura,
   confirmarMapa,
   crearContacto,
@@ -21,6 +21,7 @@ import {
   editarFactura,
   guardarPagador,
   resumenCuentas,
+  unirEnEmpresa,
 } from '../../lib/cuentas/service';
 import { ipCliente } from '../../lib/ip';
 import { limitar } from '../../lib/limite';
@@ -68,6 +69,20 @@ cuentas.get('/:clienteId', parametros('clienteId'), async (c) => {
   return d ? c.json(d) : c.json({ error: 'No encontrado' }, 404);
 });
 
+/** De qué empresa es este cliente y qué otros le pertenecen. */
+cuentas.put(
+  '/:clienteId/empresa',
+  parametros('clienteId'),
+  zValidator(
+    'json',
+    z.object({
+      empresa: z.union([z.object({ id }).strict(), z.object({ nombre: unaLinea(2, 120) }).strict()]),
+      clientes: z.array(id).max(100),
+    }),
+  ),
+  async (c) => responder(c, await unirEnEmpresa(ctxOf(c), c.req.valid('json'), puedeEscribirle(c))),
+);
+
 // ---------- Mapa ----------
 
 const contacto = z.object({ nombre: unaLinea(1, 120), cargo: opcional(120), correo, telefono: opcional(40) });
@@ -93,21 +108,29 @@ cuentas.put(
   },
 );
 
+const papel = z.enum(['decide', 'aprueba', 'recibe', 'paga']);
 cuentas.put(
   '/:clienteId/papeles',
   parametros('clienteId'),
   zValidator(
     'json',
-    z.object({
-      papel: z.enum(['decide', 'aprueba', 'recibe', 'paga']),
-      pagador_id: z.union([id, z.literal('principal')]).nullish(),
-      contacto_id: id.nullable(),
-      reemplazo_id: id.nullable(),
-    }),
+    z
+      .object({
+        /** Uno solo (como lo mandaban las pantallas hasta el 30/12/2026) o varios. */
+        papel: papel.optional(),
+        papeles: z.array(papel).max(4).default([]),
+        /** Los que esta persona deja y quedan sin nadie. */
+        soltar: z.array(papel).max(4).default([]),
+        pagador_id: z.union([id, z.literal('principal')]).nullish(),
+        contacto_id: id.nullable(),
+        reemplazo_id: id.nullable(),
+      })
+      .transform(({ papel: uno, ...x }) => ({ ...x, papeles: [...new Set(uno ? [uno, ...x.papeles] : x.papeles)] }))
+      .refine((x) => x.papeles.length + x.soltar.length > 0 && !x.soltar.some((p) => x.papeles.includes(p)), 'Papeles inválidos'),
   ),
   async (c) => {
     const cl = c.req.param('clienteId');
-    await asignarPapel(ctxOf(c), cl, c.req.valid('json'));
+    await asignarPapeles(ctxOf(c), cl, c.req.valid('json'));
     return responder(c, cl);
   },
 );

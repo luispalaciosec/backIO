@@ -90,6 +90,8 @@ export interface Factura {
 export interface ProyectoCobro {
   id: string;
   nombre: string;
+  /** De qué cliente es, si la empresa tiene varios. */
+  cliente?: string;
   creado_el: string;
   /** Día en que arrancó el trabajo; null si ninguna tarea está en marcha. */
   empezo_el: string | null;
@@ -191,7 +193,7 @@ export interface MapaCuenta {
   /** Lo primero que falta en el mapa, como acción. Null si nadie falta en el cobro. */
   paso: string | null;
   por_confirmar: boolean;
-  /** Decide y Aprueba. */
+  /** Decide y Aprueba, solo si alguien los tiene: en muchas empresas no son pasos aparte. */
   cliente: PapelMapa[];
   /** Recibe y Paga, por cada razón social activa. */
   pagadores: { pagador_id: string; papeles: PapelMapa[] }[];
@@ -208,6 +210,8 @@ function papelDelMapa(c: CuentaDatos, papel: Papel, pagadorId: string | null, ho
   const grave: ColorCuenta = esPapelDeCobro(papel) ? 'rojo' : 'amarillo';
   if (!persona) return { ...base, color: grave, falta: 'Falta la persona' };
   if (seFue(persona, hoy)) return { ...base, color: grave, falta: 'Ya no trabaja ahí' };
+  // Exigir reemplazo a quien decide o aprueba sería pedir gente que una empresa chica no tiene: la plata se atasca en quien recibe o paga.
+  if (!esPapelDeCobro(papel)) return { ...base, color: 'verde', falta: null };
   if (!reemplazo) return { ...base, color: 'amarillo', falta: 'Falta el reemplazo' };
   if (seFue(reemplazo, hoy)) return { ...base, color: 'amarillo', falta: 'El reemplazo ya no trabaja ahí' };
   return { ...base, color: 'verde', falta: null };
@@ -217,7 +221,7 @@ export const UNA_SOLA_PERSONA = 'Todo depende de una sola persona';
 
 export function mapaDeCuenta(c: CuentaDatos, hoy: string): MapaCuenta {
   const activos = c.pagadores.filter((p) => p.activo);
-  const cliente = (['decide', 'aprueba'] as const).map((p) => papelDelMapa(c, p, null, hoy));
+  const cliente = (['decide', 'aprueba'] as const).map((p) => papelDelMapa(c, p, null, hoy)).filter((x) => x.persona);
   const pagadores = activos.map((p) => ({
     pagador_id: p.id,
     papeles: (['recibe', 'paga'] as const).map((x) => papelDelMapa(c, x, p.id, hoy)),
@@ -240,12 +244,71 @@ export function mapaDeCuenta(c: CuentaDatos, hoy: string): MapaCuenta {
   }
   const todos = [...cliente, ...pagadores.flatMap((g) => g.papeles)];
   const personas = new Set(todos.map((x) => x.persona?.id ?? null));
-  const unaSola = personas.size === 1 && !personas.has(null);
+  const unaSola = personas.size === 1 && !personas.has(null) && todos.every((x) => !x.reemplazo || seFue(x.reemplazo, hoy));
   if (unaSola) motivos.push(UNA_SOLA_PERSONA);
   const por_confirmar = !c.confirmado_el || sumarDias(c.confirmado_el, DIAS_VIGENCIA_MAPA) <= hoy;
   if (por_confirmar) motivos.push('Falta confirmar que el mapa sigue igual');
-  const extra: ColorCuenta[] = unaSola || por_confirmar ? ['amarillo'] : [];
+  const extra: ColorCuenta[] = por_confirmar ? ['amarillo'] : [];
   return { color: peor([...todos.map((x) => x.color), ...extra]), motivos, paso, por_confirmar, cliente, pagadores };
+}
+
+export interface EstacionMapa extends PapelMapa {
+  /** Todo lo que hace esta persona en este punto del recorrido. */
+  papeles: Papel[];
+}
+/** El recorrido, con tantas estaciones como personas: los papeles seguidos de una misma persona son una sola. */
+export function estaciones(xs: PapelMapa[]): EstacionMapa[] {
+  const out: EstacionMapa[] = [];
+  for (const x of xs) {
+    const u = out.at(-1);
+    if (u && u.persona && u.persona.id === x.persona?.id && u.reemplazo?.id === x.reemplazo?.id) {
+      u.papeles.push(x.papel);
+      // Manda el papel más delicado: si quien se fue también recibe o paga, es rojo.
+      if (PEOR[x.color] > PEOR[u.color]) Object.assign(u, { color: x.color, falta: x.falta });
+    } else out.push({ ...x, papeles: [x.papel] });
+  }
+  return out;
+}
+/** «Decide y aprueba», «Recibe la factura y paga». */
+export function papelesEnPalabras(ps: readonly Papel[]): string {
+  const xs = ps.map((p, i) => (i ? PAPEL_LABEL[p].toLowerCase() : PAPEL_LABEL[p]));
+  return xs.length > 1 ? `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}` : (xs[0] ?? '');
+}
+
+/** Palabras con las que empiezan empresas distintas: solas no dicen que sean la misma. */
+const GENERICAS = new Set(
+  'banco grupo clinica hotel corporacion empresa fundacion universidad colegio laboratorio laboratorios comercial industrias cooperativa constructora importadora farmacia farmacias hospital restaurante seguros cuenta cliente proyecto nuevo nueva campana'.split(
+    ' ',
+  ),
+);
+const sinTildes = (x: string) =>
+  x
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+/** Lo que va antes de «||», «|», «:», «·» o « - »; sin separador, la primera palabra si es propia de la empresa. */
+function raizDeNombre(nombre: string): string {
+  const [antes = nombre, ...resto] = nombre.split(/\s*(?:\|+|[:·–—]|\s-\s)\s*/);
+  if (resto.length && antes.trim().length >= 3) return antes.trim();
+  const palabra = nombre.trim().split(/\s+/)[0]!;
+  return palabra.length >= 4 && !GENERICAS.has(sinTildes(palabra)) ? palabra : nombre.trim();
+}
+/** Los nombres sin el prefijo que todos repiten: «Acme || Redes» y «Acme || Web» quedan en «Redes» y «Web». */
+export function nombresCortos(xs: string[]): string[] {
+  const partes = xs.map((x) => /^(.+?)\s*(?:\|+|[:·–—]|\s-\s)\s*(.+)$/.exec(x));
+  const raiz = partes[0] && sinTildes(partes[0][1]!);
+  return xs.length > 1 && partes.every((p) => p && sinTildes(p[1]!) === raiz) ? partes.map((p) => p![2]!) : xs;
+}
+/** Clientes que por su nombre parecen de una misma empresa. Es una sugerencia: siempre la confirma una persona. */
+export function mismaEmpresa(xs: { id: string; nombre: string }[]): { nombre: string; ids: string[] }[] {
+  const g = new Map<string, { nombre: string; ids: string[] }>();
+  for (const x of xs) {
+    const raiz = raizDeNombre(x.nombre);
+    const k = sinTildes(raiz);
+    g.set(k, { nombre: g.get(k)?.nombre ?? raiz, ids: [...(g.get(k)?.ids ?? []), x.id] });
+  }
+  return [...g.values()].filter((y) => y.ids.length > 1);
 }
 
 /** A quién llamar por un cobro: quien recibe, su reemplazo, quien paga… siempre alguien que siga trabajando ahí. */
@@ -511,6 +574,8 @@ export interface CuentaResumen {
   cliente_id: string;
   cliente: string;
   ejecutivas: { id: string; nombre: string }[];
+  /** Los clientes que son de esta empresa (sin contarla a ella). Vacío: el cliente va solo. */
+  clientes: { id: string; nombre: string; salud: ColorCuenta }[];
   /** Quien consulta es ejecutiva de la cuenta. */
   mia: boolean;
   mapa: Pick<MapaCuenta, 'color' | 'motivos' | 'paso' | 'por_confirmar'>;

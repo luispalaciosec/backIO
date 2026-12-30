@@ -15,17 +15,36 @@ siempre y no entra a BackIO: lo registra la ejecutiva. Etapa 1, aprobada por ger
 | **Dashboard, weekly y Mi día** | El bloque «Cobros en riesgo», solo si hay algo en rojo. En Mi día, solo las cuentas propias |
 | **Proyecto** | Cómo se cobra y en qué va |
 
-El cobro es de la **empresa**: si un cliente tiene varios fees, comparten mapa y facturas, y responde la ejecutiva de la
-empresa. Si no hay ejecutiva, los avisos van a operaciones.
+Los contactos que PrometIO manda sin que sean clientes todavía (sin mesa, ejecutiva, proyectos ni nada cargado) no salen en
+la lista.
+
+## Varios proyectos de una misma empresa
+
+El cobro es de la **empresa**: los clientes de BackIO que le pertenecen comparten mapa, facturas y alertas, y responde la
+ejecutiva de la empresa. Si no hay ejecutiva, los avisos van a operaciones. Sus tareas, su mesa y su Basecamp siguen separados.
+
+- **Unirlos:** en la ficha, «Unirlos» junto al título del cobro. Si varias cuentas se parecen por el nombre, la lista lo
+  avisa y las deja marcadas; nada se une sin que alguien lo confirme.
+- **La empresa** puede ser un cliente que ya existe (muchas veces la manda PrometIO) o una nueva, solo con el nombre.
+- **Al abrir la empresa** se ven todos sus proyectos con su salud, y desde cada uno se pasa a los demás.
+- **«Cambiar cuáles son»** agrega o quita proyectos. Lo ya cargado se conserva: las personas y facturas que se registraron en un
+  proyecto antes de unirlo pasan a verse en la empresa. Al separarlo, lo cargado mientras estaba unido se queda en la empresa.
+- **Quién puede:** operaciones y gerencia, cualquiera; una ejecutiva, solo proyectos de sus cuentas, porque unir cambia quién
+  ve los montos.
+- También los junta [Rentabilidad](./21-clientes.md): una sola fila con el costo y los fees de todos, y el detalle debajo.
 
 ## El mapa del cliente
 
-Cuatro papeles en fila: **Decide → Aprueba → Recibe la factura → Paga**. Cada uno tiene una persona y un reemplazo.
+Hay cuatro papeles: **Decide → Aprueba → Recibe la factura → Paga**. El mapa muestra **tantas personas como tenga el
+cliente**: una, dos, tres o cuatro.
+
+- Solo **Recibe** y **Paga** son obligatorios, cada uno con su reemplazo. Decide y Aprueba se agregan si alguien aparte lo hace.
+- Una persona puede tener varios papeles: se marcan juntos y sale una sola vez («Recibe la factura y paga»).
 
 | Color | Significa |
 |---|---|
-| Verde | Hay persona y reemplazo |
-| Amarillo | Falta el reemplazo, falta la persona en Decide o Aprueba, una sola persona cubre todo o el mapa lleva más de 90 días sin confirmarse |
+| Verde | Recibe y Paga tienen persona y reemplazo |
+| Amarillo | Falta el reemplazo en Recibe o Paga, quien decide o aprueba ya no trabaja ahí, o el mapa lleva más de 90 días sin confirmarse |
 | Rojo | En Recibe o Paga no hay nadie, o la persona ya no trabaja ahí |
 
 - **«Ya no trabaja ahí»** muestra al instante qué papeles y facturas quedan en el aire y avisa. El reemplazo puede tomar

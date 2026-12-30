@@ -3,7 +3,11 @@ import {
   alertasDeCuenta,
   aQuienLlamar,
   estadoFactura,
+  estaciones,
   mapaDeCuenta,
+  mismaEmpresa,
+  nombresCortos,
+  papelesEnPalabras,
   modoDeCobro,
   audiencia,
   semaforos,
@@ -146,9 +150,33 @@ describe('mapa', () => {
     const m = mapaDeCuenta(cuenta({ papeles: [...completo.slice(0, 3), papel('paga', 'd')] }), '2026-12-30');
     expect(m.color).toBe('amarillo');
   });
-  it('nadie recibe: rojo; nadie decide: amarillo', () => {
+  it('nadie recibe: rojo; que nadie decida ni apruebe no es una falta', () => {
     expect(mapaDeCuenta(cuenta({ papeles: completo.filter((p) => p.papel !== 'recibe') }), '2026-12-30').color).toBe('rojo');
-    expect(mapaDeCuenta(cuenta({ papeles: completo.filter((p) => p.papel !== 'decide') }), '2026-12-30').color).toBe('amarillo');
+    expect(mapaDeCuenta(cuenta({ papeles: completo.filter((p) => p.papel !== 'decide') }), '2026-12-30').color).toBe('verde');
+    const m = mapaDeCuenta(cuenta({ papeles: completo.slice(2) }), '2026-12-30');
+    expect([m.color, m.cliente]).toEqual(['verde', []]);
+  });
+  it('solo quien recibe y quien paga necesitan reemplazo', () => {
+    const p = [papel('decide', 'a'), papel('aprueba', 'b'), ...completo.slice(2)];
+    expect(mapaDeCuenta(cuenta({ papeles: p }), '2026-12-30').color).toBe('verde');
+    const c = cuenta({ papeles: p, contactos: [contacto('a', { salio_el: '2026-12-15' }), contacto('b'), contacto('c'), contacto('d')] });
+    expect(mapaDeCuenta(c, '2026-12-30').color).toBe('amarillo');
+  });
+  it('el recorrido tiene tantas estaciones como personas: los papeles seguidos de una misma se juntan', () => {
+    const forma = (papeles: CuentaDatos['papeles']) => {
+      const m = mapaDeCuenta(cuenta({ papeles }), '2026-12-30');
+      return estaciones([...m.cliente, ...m.pagadores[0]!.papeles]).map((e) => `${e.persona?.id ?? '-'}:${papelesEnPalabras(e.papeles)}`);
+    };
+    expect(forma(completo)).toHaveLength(4);
+    expect(forma([papel('decide', 'a', 'b'), papel('aprueba', 'a', 'b'), papel('recibe', 'c'), papel('paga', 'c')])).toEqual([
+      'a:Decide y aprueba',
+      'c:Recibe la factura y paga',
+    ]);
+    expect(forma([papel('decide', 'a'), papel('recibe', 'c'), papel('paga', 'a')])).toEqual(['a:Decide', 'c:Recibe la factura', 'a:Paga']);
+    // Donde no hay nadie, cada hueco se ve por separado.
+    expect(forma([])).toEqual(['-:Recibe la factura', '-:Paga']);
+    // Con reemplazos distintos no se juntan: se perdería uno.
+    expect(forma([papel('recibe', 'c', 'a'), papel('paga', 'c', 'b')])).toHaveLength(2);
   });
   it('quien recibe se fue: rojo aunque haya reemplazo', () => {
     const c = cuenta({ contactos: [contacto('a'), contacto('b'), contacto('c', { salio_el: '2026-12-15' }), contacto('d')] });
@@ -159,11 +187,12 @@ describe('mapa', () => {
     expect(mapaDeCuenta(c, '2026-12-30').color).toBe('verde');
     expect(mapaDeCuenta(c, '2027-01-15').color).toBe('rojo');
   });
-  it('una sola persona cubre todo: amarillo', () => {
-    const p = [papel('decide', 'a', 'b'), papel('aprueba', 'a', 'b'), papel('recibe', 'a', 'b'), papel('paga', 'a', 'b')];
-    const m = mapaDeCuenta(cuenta({ papeles: p }), '2026-12-30');
-    expect(m.color).toBe('amarillo');
-    expect(m.motivos.join()).toContain('una sola persona');
+  it('una sola persona cubre todo: bien si tiene reemplazo; si no, amarillo y lo dice', () => {
+    const uno = (re?: string) =>
+      mapaDeCuenta(cuenta({ papeles: (['decide', 'aprueba', 'recibe', 'paga'] as const).map((x) => papel(x, 'a', re)) }), '2026-12-30');
+    expect(uno('b').color).toBe('verde');
+    expect(uno().color).toBe('amarillo');
+    expect(uno().motivos.join()).toContain('una sola persona');
   });
   it('sin confirmar en 90 días: amarillo', () => {
     expect(mapaDeCuenta(cuenta({ confirmado_el: '2026-10-01' }), '2026-12-30').por_confirmar).toBe(true);
@@ -362,5 +391,23 @@ describe('semáforos y estado', () => {
   it('sumarHabiles salta fines de semana y feriados', () => {
     expect(sumarHabiles('2026-12-31', 2, ['2027-01-01'])).toBe('2027-01-05');
     expect(sumarHabiles('2026-12-20', -5)).toBe('2026-12-14');
+  });
+});
+
+describe('clientes que parecen de una misma empresa', () => {
+  const grupos = (...xs: string[]) => mismaEmpresa(xs.map((nombre) => ({ id: nombre, nombre }))).map((g) => [g.nombre, g.ids.length]);
+  it('por lo que va antes del separador o por el primer nombre', () => {
+    expect(grupos('Acme || Redes', 'Acme || Web', 'Otra Cosa')).toEqual([['Acme', 2]]);
+    expect(grupos('ACME', 'Acme - Pauta', 'Acmé Redes')).toEqual([['ACME', 3]]);
+    expect(grupos('Tornillos Redes', 'Tornillos Web')).toEqual([['Tornillos', 2]]);
+  });
+  it('dentro de su empresa se nombran sin repetir el prefijo', () => {
+    expect(nombresCortos(['Acme || Redes', 'Acme || Web - Pauta'])).toEqual(['Redes', 'Web - Pauta']);
+    expect(nombresCortos(['Acme || Redes', 'Otra || Web'])).toEqual(['Acme || Redes', 'Otra || Web']);
+    expect(nombresCortos(['Acme Redes', 'Acme Web'])).toEqual(['Acme Redes', 'Acme Web']);
+    expect(nombresCortos(['Acme || Redes'])).toEqual(['Acme || Redes']);
+  });
+  it('una palabra común no los hace de la misma empresa', () => {
+    expect(grupos('Banco Uno', 'Banco Dos', 'Hotel Norte', 'Hotel Sur', 'La Casa', 'La Mesa')).toEqual([]);
   });
 });

@@ -200,6 +200,73 @@ describe('cuentas', () => {
   });
 });
 
+describe('unir proyectos en una empresa', () => {
+  const nuevo = (id: string, nombre: string, x: Fila = {}) => t.clientes!.push({ ...t.clientes![0]!, id, nombre, empresa_id: null, ...x });
+  const N = (n: number) => `00000000-0000-4000-8000-0000000007${String(n).padStart(2, '0')}`;
+  const unir = (q: Quien, cliente: string, empresa: object, clientes: string[]) =>
+    pedir(q, 'PUT', `/${cliente}/empresa`, { empresa, clientes });
+  const tres = () => [1, 2, 3].forEach((n) => nuevo(N(n), `Dibujos || ${n}`, { ejecutiva_id: ID.eje }));
+
+  it('crea la empresa y los tres proyectos pasan a ser una sola cuenta', async () => {
+    tres();
+    const { status, d } = await unir(EJE, N(1), { nombre: 'Dibujos SA' }, [N(1), N(2), N(3)]);
+    expect(status).toBe(200);
+    expect(d).toMatchObject({ cliente: 'Dibujos SA', mia: true });
+    expect(d.clientes.map((x) => x.id)).toEqual([N(1), N(2), N(3)]);
+    const lista = (await pedir<{ items: CuentaDetalle[] }>(EJE, 'GET', '')).d.items;
+    expect(lista.map((x) => x.cliente).sort()).toEqual(['Cuenta Uno', 'Dibujos SA']);
+    for (const n of [1, 2, 3]) expect((await pedir(EJE, 'GET', `/${N(n)}`)).d.cliente_id).toBe(d.cliente_id);
+  });
+  it('lo ya cargado en un proyecto no se pierde al unirlo, y quitarlo del grupo lo vuelve a separar', async () => {
+    tres();
+    await pedir(EJE, 'POST', `/${N(1)}/contactos`, { nombre: 'Ana' });
+    const { d } = await unir(EJE, N(1), { id: N(2) }, [N(1), N(3)]);
+    expect([d.cliente_id, d.contactos.map((x) => x.nombre)]).toEqual([N(2), ['Ana']]);
+    await unir(EJE, N(2), { id: N(2) }, [N(3)]);
+    expect((await pedir(EJE, 'GET', `/${N(1)}`)).d).toMatchObject({ cliente_id: N(1), clientes: [] });
+  });
+  it('una ejecutiva no puede meter en su empresa el cliente de otra; operaciones y gerencia sí', async () => {
+    tres();
+    nuevo(N(4), 'De otra ejecutiva', { ejecutiva_id: ID.otra });
+    expect((await unir(EJE, N(1), { id: N(1) }, [N(2), N(4)])).status).toBe(403);
+    expect((await unir(OTRA, N(1), { id: N(4) }, [N(1)])).status).toBe(403);
+    expect(t.clientes!.every((c) => c.id === ID.c2 || !c.empresa_id)).toBe(true);
+    expect((await unir(OPE, N(1), { id: N(1) }, [N(2), N(4)])).status).toBe(200);
+  });
+  it('no acepta clientes de otro tenant, una empresa que ya es de otra, ni separar a medias un grupo', async () => {
+    tres();
+    expect((await unir(GER, N(1), { id: N(1) }, [ID.ajeno])).status).toBe(404);
+    expect((await unir(GER, N(1), { id: ID.c2 }, [N(1)])).status).toBe(422);
+    expect((await unir(GER, N(1), { id: N(1) }, [ID.c1])).status).toBe(422);
+    t.clientes![0]!.slug = 'cuenta-uno';
+    expect((await unir(GER, N(1), { nombre: 'Cuenta Uno' }, [N(1)])).status).toBe(409);
+  });
+  it('un contacto del CRM sin trabajo no aparece en la lista', async () => {
+    nuevo(N(5), 'Solo contacto');
+    const { d } = await pedir<{ items: CuentaDetalle[] }>(GER, 'GET', '');
+    expect(d.items.map((x) => x.cliente)).toEqual(['Cuenta Uno']);
+    await pedir(GER, 'POST', `/${N(5)}/contactos`, { nombre: 'Ana' });
+    expect((await pedir<{ items: CuentaDetalle[] }>(GER, 'GET', '')).d.items).toHaveLength(2);
+  });
+});
+
+describe('varios papeles a la vez', () => {
+  it('una persona toma dos papeles de una, y puede soltar otro', async () => {
+    const { ana, beto } = await preparar();
+    const poner = (x: object) =>
+      pedir(EJE, 'PUT', `/${ID.c1}/papeles`, { pagador_id: t.cuenta_pagadores![0]!.id, reemplazo_id: null, ...x });
+    const { d } = await poner({ papeles: ['decide', 'paga'], contacto_id: beto });
+    expect(d.papeles.map((p) => `${p.papel}:${p.contacto_id === ana ? 'ana' : 'beto'}`).sort()).toEqual([
+      'decide:beto',
+      'paga:beto',
+      'recibe:ana',
+    ]);
+    const r = await poner({ papeles: ['paga'], soltar: ['decide'], contacto_id: beto });
+    expect(r.d.mapa.cliente).toEqual([]);
+    expect((await poner({ papeles: ['paga'], soltar: ['paga'], contacto_id: beto })).status).toBe(400);
+  });
+});
+
 describe('montos', () => {
   it('los ven gerencia y la ejecutiva de la cuenta; operaciones y otra ejecutiva, no', async () => {
     await preparar();

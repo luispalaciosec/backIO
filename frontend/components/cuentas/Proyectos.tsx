@@ -89,9 +89,12 @@ export function Proyectos({ d, guardar }: { d: CuentaDetalle; guardar: Guardar }
   const otros = vivos.filter((p) => p.modo === 'fee' || p.modo === 'sin_cobro');
   if (!vivos.length) return null;
   const nombre = (p: ProyectoCobro) => (
-    <Link className="font-medium hover:underline break-words" href={`/proyectos/${p.id}`}>
-      {p.nombre}
-    </Link>
+    <span className="min-w-0 break-words">
+      <Link className="font-medium hover:underline" href={`/proyectos/${p.id}`}>
+        {p.nombre}
+      </Link>
+      {p.cliente && <span className="opacity-80"> · {p.cliente}</span>}
+    </span>
   );
   const cambiar = (p: ProyectoCobro, texto = 'Cambiar') => (
     <button type="button" className="link-action toque text-sm" onClick={() => setEditar([p])}>
