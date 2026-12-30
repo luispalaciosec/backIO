@@ -147,6 +147,20 @@ código actual siempre reenvía responsables y descripción (`BasecampClient.upd
 reparar está Admin → Mantenimiento → «Responsables perdidos en Basecamp»: «Revisar» lista los to-dos abiertos que
 quedaron sin responsables y «Aplicar» les reenvía los de BackIO, hasta 50 por vez.
 
+### «Basecamp está bloqueando la conexión de BackIO»
+
+Basecamp rechaza la dirección de internet del servidor (pasó el 30/12/2026, justo después de un despliegue). Falla todo lo que
+va a Basecamp o viene de allá: dailies, fechas, tareas nuevas y horas. No es la cuenta de nadie.
+
+La reconciliación lo detecta, deja la tarea con error en Admin → Servicios y avisa a admin una vez al día.
+
+1. En Railway, vuelve a desplegar la versión actual: el servidor puede salir con otra dirección.
+2. Si sigue igual, activa las IP fijas del servicio (Settings → Networking, plan Pro) y despliega otra vez.
+3. Si continúa, escribe a soporte de Basecamp con la dirección bloqueada y pide que la liberen.
+
+Mientras tanto, la apertura se puede copiar del borrador y pegar a mano en el tablero. BackIO no se entera de ese mensaje: no la
+publiques después desde aquí, porque saldría dos veces.
+
 ### Basecamp aparece desconectado
 
 En Admin → Integraciones, pulsa «Conectar Basecamp» con una cuenta que tenga acceso a todos los proyectos. Las

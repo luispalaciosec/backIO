@@ -12,9 +12,29 @@ import { applyBasecampUpdate, extractSafeTodo } from './sync';
 import { audit } from '../db/audit';
 import { ultimoQueReprogramo } from '../db/historial';
 import { log } from '../logger';
+import { hoyLocal } from '@backio/shared';
+import { notificar } from '../notificaciones';
+import { reclamarVentana } from '../db/cron_runs';
+import { BasecampBloqueado } from './bloqueo';
 
 /** Tope de fechas reenviadas a Basecamp por corrida: un desfase masivo no se propaga entero de una vez (M14). */
 const MAX_FECHAS_POR_CORRIDA = 25;
+
+/** A admin, una vez al día: sin Basecamp no salen dailies ni fechas, y no entra lo que se completa allá. */
+async function avisarBloqueo(ctx: DbCtx): Promise<void> {
+  if (!(await reclamarVentana(`basecamp_bloqueado:${ctx.tenantId}`, hoyLocal()))) return;
+  await notificar(
+    { tenantId: ctx.tenantId },
+    {
+      tipo: 'job_sin_correr',
+      titulo: 'Basecamp está bloqueando a BackIO',
+      cuerpo:
+        'No salen los dailies ni los cambios de fecha, y no entra lo que se hace en Basecamp. Hay que volver a desplegar el backend en Railway. Los pasos están en la documentación, en «Operar BackIO».',
+      ruta: '/admin/servicios',
+    },
+    { roles: ['admin'] },
+  ).catch((e) => log.error('[reconcile] aviso de bloqueo no enviado', e));
+}
 
 export async function reconcileTenant(ctx: DbCtx): Promise<{ revisados: number; aplicados: number }> {
   const activos = (await listBacklog(ctx, { solo_activos: true })).filter((r) => r.basecamp_todo_id);
@@ -66,6 +86,11 @@ export async function reconcileTenant(ctx: DbCtx): Promise<{ revisados: number; 
         }
       }
     } catch (err) {
+      if (err instanceof BasecampBloqueado) {
+        // Insistir con las demás no sirve y puede alargar el bloqueo. Lanzarlo deja la tarea con error en Admin → Servicios.
+        await avisarBloqueo(ctx);
+        throw err;
+      }
       log.error('[reconcile] fallo en to-do', r.basecamp_todo_id, err);
     }
   }
