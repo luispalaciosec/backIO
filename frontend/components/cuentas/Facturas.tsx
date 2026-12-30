@@ -13,12 +13,21 @@ import { api, ApiError } from '@/lib/api';
 import { diaLocal, fecha, fechaCorta, hoyLocal } from '@/lib/format';
 import { Icono } from '@/components/ui/Icono';
 import { montoExacto } from './comun';
-import type { Guardar } from './Mapa';
+import { sinReglas, type Guardar } from './Mapa';
 import { Campo, Opciones, Ventana, txt } from './Ventana';
 
-type Que = 'enviada' | 'recibida' | 'pagada' | 'anulada' | 'editar' | 'correo';
+export type Que = 'enviada' | 'recibida' | 'pagada' | 'anulada' | 'editar' | 'deshacer' | 'correo';
 const PASOS = ['por_facturar', 'enviada', 'recibida', 'pagada'] as const;
 const NOMBRE_PASO = { por_facturar: 'Por facturar', enviada: 'Enviada', recibida: 'Recibida', pagada: 'Pagada' } as const;
+
+const POR: Record<MedioRecibida, string> = {
+  correo_backio: 'por correo',
+  llamada: 'por llamada',
+  whatsapp: 'por WhatsApp',
+  correo: 'por correo',
+  retencion: 'con la retención',
+  otro: 'por otro medio',
+};
 
 export const nombreDe = (f: FacturaVista) => (f.numero ? `Factura ${f.numero}` : f.concepto);
 
@@ -28,15 +37,16 @@ function Recorrido({ f }: { f: FacturaVista }) {
   const actual = PASOS.indexOf(f.estado as (typeof PASOS)[number]);
   const fallo = f.estado === 'enviada' && !!(f.no_corresponde_at || f.rebotado_at);
   const nota = (i: number): { texto: string; mal?: boolean } | null => {
-    if (i === 0) return f.tope ? { texto: `tope ${fechaCorta(f.tope)}`, mal: actual <= 1 && hoy > f.tope } : null;
+    // La fecha tope va en el paso que falta para cumplirla: primero emitirla, después que la reciban.
+    const tope = f.tope ? { texto: `tope ${fechaCorta(f.tope)}`, mal: hoy > f.tope } : null;
+    if (i === 0) return actual === 0 ? tope : null;
     if (i === 1) return f.enviada_el ? { texto: fechaCorta(f.enviada_el) } : null;
     if (i === 2) {
       if (f.no_corresponde_at && actual === 1) return { texto: 'ya no le corresponde', mal: true };
       if (f.rebotado_at && actual === 1) return { texto: 'el correo rebotó', mal: true };
-      if (f.recibida_el)
-        return { texto: `${fechaCorta(f.recibida_el)}${f.recibida_medio ? ` · ${MEDIO_LABEL[f.recibida_medio].toLowerCase()}` : ''}` };
+      if (f.recibida_el) return { texto: `${fechaCorta(f.recibida_el)}${f.recibida_medio ? ` ${POR[f.recibida_medio]}` : ''}` };
       if (actual >= 2) return { texto: 'sin registrar' };
-      return f.correo ? { texto: `correo ${fechaCorta(diaLocal(f.correo.enviado_at))}` } : null;
+      return actual === 1 ? tope : null;
     }
     if (f.pagada_el) return { texto: fechaCorta(f.pagada_el) };
     return f.vence ? { texto: `vence ${fechaCorta(f.vence)}`, mal: hoy > f.vence } : null;
@@ -89,17 +99,7 @@ function Recorrido({ f }: { f: FacturaVista }) {
   );
 }
 
-export function Facturas({
-  d,
-  guardar,
-  conError,
-  puedeEscribirle,
-}: {
-  d: CuentaDetalle;
-  guardar: Guardar;
-  conError: (p: Promise<unknown>) => void;
-  puedeEscribirle: boolean;
-}) {
+export function Facturas({ d, guardar, puedeEscribirle }: { d: CuentaDetalle; guardar: Guardar; puedeEscribirle: boolean }) {
   const [que, setQue] = useState<{ q: Que; f: FacturaVista } | null>(null);
   const [nueva, setNueva] = useState(false);
   const abiertas = d.facturas.filter((f) => !['pagada', 'anulada'].includes(f.estado));
@@ -110,13 +110,14 @@ export function Facturas({
       f.numero ? f.concepto : null,
       f.proyecto_id ? d.proyectos.find((p) => p.id === f.proyecto_id)?.nombre : null,
       varios ? d.pagadores.find((p) => p.id === f.pagador_id)?.nombre : null,
+      f.estado === 'enviada' && f.correo ? `se le escribió el ${fechaCorta(diaLocal(f.correo.enviado_at))}` : null,
       f.recibida_confirmo ? `confirmó ${f.recibida_confirmo}` : null,
     ]
       .filter(Boolean)
       .join(' · ');
   const abrir = (q: Que, f: FacturaVista) => () => setQue({ q, f });
   return (
-    <div>
+    <div id="facturas" className="scroll-mt-4">
       <div className="px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">Facturas en camino</h3>
         <button type="button" className="btn-ghost" onClick={() => setNueva(true)}>
@@ -127,7 +128,7 @@ export function Facturas({
         <p className="px-4 sm:px-6 pb-5 text-sm text-gray-600">
           {d.pagadores.some((p) => p.activo && p.factura_mensual)
             ? 'Nada en camino. La del próximo mes se abre sola.'
-            : 'Nada en camino. Si a este cliente se le factura todos los meses, márcalo en «Cambiar reglas» y BackIO la abre sola.'}
+            : `Nada en camino. Si a este cliente se le factura todos los meses, márcalo en «${d.pagadores.some((p) => p.activo && !sinReglas(p)) ? 'Cambiar' : 'Definir'} reglas» y BackIO la abre sola.`}
         </p>
       )}
       <ul className="divide-y divide-gray-100">
@@ -167,20 +168,20 @@ export function Facturas({
                 </button>
               )}
               <div className="flex flex-wrap gap-x-3 gap-y-1 lg:justify-center items-center">
-                <button type="button" className="link-action" onClick={abrir('editar', f)}>
+                <button type="button" className="link-action toque" onClick={abrir('editar', f)}>
                   Editar
                 </button>
                 {f.estado !== 'por_facturar' && (
-                  <button type="button" className="link-action" onClick={() => conError(guardar('POST', `/facturas/${f.id}/deshacer`))}>
+                  <button type="button" className="link-action toque" onClick={abrir('deshacer', f)}>
                     Deshacer paso
                   </button>
                 )}
                 {f.estado === 'enviada' && (
-                  <button type="button" className="link-action" onClick={abrir('pagada', f)}>
+                  <button type="button" className="link-action toque" onClick={abrir('pagada', f)}>
                     Ya la pagaron
                   </button>
                 )}
-                <button type="button" className="link-danger" onClick={abrir('anulada', f)}>
+                <button type="button" className="link-danger toque" onClick={abrir('anulada', f)}>
                   Anular
                 </button>
               </div>
@@ -207,11 +208,7 @@ export function Facturas({
                 <span className="text-gray-700 tabular-nums">
                   {f.monto !== null && `${montoExacto(f.monto)} · `}
                   {f.estado === 'pagada' ? `pagada el ${fecha(f.pagada_el)}` : 'anulada'}{' '}
-                  <button
-                    type="button"
-                    className="link-action ml-2"
-                    onClick={() => conError(guardar('POST', `/facturas/${f.id}/deshacer`))}
-                  >
+                  <button type="button" className="link-action toque ml-2" onClick={abrir('deshacer', f)}>
                     Deshacer
                   </button>
                 </span>
@@ -322,7 +319,16 @@ export function NuevaFactura({
   );
 }
 
-function PasoForm({
+/** Qué se pierde al deshacer, antes de hacerlo. */
+const BORRA: Record<FacturaVista['estado'], string> = {
+  por_facturar: '',
+  enviada: 'Vuelve a «Por facturar». Se borran la fecha de envío, a quién se envió y lo que haya respondido por correo.',
+  recibida: 'Vuelve a «Enviada». Se borran la fecha en que la recibieron y quién la confirmó.',
+  pagada: 'Vuelve a estar pendiente de pago. Se borra la fecha del pago.',
+  anulada: 'Vuelve al paso en que estaba. Se borra el motivo de la anulación.',
+};
+
+export function PasoForm({
   d,
   f,
   q,
@@ -347,6 +353,7 @@ function PasoForm({
     pagada: `${nombreDe(f)}: registrar el pago`,
     anulada: `Anular ${nombreDe(f)}`,
     editar: `Editar ${nombreDe(f)}`,
+    deshacer: `${nombreDe(f)}: deshacer «${f.estado === 'anulada' ? 'Anulada' : NOMBRE_PASO[f.estado]}»`,
   }[q];
   const accion = {
     enviada: 'Registrar envío',
@@ -354,6 +361,7 @@ function PasoForm({
     pagada: 'Marcar pagada',
     anulada: 'Anular factura',
     editar: 'Guardar cambios',
+    deshacer: 'Deshacer paso',
   }[q];
   const dia = (name: string, etiqueta: string, valor = hoy) => (
     <Campo etiqueta={etiqueta}>
@@ -364,9 +372,13 @@ function PasoForm({
     <Ventana
       titulo={titulo}
       accion={accion}
-      peligro={q === 'anulada'}
+      peligro={q === 'anulada' || q === 'deshacer'}
       alCerrar={alCerrar}
       alGuardar={async (x) => {
+        if (q === 'deshacer') {
+          await guardar('POST', `/facturas/${f.id}/deshacer`);
+          return;
+        }
         if (q === 'editar') {
           const monto = montoDe(x);
           await guardar('PATCH', `/facturas/${f.id}`, {
@@ -444,6 +456,7 @@ function PasoForm({
           {dia('recibida_el', 'Fecha')}
         </>
       )}
+      {q === 'deshacer' && <p className="text-sm text-gray-700">{BORRA[f.estado]}</p>}
       {q === 'pagada' && dia('pagada_el', 'Fecha del pago')}
       {q === 'anulada' && (
         <Campo etiqueta="Por qué se anula" ayuda="Queda en la historia. Si fue un error, se puede deshacer.">
@@ -478,7 +491,7 @@ interface Previa {
 }
 
 /** El correo tal como le llegará al cliente. No sale hasta pulsar «Enviar correo». */
-function CorreoForm({ f, guardar, alCerrar }: { f: FacturaVista; guardar: Guardar; alCerrar: () => void }) {
+export function CorreoForm({ f, guardar, alCerrar }: { f: FacturaVista; guardar: Guardar; alCerrar: () => void }) {
   const [p, setP] = useState<Previa | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {

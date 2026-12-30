@@ -188,6 +188,8 @@ export interface PapelMapa {
 export interface MapaCuenta {
   color: ColorCuenta;
   motivos: string[];
+  /** Lo primero que falta en el mapa, como acción. Null si nadie falta en el cobro. */
+  paso: string | null;
   por_confirmar: boolean;
   /** Decide y Aprueba. */
   cliente: PapelMapa[];
@@ -211,6 +213,8 @@ function papelDelMapa(c: CuentaDatos, papel: Papel, pagadorId: string | null, ho
   return { ...base, color: 'verde', falta: null };
 }
 
+export const UNA_SOLA_PERSONA = 'Todo depende de una sola persona';
+
 export function mapaDeCuenta(c: CuentaDatos, hoy: string): MapaCuenta {
   const activos = c.pagadores.filter((p) => p.activo);
   const cliente = (['decide', 'aprueba'] as const).map((p) => papelDelMapa(c, p, null, hoy));
@@ -219,9 +223,11 @@ export function mapaDeCuenta(c: CuentaDatos, hoy: string): MapaCuenta {
     papeles: (['recibe', 'paga'] as const).map((x) => papelDelMapa(c, x, p.id, hoy)),
   }));
   if (!c.papeles.some((p) => p.contacto_id)) {
-    return { color: 'gris', motivos: ['Mapa sin llenar'], por_confirmar: false, cliente, pagadores };
+    const paso = 'Llenar el mapa: quién recibe y quién paga';
+    return { color: 'gris', motivos: ['Mapa sin llenar'], paso, por_confirmar: false, cliente, pagadores };
   }
   const motivos: string[] = [];
+  let paso: string | null = null;
   const anotar = (x: PapelMapa, donde: string) => {
     if (x.falta) motivos.push(`${PAPEL_LABEL[x.papel]}${donde}: ${x.falta.toLowerCase()}`);
   };
@@ -229,15 +235,17 @@ export function mapaDeCuenta(c: CuentaDatos, hoy: string): MapaCuenta {
   for (const g of pagadores) {
     const nombre = activos.find((p) => p.id === g.pagador_id)?.nombre;
     g.papeles.forEach((x) => anotar(x, activos.length > 1 ? ` (${nombre})` : ''));
+    const roto = g.papeles.find((x) => x.color === 'rojo');
+    if (roto) paso ??= `Poner quién ${roto.papel === 'recibe' ? 'recibe la factura' : 'paga'}${activos.length > 1 ? ` en ${nombre}` : ''}`;
   }
   const todos = [...cliente, ...pagadores.flatMap((g) => g.papeles)];
   const personas = new Set(todos.map((x) => x.persona?.id ?? null));
   const unaSola = personas.size === 1 && !personas.has(null);
-  if (unaSola) motivos.push('Todo depende de una sola persona');
+  if (unaSola) motivos.push(UNA_SOLA_PERSONA);
   const por_confirmar = !c.confirmado_el || sumarDias(c.confirmado_el, DIAS_VIGENCIA_MAPA) <= hoy;
   if (por_confirmar) motivos.push('Falta confirmar que el mapa sigue igual');
   const extra: ColorCuenta[] = unaSola || por_confirmar ? ['amarillo'] : [];
-  return { color: peor([...todos.map((x) => x.color), ...extra]), motivos, por_confirmar, cliente, pagadores };
+  return { color: peor([...todos.map((x) => x.color), ...extra]), motivos, paso, por_confirmar, cliente, pagadores };
 }
 
 /** A quién llamar por un cobro: quien recibe, su reemplazo, quien paga… siempre alguien que siga trabajando ahí. */
@@ -462,13 +470,19 @@ export function alertasDeCuenta(c: CuentaDatos, hoy: string, feriados: readonly 
   );
 }
 
-/** Semáforos de facturas y pagos. Gris si no hay datos: nunca se da por cobrado lo que no se sabe. */
+/**
+ * Semáforos de facturas y pagos. Gris si no hay datos: nunca se da por cobrado lo que no se sabe. Y con el mapa ya empezado, si
+ * nadie recibe o nadie paga, esa luz va en rojo aunque hoy no haya una factura atascada.
+ */
 export function semaforos(c: CuentaDatos, hoy: string, feriados: readonly string[] = []): { facturas: ColorCuenta; pagos: ColorCuenta } {
   const alertas = alertasDeCuenta(c, hoy, feriados);
+  const mapa = mapaDeCuenta(c, hoy);
+  const falta = (papel: Papel) =>
+    mapa.color !== 'gris' && mapa.pagadores.some((g) => g.papeles.some((x) => x.papel === papel && x.color === 'rojo'));
   const vivas = c.facturas.filter((f) => !f.anulada_at);
   const deFacturas = alertas.filter((a) => a.tipo !== 'vencida').map((a) => a.color);
-  const facturas: ColorCuenta = deFacturas.length ? peor(deFacturas) : vivas.length ? 'verde' : 'gris';
-  if (alertas.some((a) => a.tipo === 'vencida')) return { facturas, pagos: 'rojo' };
+  const facturas: ColorCuenta = falta('recibe') ? 'rojo' : deFacturas.length ? peor(deFacturas) : vivas.length ? 'verde' : 'gris';
+  if (falta('paga') || alertas.some((a) => a.tipo === 'vencida')) return { facturas, pagos: 'rojo' };
   const vencen = vivas
     .filter((f) => f.enviada_el && !f.pagada_el)
     .map((f) =>
@@ -496,7 +510,7 @@ export interface CuentaResumen {
   ejecutivas: { id: string; nombre: string }[];
   /** Quien consulta es ejecutiva de la cuenta. */
   mia: boolean;
-  mapa: Pick<MapaCuenta, 'color' | 'motivos' | 'por_confirmar'>;
+  mapa: Pick<MapaCuenta, 'color' | 'motivos' | 'paso' | 'por_confirmar'>;
   entregables: ColorCuenta;
   facturas: ColorCuenta;
   pagos: ColorCuenta;

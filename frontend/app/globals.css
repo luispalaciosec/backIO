@@ -63,6 +63,12 @@ body {
   .btn-success {
     min-height: 2.75rem;
   }
+  /* Enlaces que hacen algo (editar, deshacer, anular): el texto no crece, el área que se toca sí. */
+  .toque {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
 }
 
 /*

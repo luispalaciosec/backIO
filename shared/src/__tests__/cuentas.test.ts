@@ -333,6 +333,22 @@ describe('semáforos y estado', () => {
   it('vencida aunque nadie la haya confirmado: pagos también en rojo', () => {
     expect(semaforos(cuenta({ facturas: [enviada('2026-12-01')] }), '2027-01-05', []).pagos).toBe('rojo');
   });
+  it('si falta quien recibe o quien paga, esa luz no dice «al día»', () => {
+    const pagada = [enviada('2026-12-05', { recibida_el: '2026-12-06', pagada_el: '2026-12-10' })];
+    const sin = (p: string) => cuenta({ facturas: pagada, papeles: completo.filter((x) => x.papel !== p) });
+    expect(semaforos(cuenta({ facturas: pagada }), '2026-12-12', [])).toEqual({ facturas: 'verde', pagos: 'verde' });
+    expect(semaforos(sin('recibe'), '2026-12-12', [])).toEqual({ facturas: 'rojo', pagos: 'verde' });
+    expect(semaforos(sin('paga'), '2026-12-12', [])).toEqual({ facturas: 'verde', pagos: 'rojo' });
+  });
+  it('el mapa dice cuál es el siguiente paso, con la razón social si hay varias', () => {
+    const paso = (x: Partial<CuentaDatos>) => mapaDeCuenta(cuenta(x), '2026-12-30').paso;
+    expect(paso({})).toBeNull();
+    expect(paso({ contactos: [], papeles: [] })).toBe('Llenar el mapa: quién recibe y quién paga');
+    expect(paso({ papeles: completo.filter((x) => x.papel !== 'paga') })).toBe('Poner quién paga');
+    expect(paso({ pagadores: [pagador(), pagador({ id: 'p2', nombre: 'Fideicomiso' })] })).toBe(
+      'Poner quién recibe la factura en Fideicomiso',
+    );
+  });
   it('sumarHabiles salta fines de semana y feriados', () => {
     expect(sumarHabiles('2026-12-31', 2, ['2027-01-01'])).toBe('2027-01-05');
     expect(sumarHabiles('2026-12-20', -5)).toBe('2026-12-14');

@@ -1,20 +1,37 @@
 'use client';
-import { useState } from 'react';
-import { PAPEL_LABEL, estadoFactura, seFue, type Contacto, type CuentaDetalle, type Pagador, type PapelMapa } from '@backio/shared';
+import { useRef, useState } from 'react';
+import {
+  PAGADOR_PRINCIPAL,
+  PAPEL_LABEL,
+  UNA_SOLA_PERSONA,
+  estadoFactura,
+  seFue,
+  type Contacto,
+  type CuentaDetalle,
+  type Pagador,
+  type Papel,
+  type PapelMapa,
+} from '@backio/shared';
 import { fecha, hoyLocal, iniciales } from '@/lib/format';
 import { Icono } from '@/components/ui/Icono';
 import { Llamar, TONO } from './comun';
 import { Campo, Opciones, Ventana, txt } from './Ventana';
 
 export type Guardar = (metodo: 'POST' | 'PUT' | 'PATCH', ruta: string, json?: unknown) => Promise<CuentaDetalle>;
+export type PapelAbierto = { x: PapelMapa; pagadorId: string | null };
 type Abierta =
-  | { v: 'papel'; x: PapelMapa; pagadorId: string | null; titulo: string }
+  | ({ v: 'papel' } & PapelAbierto)
   | { v: 'persona'; c: Contacto | null }
   | { v: 'salida'; c: Contacto }
   | { v: 'reglas'; p: Pagador | null };
 
 const PREGUNTA = { decide: 'Decide', aprueba: 'Aprueba', recibe: 'Recibe la factura', paga: 'Paga' } as const;
+const QUIEN = { decide: 'Quién decide', aprueba: 'Quién aprueba', recibe: 'Quién recibe la factura', paga: 'Quién paga' } as const;
 const DESDE = { emision: 'desde que se emite', recepcion: 'desde que la recibe', tope: 'desde la fecha tope' } as const;
+
+/** Nadie guardó reglas todavía: lo que hay son los valores de arranque y no se muestran como si fueran del cliente. */
+export const sinReglas = (p: Pagador): boolean =>
+  p.id === PAGADOR_PRINCIPAL || (p.dia_tope === null && p.plazo_dias === null && p.entrega_retencion && !p.factura_mensual);
 
 export function reglasEnPalabras(p: Pagador): string {
   return [
@@ -27,25 +44,49 @@ export function reglasEnPalabras(p: Pagador): string {
     .join(' · ');
 }
 
-/** Una estación del recorrido. El tramo que llega a ella se ve cortado si ahí no hay nadie. */
-function Estacion({ x, primera, abrir, tomar }: { x: PapelMapa; primera: boolean; abrir: () => void; tomar: (c: Contacto) => void }) {
+/** Facturas que hoy esperan en una estación: enviadas, a que las reciban; recibidas, a que las paguen. */
+const ESPERA: Partial<Record<Papel, string>> = { recibe: 'enviada', paga: 'recibida' };
+
+/** Una estación del recorrido. El tramo se ve cortado antes y después de donde no hay nadie. */
+function Estacion({
+  x,
+  llega,
+  sale,
+  esperan,
+  ocupado,
+  abrir,
+  tomar,
+}: {
+  x: PapelMapa;
+  /** Cómo está el tramo que llega (en fila) y el que sale (en columna). Null: no hay. */
+  llega: Tramo | null;
+  sale: Tramo | null;
+  esperan: number;
+  ocupado: boolean;
+  abrir: () => void;
+  tomar: (c: Contacto) => void;
+}) {
   const hoy = hoyLocal();
   const ido = !!x.persona && seFue(x.persona, hoy);
-  const cortado = x.color === 'rojo';
   const tono = TONO[x.color];
   const reemplazo = x.reemplazo && !seFue(x.reemplazo, hoy) ? x.reemplazo : null;
   return (
-    <li className="relative flex sm:flex-col sm:items-center gap-3 sm:gap-2 sm:text-center min-w-0 pb-5 sm:pb-0">
-      {!primera && (
+    <li className="relative flex sm:flex-col sm:items-center gap-3 sm:gap-2 sm:text-center min-w-0 pb-6 sm:pb-0">
+      {llega && (
         <span
           aria-hidden
-          className={`absolute max-sm:left-7 max-sm:-top-5 max-sm:h-5 max-sm:border-l-[3px] sm:top-7 sm:right-1/2 sm:mr-8 sm:w-[calc(100%-4rem)] sm:border-t-[3px] ${cortado ? 'border-dashed border-red-500' : 'border-gray-300'}`}
-        />
+          className={`hidden sm:block absolute top-7 right-1/2 mr-8 w-[calc(100%-4rem)] -translate-y-1/2 border-t-[3px] ${LINEA[llega]}`}
+        >
+          <Icono nombre="flecha" className={`absolute -right-2 -top-[13.5px] w-6 h-6 ${PUNTA[llega]}`} />
+        </span>
+      )}
+      {sale && (
+        <span aria-hidden className={`sm:hidden absolute left-7 -translate-x-1/2 top-[3.75rem] bottom-0 border-l-[3px] ${LINEA[sale]}`} />
       )}
       <button
         type="button"
         onClick={abrir}
-        aria-label={`${PREGUNTA[x.papel]}: ${x.persona?.nombre ?? 'nadie'}. Cambiar`}
+        aria-label={`${PREGUNTA[x.papel]}: ${x.persona?.nombre ?? 'nadie'}. Ver y cambiar`}
         className={`relative shrink-0 w-14 h-14 rounded-full border-[3px] text-base font-bold inline-flex items-center justify-center transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brand ${tono.aro} ${x.persona && !ido ? '' : 'border-dashed'}`}
       >
         {x.persona ? <span className={ido ? 'opacity-50 line-through' : ''}>{iniciales(x.persona.nombre)}</span> : <Icono nombre="mas" />}
@@ -64,37 +105,88 @@ function Estacion({ x, primera, abrir, tomar }: { x: PapelMapa; primera: boolean
         {x.persona?.cargo && <div className="text-sm text-gray-600 break-words">{x.persona.cargo}</div>}
         {reemplazo && <div className="text-sm text-gray-600 break-words">Reemplazo: {reemplazo.nombre}</div>}
         {x.falta && <div className={`text-sm font-medium ${tono.texto}`}>{x.falta}</div>}
+        {esperan > 0 && (
+          <a
+            href="#facturas"
+            className="mt-1.5 inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-2 py-1 text-sm font-medium text-gray-800 hover:border-brand hover:text-brand [@media(pointer:coarse)]:min-h-11"
+          >
+            <Icono nombre="cobro" className="w-4 h-4" />
+            {esperan === 1 ? '1 factura espera aquí' : `${esperan} facturas esperan aquí`}
+          </a>
+        )}
         {ido && reemplazo && (
-          <button type="button" className="btn-secondary mt-2 px-3 py-1.5" onClick={() => tomar(reemplazo)}>
-            Que lo tome {reemplazo.nombre.split(' ')[0]}
-          </button>
+          <div>
+            <button type="button" className="btn-secondary mt-2 px-3 py-1.5" disabled={ocupado} onClick={() => tomar(reemplazo)}>
+              Que lo tome {reemplazo.nombre.split(' ')[0]}
+            </button>
+          </div>
         )}
       </div>
     </li>
   );
 }
 
-export function Mapa({ d, guardar, conError }: { d: CuentaDetalle; guardar: Guardar; conError: (p: Promise<unknown>) => void }) {
+type Tramo = 'sano' | 'roto';
+const LINEA: Record<Tramo, string> = { sano: 'border-gray-300', roto: 'border-dashed border-red-500' };
+const PUNTA: Record<Tramo, string> = { sano: 'text-gray-400', roto: 'text-red-500' };
+const tramo = (...xs: (PapelMapa | undefined)[]): Tramo => (xs.some((x) => x?.color === 'rojo') ? 'roto' : 'sano');
+
+export function Mapa({
+  d,
+  guardar,
+  conError,
+  ocupado,
+}: {
+  d: CuentaDetalle;
+  guardar: Guardar;
+  conError: (p: Promise<unknown>) => void;
+  ocupado: boolean;
+}) {
   const [abierta, setAbierta] = useState<Abierta | null>(null);
+  // Una ventana puede dar paso a otra (persona → «Ya no trabaja ahí»): al cerrar la última, el foco vuelve a donde empezó.
+  const origen = useRef<Element | null>(null);
+  const abrir = (a: Abierta) => {
+    origen.current = document.activeElement;
+    setAbierta(a);
+  };
+  const cerrar = () => {
+    setAbierta(null);
+    if (origen.current instanceof HTMLElement) origen.current.focus();
+  };
   const hoy = hoyLocal();
   const base = `/${d.cliente_id}`;
   const varios = d.mapa.pagadores.length > 1;
   const pagador = (id: string) => d.pagadores.find((p) => p.id === id);
-  const estacion = (x: PapelMapa, pagadorId: string | null, primera: boolean) => (
-    <Estacion
-      key={`${pagadorId}-${x.papel}`}
-      x={x}
-      primera={primera}
-      abrir={() => setAbierta({ v: 'papel', x, pagadorId, titulo: varios && pagadorId ? ` · ${pagador(pagadorId)?.nombre ?? ''}` : '' })}
-      tomar={(c) =>
-        conError(guardar('PUT', `${base}/papeles`, { papel: x.papel, pagador_id: pagadorId, contacto_id: c.id, reemplazo_id: null }))
-      }
-    />
-  );
+  const vacio = d.mapa.color === 'gris';
+  const fila = (xs: { x: PapelMapa; pagadorId: string | null }[], sigue?: Tramo) =>
+    xs.map(({ x, pagadorId }, i) => (
+      <Estacion
+        key={`${pagadorId}-${x.papel}`}
+        x={x}
+        llega={i ? tramo(xs[i - 1]!.x, x) : null}
+        sale={xs[i + 1] ? tramo(x, xs[i + 1]!.x) : (sigue ?? null)}
+        esperan={d.facturas.filter((f) => f.pagador_id === pagadorId && f.estado === ESPERA[x.papel]).length}
+        ocupado={ocupado}
+        abrir={() => abrir({ v: 'papel', x, pagadorId })}
+        tomar={(c) =>
+          conError(guardar('PUT', `${base}/papeles`, { papel: x.papel, pagador_id: pagadorId, contacto_id: c.id, reemplazo_id: null }))
+        }
+      />
+    ));
+  const delCliente = d.mapa.cliente.map((x) => ({ x, pagadorId: null as string | null }));
+  const primero = d.mapa.pagadores[0];
+  const ramales = d.mapa.pagadores.map((g) => tramo(...g.papeles));
+  // Hasta tres razones sociales caben en fila; con más, el árbol va en vertical también en escritorio.
+  const enFila = ramales.length <= 3;
   const editarReglas = (p: Pagador) => (
-    <button type="button" className="link-action text-sm" onClick={() => setAbierta({ v: 'reglas', p })}>
-      Cambiar reglas
+    <button type="button" className="link-action text-sm" onClick={() => abrir({ v: 'reglas', p })}>
+      {sinReglas(p) ? 'Definir reglas' : 'Cambiar reglas'}
     </button>
+  );
+  const reglas = (p: Pagador) => (
+    <>
+      {sinReglas(p) ? 'Reglas de cobro sin definir' : reglasEnPalabras(p)} · {editarReglas(p)}
+    </>
   );
   const vigentes = d.contactos.filter((c) => !seFue(c, hoy));
   const idos = d.contactos.filter((c) => seFue(c, hoy));
@@ -103,40 +195,86 @@ export function Mapa({ d, guardar, conError }: { d: CuentaDetalle; guardar: Guar
   return (
     <div>
       <div className="px-4 sm:px-6 pt-5 pb-6">
+        {vacio && primero && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-md border border-gray-200 bg-gray-50 px-4 py-3">
+            <p className="text-sm text-gray-700 max-w-[60ch]">
+              Todavía no se sabe quién recibe ni quién paga las facturas de este cliente. Empieza por quien las recibe.
+            </p>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => abrir({ v: 'papel', x: primero.papeles[0]!, pagadorId: primero.pagador_id })}
+            >
+              Poner quién recibe la factura
+            </button>
+          </div>
+        )}
         {varios ? (
-          <div className="space-y-6">
-            <ol className="grid sm:grid-cols-2 sm:max-w-md">{d.mapa.cliente.map((x, i) => estacion(x, null, i === 0))}</ol>
-            <div className="grid gap-6 lg:grid-cols-2">
-              {d.mapa.pagadores.map((g) => {
+          <>
+            {/* Tres columnas con la última vacía: «Aprueba» queda al centro y de ahí salen los ramales. */}
+            <ol className={`grid ${enFila ? 'sm:grid-cols-2 lg:grid-cols-3 lg:max-w-3xl lg:mx-auto' : 'sm:grid-cols-2 sm:max-w-md'}`}>
+              {fila(delCliente, tramo(delCliente.at(-1)?.x))}
+            </ol>
+            {enFila && (
+              <div aria-hidden className={`hidden lg:block mx-auto mt-3 h-6 w-0 border-l-[3px] ${LINEA[tramo(delCliente.at(-1)?.x)]}`} />
+            )}
+            <div className={enFila ? 'lg:grid lg:auto-cols-fr lg:grid-flow-col sm:max-lg:mt-6' : 'sm:mt-6'}>
+              {d.mapa.pagadores.map((g, i) => {
                 const p = pagador(g.pagador_id)!;
+                const ultimo = i === ramales.length - 1;
+                const linea = LINEA[ramales[i]!];
                 return (
-                  <section key={g.pagador_id} className="border-t border-gray-200 pt-4 space-y-4" aria-label={p.nombre}>
-                    <div className="text-sm">
-                      <div className="font-semibold text-base">{p.nombre}</div>
-                      <p className="text-gray-600">
-                        {reglasEnPalabras(p)} · {editarReglas(p)}
-                      </p>
+                  <section
+                    key={g.pagador_id}
+                    aria-label={p.nombre}
+                    className={`relative pl-12 pb-6 last:pb-0 ${enFila ? 'lg:pl-4 lg:pr-4 lg:pt-7 lg:pb-0' : ''}`}
+                  >
+                    {/* En columna: tronco a la izquierda y una rama hacia cada razón social. */}
+                    <span aria-hidden className={enFila ? 'lg:hidden' : ''}>
+                      <span className={`absolute left-7 -translate-x-1/2 top-0 h-3 border-l-[3px] border-gray-300`} />
+                      {!ultimo && <span className="absolute left-7 -translate-x-1/2 top-3 bottom-0 border-l-[3px] border-gray-300" />}
+                      <span className={`absolute left-7 top-3 w-4 border-t-[3px] ${linea}`} />
+                    </span>
+                    {enFila && (
+                      <span aria-hidden className="hidden lg:block">
+                        <span
+                          className="absolute top-0 border-t-[3px] border-gray-300"
+                          style={{ left: i ? 0 : 'calc(50% - 1.5px)', right: ultimo ? 'calc(50% - 1.5px)' : 0 }}
+                        />
+                        <span className={`absolute left-1/2 -translate-x-1/2 top-0 h-6 border-l-[3px] ${linea}`} />
+                      </span>
+                    )}
+                    <div className={`text-sm mb-4 ${enFila ? 'lg:text-center' : ''}`}>
+                      <h3 className="font-semibold text-base">{p.nombre}</h3>
+                      <p className="text-gray-700">{reglas(p)}</p>
                     </div>
-                    <ol className="grid sm:grid-cols-2">{g.papeles.map((x, i) => estacion(x, g.pagador_id, i === 0))}</ol>
+                    <ol className={`grid sm:grid-cols-2 ${enFila ? 'max-lg:max-w-md' : 'max-w-md'}`}>
+                      {fila(g.papeles.map((x) => ({ x, pagadorId: g.pagador_id })))}
+                    </ol>
                   </section>
                 );
               })}
             </div>
-          </div>
+          </>
         ) : (
           <>
             <ol className="grid sm:grid-cols-4">
-              {d.mapa.cliente.map((x, i) => estacion(x, null, i === 0))}
-              {d.mapa.pagadores.flatMap((g) => g.papeles.map((x) => estacion(x, g.pagador_id, false)))}
+              {fila([...delCliente, ...(primero?.papeles ?? []).map((x) => ({ x, pagadorId: primero!.pagador_id }))])}
             </ol>
             {d.pagadores
               .filter((p) => p.activo)
               .map((p) => (
                 <p key={p.id} className="mt-5 text-sm text-gray-700 sm:text-center">
-                  {reglasEnPalabras(p)} · {editarReglas(p)}
+                  {reglas(p)}
                 </p>
               ))}
           </>
+        )}
+        {d.mapa.motivos.includes(UNA_SOLA_PERSONA) && (
+          <p className="mt-5 flex items-center gap-2 text-sm font-medium text-amber-800 sm:justify-center">
+            <Icono nombre="alerta" className="w-4 h-4" />
+            {UNA_SOLA_PERSONA}. Si se va, nadie más conoce el cobro.
+          </p>
         )}
       </div>
 
@@ -148,7 +286,8 @@ export function Mapa({ d, guardar, conError }: { d: CuentaDetalle; guardar: Guar
         {d.papeles.some((p) => p.contacto_id) && (
           <button
             type="button"
-            className={d.mapa.por_confirmar ? 'btn-secondary' : 'link-action text-sm'}
+            disabled={ocupado}
+            className={d.mapa.por_confirmar ? 'btn-secondary' : 'link-action toque text-sm'}
             onClick={() => conError(guardar('POST', `${base}/confirmar-mapa`))}
           >
             Confirmar que sigue igual
@@ -173,10 +312,10 @@ export function Mapa({ d, guardar, conError }: { d: CuentaDetalle; guardar: Guar
                   {papelesDe(c.id).length > 0 && <div className="text-gray-600">{papelesDe(c.id).join(' · ')}</div>}
                 </div>
                 <div className="flex gap-4">
-                  <button type="button" className="link-action text-sm" onClick={() => setAbierta({ v: 'persona', c })}>
+                  <button type="button" className="link-action toque text-sm" onClick={() => abrir({ v: 'persona', c })}>
                     Editar
                   </button>
-                  <button type="button" className="link-danger text-sm" onClick={() => setAbierta({ v: 'salida', c })}>
+                  <button type="button" className="link-danger toque text-sm" onClick={() => abrir({ v: 'salida', c })}>
                     Ya no trabaja ahí
                   </button>
                 </div>
@@ -191,7 +330,8 @@ export function Mapa({ d, guardar, conError }: { d: CuentaDetalle; guardar: Guar
                   {c.nombre} salió el {fecha(c.salio_el)}.{' '}
                   <button
                     type="button"
-                    className="link-action text-sm"
+                    className="link-action toque text-sm"
+                    disabled={ocupado}
                     onClick={() => conError(guardar('PUT', `${base}/contactos/${c.id}/salida`, { salio_el: null }))}
                   >
                     Fue un error, sigue ahí
@@ -201,10 +341,10 @@ export function Mapa({ d, guardar, conError }: { d: CuentaDetalle; guardar: Guar
             </ul>
           )}
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn-ghost" onClick={() => setAbierta({ v: 'persona', c: null })}>
+            <button type="button" className="btn-ghost" onClick={() => abrir({ v: 'persona', c: null })}>
               Agregar persona
             </button>
-            <button type="button" className="btn-ghost" onClick={() => setAbierta({ v: 'reglas', p: null })}>
+            <button type="button" className="btn-ghost" onClick={() => abrir({ v: 'reglas', p: null })}>
               Agregar otra razón social
             </button>
           </div>
@@ -214,7 +354,7 @@ export function Mapa({ d, guardar, conError }: { d: CuentaDetalle; guardar: Guar
               {d.pagadores
                 .filter((p) => !p.activo)
                 .map((p) => (
-                  <button key={p.id} type="button" className="link-action text-sm mr-3" onClick={() => setAbierta({ v: 'reglas', p })}>
+                  <button key={p.id} type="button" className="link-action text-sm mr-3" onClick={() => abrir({ v: 'reglas', p })}>
                     {p.nombre}
                   </button>
                 ))}
@@ -223,12 +363,14 @@ export function Mapa({ d, guardar, conError }: { d: CuentaDetalle; guardar: Guar
         </div>
       </details>
 
-      {abierta?.v === 'papel' && <PapelForm d={d} a={abierta} guardar={guardar} alCerrar={() => setAbierta(null)} />}
+      {abierta?.v === 'papel' && (
+        <PapelForm d={d} a={abierta} guardar={guardar} alCerrar={cerrar} alSalir={(c) => setAbierta({ v: 'salida', c })} />
+      )}
       {abierta?.v === 'persona' && (
         <Ventana
           titulo={abierta.c ? `Datos de ${abierta.c.nombre}` : 'Nueva persona del cliente'}
           accion="Guardar persona"
-          alCerrar={() => setAbierta(null)}
+          alCerrar={cerrar}
           alGuardar={async (f) => {
             await guardar(abierta.c ? 'PUT' : 'POST', `${base}/contactos${abierta.c ? `/${abierta.c.id}` : ''}`, datosPersona(f));
           }}
@@ -241,7 +383,7 @@ export function Mapa({ d, guardar, conError }: { d: CuentaDetalle; guardar: Guar
           titulo={`${abierta.c.nombre} ya no trabaja ahí`}
           accion="Registrar salida"
           peligro
-          alCerrar={() => setAbierta(null)}
+          alCerrar={cerrar}
           alGuardar={async (f) => {
             await guardar('PUT', `${base}/contactos/${abierta.c.id}/salida`, { salio_el: txt(f, 'salio_el') });
           }}
@@ -252,7 +394,7 @@ export function Mapa({ d, guardar, conError }: { d: CuentaDetalle; guardar: Guar
           </Campo>
         </Ventana>
       )}
-      {abierta?.v === 'reglas' && <ReglasForm base={base} p={abierta.p} d={d} guardar={guardar} alCerrar={() => setAbierta(null)} />}
+      {abierta?.v === 'reglas' && <ReglasForm base={base} p={abierta.p} d={d} guardar={guardar} alCerrar={cerrar} />}
     </div>
   );
 }
@@ -319,16 +461,19 @@ function Impacto({ d, c }: { d: CuentaDetalle; c: Contacto }) {
 }
 
 const NUEVA = 'nueva';
-function PapelForm({
+export function PapelForm({
   d,
   a,
   guardar,
   alCerrar,
+  alSalir,
 }: {
   d: CuentaDetalle;
-  a: Extract<Abierta, { v: 'papel' }>;
+  a: PapelAbierto;
   guardar: Guardar;
   alCerrar: () => void;
+  /** «Ya no trabaja ahí» desde la misma persona. */
+  alSalir?: (c: Contacto) => void;
 }) {
   const hoy = hoyLocal();
   const vigentes = d.contactos.filter((c) => !seFue(c, hoy));
@@ -336,9 +481,11 @@ function PapelForm({
   const [quien, setQuien] = useState(vivo(a.x.persona) || (vigentes.length ? '' : NUEVA));
   // Si la persona se creó y falló asignarla, al reintentar no se crea otra vez.
   const [creada, setCreada] = useState<string | null>(null);
+  const actual = a.x.persona;
+  const razon = d.mapa.pagadores.length > 1 ? d.pagadores.find((p) => p.id === a.pagadorId)?.nombre : null;
   return (
     <Ventana
-      titulo={`${PREGUNTA[a.x.papel]}${a.titulo}`}
+      titulo={[QUIEN[a.x.papel], razon, actual?.nombre].filter(Boolean).join(' · ')}
       accion="Guardar"
       alCerrar={alCerrar}
       alGuardar={async (f) => {
@@ -360,7 +507,23 @@ function PapelForm({
         });
       }}
     >
-      <Campo etiqueta="Persona">
+      {actual && (
+        <div className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm space-y-1.5">
+          <Llamar c={actual} />
+          {seFue(actual, hoy) ? (
+            <p className="font-medium text-red-700">Ya no trabaja ahí desde el {fecha(actual.salio_el)}.</p>
+          ) : (
+            alSalir && (
+              <div>
+                <button type="button" className="link-danger toque text-sm" onClick={() => alSalir(actual)}>
+                  Ya no trabaja ahí
+                </button>
+              </div>
+            )
+          )}
+        </div>
+      )}
+      <Campo etiqueta={actual ? 'Quién lo hace' : 'Persona'}>
         {(id) => (
           <select id={id} className="input" value={quien} onChange={(e) => setQuien(e.target.value)}>
             <option value="">Nadie todavía</option>

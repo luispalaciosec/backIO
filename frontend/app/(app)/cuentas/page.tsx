@@ -23,7 +23,8 @@ export default async function CuentasPage({ searchParams }: { searchParams: Prom
   const tieneMias = items.some((c) => c.mia);
   const mias = tieneMias && (ver ? ver === 'mias' : me.rol === 'ejecutiva');
   const filas = mias ? items.filter((c) => c.mia) : items;
-  const rojas = filas.filter((c) => c.alertas.some((a) => a.color === 'rojo')).length;
+  // Que falte quien recibe o quien paga también es un cobro en riesgo, aunque hoy no haya una factura atascada.
+  const rojas = filas.filter((c) => c.mapa.color === 'rojo' || c.alertas.some((a) => a.color === 'rojo')).length;
   const sinMapa = filas.filter((c) => c.mapa.color === 'gris').length;
   return (
     <div className="space-y-5">
@@ -90,7 +91,7 @@ function Fila({ c }: { c: CuentaResumen }) {
     <tr className="hover:bg-gray-50">
       <td className="td ta-titulo">
         <div>
-          <Link href={href} className="font-semibold hover:underline">
+          <Link href={href} className="font-semibold underline decoration-gray-300 underline-offset-2 hover:decoration-current">
             {c.cliente}
           </Link>
           <div className="text-gray-600 font-normal">{c.ejecutivas.map((e) => e.nombre).join(', ') || 'Sin ejecutiva'}</div>
@@ -105,11 +106,20 @@ function Fila({ c }: { c: CuentaResumen }) {
         {a ? (
           <div className="space-y-1">
             <p className={`font-medium ${TONO[a.color].texto}`}>
-              {a.titulo}
-              {c.alertas.length > 1 && <span className="font-normal"> · y {c.alertas.length - 1} más</span>}
+              <Link href={href} className="underline underline-offset-2 hover:no-underline">
+                {a.titulo}
+                {c.alertas.length > 1 && <span className="font-normal"> · y {c.alertas.length - 1} más</span>}
+              </Link>
             </p>
             <p className="text-gray-700">{a.accion}</p>
             {a.llamar && <Llamar c={a.llamar} />}
+            {c.mapa.paso && a.tipo !== 'persona_salio' && (
+              <p>
+                <Link href={href} className="toque font-medium text-red-700 underline underline-offset-2 hover:no-underline">
+                  {c.mapa.paso}
+                </Link>
+              </p>
+            )}
             {a.pospuesta_hasta && (
               <p className="text-gray-600">
                 En espera hasta el {fecha(a.pospuesta_hasta)}
@@ -117,9 +127,9 @@ function Fila({ c }: { c: CuentaResumen }) {
               </p>
             )}
           </div>
-        ) : c.mapa.color === 'gris' ? (
-          <Link href={href} className="link-action text-sm">
-            Llenar el mapa: quién recibe y quién paga
+        ) : c.mapa.paso ? (
+          <Link href={href} className={`toque font-medium underline underline-offset-2 hover:no-underline ${TONO[c.mapa.color].texto}`}>
+            {c.mapa.paso}
           </Link>
         ) : c.mapa.motivos.length ? (
           <span className={TONO[c.mapa.color].texto}>{c.mapa.motivos.join(' · ')}</span>

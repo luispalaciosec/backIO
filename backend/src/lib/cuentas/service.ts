@@ -223,7 +223,7 @@ function resumir(
     cliente: a.cuenta.duena.nombre,
     ejecutivas: x.usuarios.filter((u) => a.cuenta.ejecutivas.includes(u.id)).map((u) => ({ id: u.id, nombre: u.nombre })),
     mia: !!x.usuarioId && a.cuenta.ejecutivas.includes(x.usuarioId),
-    mapa: { color: mapa.color, motivos: mapa.motivos, por_confirmar: mapa.por_confirmar },
+    mapa: { color: mapa.color, motivos: mapa.motivos, paso: mapa.paso, por_confirmar: mapa.por_confirmar },
     entregables: entregables(a.cuenta, x.salud),
     ...semaforos(a.datos, x.hoy, x.feriados),
     alertas: alertasDeCuenta(a.datos, x.hoy, x.feriados).map((al) => ({
@@ -249,7 +249,8 @@ const RANGO: Record<ColorCuenta, number> = { rojo: 3, amarillo: 2, gris: 1, verd
 /** Lo rojo arriba; luego, por nombre. */
 export function ordenarResumenes(xs: CuentaResumen[]): CuentaResumen[] {
   const peso = (c: CuentaResumen) => {
-    const nivel = Math.max(0, ...c.alertas.map((a) => (a.color === 'rojo' ? 10 + a.nivel : a.nivel)));
+    // Sin quien reciba o pague también va arriba, aunque todavía no haya una factura atascada.
+    const nivel = Math.max(c.mapa.color === 'rojo' ? 10 : 0, ...c.alertas.map((a) => (a.color === 'rojo' ? 10 + a.nivel : a.nivel)));
     return nivel * 100 + RANGO[c.pagos] * 10 + RANGO[c.facturas] + RANGO[c.mapa.color];
   };
   return [...xs].sort((a, b) => peso(b) - peso(a) || a.cliente.localeCompare(b.cliente, 'es'));

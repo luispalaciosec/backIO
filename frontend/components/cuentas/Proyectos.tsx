@@ -94,7 +94,7 @@ export function Proyectos({ d, guardar }: { d: CuentaDetalle; guardar: Guardar }
     </Link>
   );
   const cambiar = (p: ProyectoCobro, texto = 'Cambiar') => (
-    <button type="button" className="link-action text-sm" onClick={() => setEditar([p])}>
+    <button type="button" className="link-action toque text-sm" onClick={() => setEditar([p])}>
       {texto}
     </button>
   );
@@ -132,7 +132,7 @@ export function Proyectos({ d, guardar }: { d: CuentaDetalle; guardar: Guardar }
                 <div className="text-gray-600">Se factura aparte · {avanceDeCobroTexto(p, d)}</div>
               </div>
               <div className="flex items-center gap-4">
-                <button type="button" className="link-action text-sm" onClick={() => setFacturar(p)}>
+                <button type="button" className="link-action toque text-sm" onClick={() => setFacturar(p)}>
                   Agregar factura
                 </button>
                 {cambiar(p)}
