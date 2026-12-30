@@ -14,7 +14,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-screen flex">
       {/* En el celular el menú lateral se cambia por la barra de abajo (NavMovil); en escritorio queda igual. */}
-      <div className="hidden md:flex">
+      {/* Fijo y del alto de la ventana: si se estira con la página, al bajar las opciones quedan arriba y se ve en blanco. */}
+      <div className="hidden md:flex sticky top-0 h-dvh self-start shrink-0">
         <Sidebar email={data.user.email ?? ''} rol={me.rol} />
       </div>
       {/* pr-16: espacio para la campana fija de arriba a la derecha; sin él tapaba los botones de cada pantalla.
