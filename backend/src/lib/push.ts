@@ -19,6 +19,7 @@ export const TIPOS_PUSH = {
   weekly_publicado: 'El plan, el acta o el acumulado del weekly está publicado',
   kpis_listos: 'Sus KPIs del mes están listos',
   aprobacion_cliente: 'El cliente aprobó o pidió ajustes en una tarea suya',
+  cobro_en_riesgo: 'Un cobro de sus cuentas está en riesgo o falta un paso',
   sin_horas: 'No pusieron horas hoy en sus tareas en curso (17:30)',
 } as const;
 export type TipoPush = keyof typeof TIPOS_PUSH;

@@ -52,6 +52,8 @@ La ficha (`backend/src/lib/clientes/ficha.ts`) reutiliza las mismas piezas que e
   - nombre y color del cliente;
   - salud con su porqué;
   - ejecutiva de cuenta y líder de la mesa, con su foto de Basecamp.
+- **Cobro:** alertas, mapa de quién decide, aprueba, recibe y paga, y el recorrido de cada factura
+  ([Cuentas al día](./25-cuentas-al-dia.md)).
 - **Indicadores:**
   - % a tiempo según la fecha original y según la vigente, en 90 días, con el desvío mediano;
   - atrasadas, esperando al cliente y bloqueadas;

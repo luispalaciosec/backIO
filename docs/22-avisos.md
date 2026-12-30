@@ -44,6 +44,11 @@ Se usa en tres lugares:
 
 El portal del cliente no cambia (ver [Portal](./06-portal-cliente.md)): la ejecutiva pide el feedback por su canal.
 
+## Cobros en riesgo (desde el 30/12/2026)
+
+Si una cuenta de la ejecutiva tiene un cobro en rojo, Mi día lo muestra arriba de todo, con a quién llamar. Ver
+[Cuentas al día](./25-cuentas-al-dia.md).
+
 ## «Mi día» por correo (desde el 2/11/2026)
 
 De lunes a viernes a las 07:45 cada persona con tareas recibe un correo con lo suyo:

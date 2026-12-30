@@ -6,8 +6,11 @@ import { bodyLimit } from 'hono/body-limit';
 import { secureHeaders } from 'hono/secure-headers';
 import { env, frontendOrigins } from './config/env';
 import { BaseNoDisponible, DbError } from './lib/db';
+import { CuentasSinMigrar } from './lib/db/cuentas';
 import { v1 } from './routes/v1';
 import { portal } from './routes/portal';
+import { confirmar } from './routes/confirmar';
+import { resendWebhook } from './routes/webhooks/resend';
 import { basecampWebhook } from './routes/webhooks/basecamp';
 import { prometioWebhook } from './routes/webhooks/prometio';
 import { authPublico } from './routes/auth_publico';
@@ -60,13 +63,15 @@ export function createApp(): Hono {
     const s = await saludProfunda();
     return c.json(s, s.ok ? 200 : 503);
   });
-  app.get('/robots.txt', (c) => c.text('User-agent: *\nDisallow: /api/portal/\n'));
+  app.get('/robots.txt', (c) => c.text('User-agent: *\nDisallow: /api/portal/\nDisallow: /api/confirmar/\n'));
 
   // Webhooks públicos ANTES de /api/v1: el router v1 exige auth en '*' y se tragaba estas rutas.
   app.route('/api/v1/webhooks/prometio', prometioWebhook);
   app.route('/api/v1/auth', authPublico); // público: recuperación de contraseña (antes del router con auth)
   app.route('/api/v1', v1);
   app.route('/api/portal', portal);
+  app.route('/api/confirmar', confirmar);
+  app.route('/api/webhooks/resend', resendWebhook);
   app.route('/api/webhooks/basecamp', basecampWebhook);
   app.route('/api/cron', cron);
   app.route('/api/basecamp', basecampOAuth);
@@ -81,12 +86,14 @@ export function createApp(): Hono {
     if (err instanceof DbError) {
       // Siempre al log (con detalle) para poder diagnosticar en Railway; al cliente solo el mensaje.
       // La ruta va redactada: en el portal y en el webhook de Basecamp lleva el token o el secreto.
-      if (err.status >= 500) log.error(`[${c.req.method} ${redactarRuta(c.req.path)}] ${err.message}`, err.detalle ?? '');
+      const conocido = err instanceof BaseNoDisponible || err instanceof CuentasSinMigrar;
+      if (err instanceof CuentasSinMigrar) log.warn(`[${c.req.method} ${redactarRuta(c.req.path)}] ${err.message}`);
+      else if (err.status >= 500) log.error(`[${c.req.method} ${redactarRuta(c.req.path)}] ${err.message}`, err.detalle ?? '');
       // En producción un 5xx no devuelve el texto de Postgres (nombres de tablas, constraints…).
       const prod = env().NODE_ENV === 'production';
       return c.json(
         {
-          error: prod && err.status >= 500 && !(err instanceof BaseNoDisponible) ? 'Error interno' : err.message,
+          error: prod && err.status >= 500 && !conocido ? 'Error interno' : err.message,
           detalle: prod ? undefined : err.detalle,
           // Para que la pantalla reconozca el caso sin leer el texto (p. ej. basecamp_sin_conectar → botón de conectar).
           codigo: (err as { codigo?: string }).codigo,

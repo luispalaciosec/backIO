@@ -6,6 +6,7 @@
  * lo perdía, y con dos réplicas corría dos veces. Ahora un job corre si «ahora ≥ objetivo» dentro de una tolerancia
  * y su ventana (día, semana, mes o tramo de intervalo) no figura en cron_runs; la fila única hace de candado.
  */
+import { revisarCuentas } from './cuentas/avisos';
 import { ZONA, hoyLocal, mesLegible, sumarDias } from '@backio/shared';
 import type { DbCtx } from './db/client';
 import { serviceClient } from './db';
@@ -317,6 +318,13 @@ export const JOBS: Job[] = [
     descripcion: 'Tareas en riesgo de la semana y aviso a líderes y ejecutivas, lunes 07:35',
     ventana: aLas(7, 35, { cuando: esLunes }),
     ejecutar: () => porTenant((ctx) => avisarRiesgoSemana(ctx)),
+  },
+  {
+    // Cuentas al día (docs/25): abre la factura pendiente del mes y avisa los cobros en riesgo, un aviso por nivel.
+    nombre: 'cuentas_al_dia',
+    descripcion: 'Facturas del mes por abrir y aviso de cobros en riesgo, L-V 08:15',
+    ventana: aLas(8, 15, { cuando: esLaborable }),
+    ejecutar: () => porTenant((ctx) => revisarCuentas(ctx)),
   },
   {
     // «Mi día» (docs/22): un correo por persona con lo suyo de hoy; quien lo desactivó lo recibe solo en la campana.

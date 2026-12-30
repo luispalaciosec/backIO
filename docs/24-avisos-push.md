@@ -11,6 +11,7 @@ gerencia el 29/11/2026. Son los mismos avisos de la campana: el push es un canal
 | El weekly está publicado (plan operativo, acta o acumulado) | Equipo de la mesa, menos quien lo publicó | Al publicarlo |
 | Tus KPIs del mes están listos | Colaboradores, líderes, ejecutivas y operaciones | Día 1, al congelar los KPIs (08:10) |
 | El cliente aprobó o pidió ajustes en una tarea tuya | Responsables de la tarea, menos quien hizo el cambio | Cuando la aprobación pasa de «espera al cliente» a aprobada o rechazada |
+| Un cobro está en riesgo | La ejecutiva de la cuenta y, si sube de nivel, operaciones y gerencia ([Cuentas al día](./25-cuentas-al-dia.md#alertas)) | Al instante si se fue quien recibe o paga; lo demás, a las 08:15 |
 | No has puesto horas hoy | Quien tiene tareas en curso hoy (elegidas para el daily o en ejecución) y ninguna hora en el timesheet | Lunes a viernes, 17:30, después de traer las horas del día de Basecamp |
 
 Solo salen **de lunes a viernes, de 8:00 a 19:00** (hora de Guayaquil). Fuera de ese horario el aviso queda en la campana.

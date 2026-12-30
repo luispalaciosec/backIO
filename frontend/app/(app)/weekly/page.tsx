@@ -9,6 +9,7 @@ import { CompromisosWeekly } from './CompromisosWeekly';
 import { ProyectosWeeklyVista } from './ProyectosWeekly';
 import { PlanSemana } from './PlanSemana';
 import { BloquesWeekly } from './BloquesWeekly';
+import { CobrosEnRiesgo } from '@/components/cuentas/CobrosEnRiesgo';
 import { AcumuladoWeekly } from './AcumuladoWeekly';
 import { ComoSeCalcula } from '@/components/ui/ComoSeCalcula';
 import { BarraContexto, MesaChips, PasoSemana } from '@/components/ui/BarraContexto';
@@ -112,7 +113,7 @@ export default async function WeeklyPage({
     apiServer<{ items: Acuerdo[] }>('/semanas/acuerdos/abiertos'),
     apiServer<{ items: CapacidadPersona[] }>(`/semanas/${semana.id}/capacidad${mesa ? `?mesa=${mesa.id}` : ''}`),
     apiServer<{ items: Usuario[] }>(USUARIOS_CON_INACTIVOS),
-    apiServer<{ items: Pick<Cliente, 'id' | 'nombre' | 'ejecutiva_id' | 'mesa_id'>[] }>('/clientes'),
+    apiServer<{ items: Pick<Cliente, 'id' | 'nombre' | 'ejecutiva_id' | 'mesa_id' | 'empresa_id'>[] }>('/clientes'),
     // Reuniones y visitas de la semana (docs/23): si falla, el weekly sigue sin esa sección.
     apiServer<ReunionesSemana>(`/semanas/${semana.id}/reuniones${mesa ? `?mesa=${mesa.id}` : ''}`).catch(() => null),
     apiServer<{ items: RequerimientoMetricas[] }>('/requerimientos?activos=1'),
@@ -182,6 +183,12 @@ export default async function WeeklyPage({
           />
         }
         periodo={<span className="text-sm font-medium text-gray-700">Semana {semana.numero_iso} · en curso</span>}
+      />
+
+      {/* Cobros en riesgo: de las cuentas de la mesa (el cobro es de la empresa dueña del fee). No es una señal guardada. */}
+      <CobrosEnRiesgo
+        soloMias={cuentas}
+        clientes={mesa ? clientes.filter((c) => c.mesa_id === mesa.id).map((c) => c.empresa_id ?? c.id) : undefined}
       />
 
       <BloquesWeekly

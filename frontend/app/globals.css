@@ -63,6 +63,12 @@ body {
   .btn-success {
     min-height: 2.75rem;
   }
+  /* Enlaces que hacen algo (editar, deshacer, anular): el texto no crece, el área que se toca sí. */
+  .toque {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
 }
 
 /*
@@ -197,4 +203,16 @@ body {
     position-area: bottom span-left;
     position-try-fallbacks: flip-block, flip-inline;
   }
+}
+
+/* Ventanas (<dialog> modal): el desplazamiento no pasa a la página de atrás. */
+.ventana:modal {
+  overscroll-behavior: contain;
+}
+.ventana::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.ventana .input:user-invalid {
+  border-color: theme('colors.red.600');
 }

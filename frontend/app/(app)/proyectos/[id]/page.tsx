@@ -1,11 +1,12 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import type { ProyectoDetalle, ClientSafeProject } from '@backio/shared';
+import type { CuentaDetalle, ProyectoDetalle, ClientSafeProject } from '@backio/shared';
 import { apiServer } from '@/lib/api.server';
 import { ApiError } from '@/lib/api';
 import { AvanceBar } from '@/components/ui/AvanceBar';
 import { EstadoChip } from '@/components/ui/EstadoChip';
 import { fecha } from '@/lib/format';
+import { CobroDeProyecto } from '@/components/cuentas/CobroDeProyecto';
 import { PortalControls } from './PortalControls';
 import { VistaCliente } from '@/components/VistaCliente';
 import { hrefExterno } from '@/lib/url';
@@ -25,6 +26,7 @@ export default async function ProyectoPage({ params: paramsP }: { params: Promis
     if (e instanceof ApiError && e.status === 404) notFound();
     throw e;
   }
+  const cuenta = await apiServer<CuentaDetalle>(`/cuentas/${p.cliente_id}`).catch(() => null);
   const porBloque = new Map<string, typeof p.requerimientos>();
   for (const r of p.requerimientos) {
     const k = r.bloque_nombre ?? 'General';
@@ -45,6 +47,8 @@ export default async function ProyectoPage({ params: paramsP }: { params: Promis
         </div>
         <PortalControls proyecto={p} />
       </header>
+
+      {cuenta && <CobroDeProyecto inicial={cuenta} proyectoId={p.id} />}
 
       <div className="card p-4">
         <div className="label">Avance ponderado interno (todas las tareas)</div>

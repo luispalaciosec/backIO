@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import type { FichaCliente, PersonaFicha, TareaFicha } from '@backio/shared';
+import type { CuentaDetalle, FichaCliente, PersonaFicha, TareaFicha } from '@backio/shared';
 import { diaLocal } from '@backio/shared';
 import { apiServer } from '@/lib/api.server';
 import { ApiError } from '@/lib/api';
@@ -11,6 +11,7 @@ import { Avatar } from '@/components/kpis/comun';
 import { COLOR_SALUD } from '@/components/dashboard/Charts';
 import { AvanceBar } from '@/components/ui/AvanceBar';
 import { EstadoChip } from '@/components/ui/EstadoChip';
+import { CuentaPanel } from '@/components/cuentas/CuentaPanel';
 import { Sugerencias } from './Sugerencias';
 import { InformeParaCliente } from './InformeParaCliente';
 import { RentabilidadCliente } from './Rentabilidad';
@@ -146,6 +147,8 @@ export default async function FichaClientePage({ params: pP }: { params: Promise
     if (e instanceof ApiError && e.status === 404) notFound();
     throw e;
   }
+  // El cobro no tumba la ficha: si falla o falta la migración 61, el bloque no sale.
+  const cuenta = await apiServer<CuentaDetalle>(`/cuentas/${id}`).catch(() => null);
   const i = f.indicadores;
   const enCurso = f.proyectos.filter((p) => !['completado', 'cancelado'].includes(p.estado));
   const cerrados = f.proyectos.filter((p) => ['completado', 'cancelado'].includes(p.estado));
@@ -209,6 +212,8 @@ export default async function FichaClientePage({ params: pP }: { params: Promise
           )}
         </div>
       </header>
+
+      {cuenta && <CuentaPanel inicial={cuenta} rol={me.rol} />}
 
       {f.tareas.esperando_cliente.length > 0 && (
         <section className="rounded-md border border-amber-300 bg-amber-50 text-amber-900 px-4 py-3 text-sm space-y-2">

@@ -62,6 +62,7 @@ Dependabot (`.github/dependabot.yml`) propone actualizaciones de dependencias un
 | `PROMETIO_WEBHOOK_SECRET` | secreto compartido con PrometIO (HMAC en `X-Prometio-Signature`) |
 | `RESEND_API_KEY` | API key de Resend (cuenta geeks, dominio `crm.geeks.com.ec` verificado). Sin ella no salen correos |
 | `EMAIL_FROM` | `BackIO <no-reply@crm.geeks.com.ec>` |
+| `RESEND_WEBHOOK_SECRET` | Opcional. Secreto del webhook de Resend para saber si rebotó un correo de confirmación ([cómo](./operacion.md#cobros-en-riesgo)) |
 | `CRON_SECRET` | Solo si algo externo dispara `/api/cron`. Sin ella, en producción esos endpoints responden 401 |
 | `SENTRY_DSN` | Errores del backend a Sentry (opcional) |
 | `TURNSTILE_SECRET_KEY` | Captcha en login y recuperar contraseña (opcional; sin ella no se pide) |

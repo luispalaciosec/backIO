@@ -6,6 +6,12 @@ export interface Email {
   subject: string;
   html: string;
   text?: string;
+  /** A quién le llega la respuesta (correos al cliente: la ejecutiva de la cuenta). */
+  replyTo?: string;
+  /** Nombre del remitente; la dirección es siempre la de BackIO. */
+  remitente?: string;
+  /** Vuelven en los avisos de Resend. Solo letras sin tilde, números, guion y guion bajo. */
+  etiquetas?: Record<string, string>;
 }
 
 export function emailHabilitado(): boolean {
@@ -15,11 +21,21 @@ export function emailHabilitado(): boolean {
 export async function sendEmail(m: Email): Promise<{ id: string }> {
   const key = process.env.RESEND_API_KEY;
   if (!key) throw new Error('RESEND_API_KEY no configurada');
-  const from = process.env.EMAIL_FROM ?? 'BackIO <no-reply@crm.geeks.com.ec>';
+  const base = process.env.EMAIL_FROM ?? 'BackIO <no-reply@crm.geeks.com.ec>';
+  const direccion = /<([^>]+)>/.exec(base)?.[1] ?? base;
+  const from = m.remitente ? `${m.remitente.replace(/[<>"\r\n,;@]/g, '')} <${direccion}>` : base;
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'User-Agent': env().BASECAMP_USER_AGENT },
-    body: JSON.stringify({ from, to: [m.to], subject: m.subject, html: m.html, text: m.text }),
+    body: JSON.stringify({
+      from,
+      to: [m.to],
+      subject: m.subject,
+      html: m.html,
+      text: m.text,
+      reply_to: m.replyTo,
+      tags: m.etiquetas && Object.entries(m.etiquetas).map(([name, value]) => ({ name, value })),
+    }),
   });
   if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
   return (await res.json()) as { id: string };
@@ -57,7 +73,7 @@ const TONOS: Record<TonoCorreo, { fondo: string; texto: string }> = {
 };
 const PIE_DEFECTO = 'Mensaje automático de BackIO. No respondas a este correo.';
 
-const esc = (s: unknown) =>
+export const esc = (s: unknown) =>
   String(s ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

@@ -35,6 +35,7 @@ minuto. Cada corrida queda en `cron_runs`. Las de hora fija se recuperan si un d
 | Cada 2 h | Trae las reuniones y visitas de los eventos de Basecamp y del Google Calendar de quien lo conectó ([Reuniones y visitas](./23-reuniones.md)) |
 | Diario 03:30 | Limpia contadores viejos de límites y registros de más de 60 días |
 | Diario 08:05 | Genera los fees recurrentes cuyo día llegó |
+| L-V 08:15 | Abre las facturas del mes y avisa los [cobros en riesgo](./25-cuentas-al-dia.md#alertas) |
 | Diario 00:10 | Foto del día que acaba de terminar, de cada mesa (evolutivo). Solo días hábiles |
 | Cada 5 min | Publica las [aperturas programadas](./05-rituales.md#apertura-programada) que ya llegaron a su hora |
 | Domingo 17:55 | Foto de la semana de cada mesa (evolutivo) |
@@ -214,6 +215,15 @@ variable. Queda en el log como `[auth] la API de datos rechaza sesiones por relo
 2. Los correos que fallan quedan pendientes y se reintentan cada 5 minutos.
 3. Si una persona dice que no le llegó, revisa que su correo en Admin → Usuarios sea el actual: los correos se mandan
    siempre al correo vigente de la persona.
+
+### Cobros en riesgo
+
+- **No aparece nada en «Cuentas al día»:** falta aplicar la migración 61. La tarea `cuentas_al_dia` lo dice en `cron_runs`.
+- **«El envío de correos no está configurado»:** revisa Resend (punto anterior).
+- **Un correo rebotó y la factura no se puso en rojo:** en Resend → Webhooks tiene que estar
+  `https://<backend>/api/webhooks/resend` con los eventos `email.bounced`, `email.failed` y `email.suppressed`, y su
+  secreto cargado en Railway como `RESEND_WEBHOOK_SECRET`. Sin el secreto, BackIO rechaza esos avisos; lo demás funciona.
+- **El cliente dice que el enlace no sirve:** caduca a los 60 días. Vuelve a pedir la confirmación, o regístrala a mano.
 
 ### La IA da error
 

@@ -920,6 +920,37 @@ Avance de cada proyecto según el peso de sus tareas completadas.
 
 ## Sin clasificar
 
+### facturas_montos
+
+Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
+
+| Columna | Tipo | Obligatoria | Notas |
+|---|---|---|---|
+| `factura_id` | uuid | sí | clave primaria; → [facturas](#facturas).id |
+| `tenant_id` | uuid | sí | → [tenants](#tenants).id |
+| `monto` | numeric | sí |  |
+| `updated_by` | uuid |  | → [usuarios](#usuarios).id |
+| `updated_at` | fecha y hora | sí | por defecto `now()` |
+
+### cuenta_alertas
+
+Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
+
+| Columna | Tipo | Obligatoria | Notas |
+|---|---|---|---|
+| `tenant_id` | uuid | sí | clave primaria; → [tenants](#tenants).id |
+| `clave` | texto | sí | clave primaria |
+| `cliente_id` | uuid | sí | → [clientes](#clientes).id |
+| `nivel_avisado` | smallint | sí | por defecto `0` |
+| `avisado_at` | fecha y hora |  |  |
+| `reservado_at` | fecha y hora |  |  |
+| `avisados` | text[] | sí |  |
+| `nota` | texto |  |  |
+| `pospuesta_hasta` | date |  |  |
+| `pospuesta_nivel` | smallint |  |  |
+| `anotado_por` | uuid |  | → [usuarios](#usuarios).id |
+| `updated_at` | fecha y hora | sí | por defecto `now()` |
+
 ### informes_cliente
 
 Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
@@ -972,6 +1003,52 @@ Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
 | `created_at` | fecha y hora | sí | por defecto `now()` |
 | `updated_at` | fecha y hora | sí | por defecto `now()` |
 
+### proyectos_cobro
+
+Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
+
+| Columna | Tipo | Obligatoria | Notas |
+|---|---|---|---|
+| `proyecto_id` | uuid | sí | clave primaria; → [proyectos](#proyectos).id |
+| `tenant_id` | uuid | sí | → [tenants](#tenants).id |
+| `modo` | texto | sí |  |
+| `motivo` | texto |  |  |
+| `proforma_numero` | texto |  |  |
+| `proforma_aprobada_el` | date |  |  |
+| `updated_by` | uuid |  | → [usuarios](#usuarios).id |
+| `created_at` | fecha y hora | sí | por defecto `now()` |
+| `updated_at` | fecha y hora | sí | por defecto `now()` |
+
+### facturas
+
+Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
+
+| Columna | Tipo | Obligatoria | Notas |
+|---|---|---|---|
+| `id` | uuid | sí | clave primaria |
+| `tenant_id` | uuid | sí | → [tenants](#tenants).id |
+| `cliente_id` | uuid | sí | → [clientes](#clientes).id |
+| `pagador_id` | uuid | sí | → [cuenta_pagadores](#cuenta_pagadores).id |
+| `proyecto_id` | uuid |  | → [proyectos](#proyectos).id |
+| `periodo` | date |  |  |
+| `concepto` | texto | sí |  |
+| `numero` | texto |  |  |
+| `emitida_el` | date |  |  |
+| `enviada_el` | date |  |  |
+| `enviada_a` | uuid |  | → [cuenta_contactos](#cuenta_contactos).id |
+| `recibida_el` | date |  |  |
+| `recibida_medio` | texto |  |  |
+| `recibida_confirmo` | texto |  |  |
+| `pagada_el` | date |  |  |
+| `no_corresponde_at` | fecha y hora |  |  |
+| `rebotado_at` | fecha y hora |  |  |
+| `anulada_at` | fecha y hora |  |  |
+| `anulada_motivo` | texto |  |  |
+| `created_by` | uuid |  | → [usuarios](#usuarios).id |
+| `updated_by` | uuid |  | → [usuarios](#usuarios).id |
+| `created_at` | fecha y hora | sí | por defecto `now()` |
+| `updated_at` | fecha y hora | sí | por defecto `now()` |
+
 ### google_credenciales_usuario
 
 Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
@@ -1014,6 +1091,34 @@ Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
 | `created_at` | fecha y hora | sí | por defecto `now()` |
 | `ultimo_envio` | fecha y hora |  |  |
 
+### cuenta_papeles
+
+Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
+
+| Columna | Tipo | Obligatoria | Notas |
+|---|---|---|---|
+| `id` | uuid | sí | clave primaria |
+| `tenant_id` | uuid | sí | → [tenants](#tenants).id |
+| `cliente_id` | uuid | sí | → [clientes](#clientes).id |
+| `pagador_id` | uuid |  | → [cuenta_pagadores](#cuenta_pagadores).id |
+| `papel` | texto | sí |  |
+| `contacto_id` | uuid |  | → [cuenta_contactos](#cuenta_contactos).id |
+| `reemplazo_id` | uuid |  | → [cuenta_contactos](#cuenta_contactos).id |
+| `updated_by` | uuid |  | → [usuarios](#usuarios).id |
+| `created_at` | fecha y hora | sí | por defecto `now()` |
+| `updated_at` | fecha y hora | sí | por defecto `now()` |
+
+### cuenta_mapa
+
+Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
+
+| Columna | Tipo | Obligatoria | Notas |
+|---|---|---|---|
+| `cliente_id` | uuid | sí | clave primaria; → [clientes](#clientes).id |
+| `tenant_id` | uuid | sí | → [tenants](#tenants).id |
+| `confirmado_at` | fecha y hora | sí | por defecto `now()` |
+| `confirmado_por` | uuid |  | → [usuarios](#usuarios).id |
+
 ### fees_cliente
 
 Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
@@ -1027,6 +1132,24 @@ Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
 | `desde` | date | sí |  |
 | `created_by` | uuid |  | → [usuarios](#usuarios).id |
 | `created_at` | fecha y hora | sí | por defecto `now()` |
+
+### facturas_enlaces
+
+Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
+
+| Columna | Tipo | Obligatoria | Notas |
+|---|---|---|---|
+| `id` | uuid | sí | clave primaria |
+| `tenant_id` | uuid | sí | → [tenants](#tenants).id |
+| `factura_id` | uuid | sí | → [facturas](#facturas).id |
+| `contacto_id` | uuid |  | → [cuenta_contactos](#cuenta_contactos).id |
+| `token_hash` | texto | sí |  |
+| `correo_id` | texto |  |  |
+| `enviado_por` | uuid |  | → [usuarios](#usuarios).id |
+| `enviado_at` | fecha y hora | sí | por defecto `now()` |
+| `expira_at` | fecha y hora | sí |  |
+| `usado_at` | fecha y hora |  |  |
+| `respuesta` | texto |  |  |
 
 ### reuniones
 
@@ -1049,6 +1172,30 @@ Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
 | `respuesta` | texto | sí | por defecto `aceptada` |
 | `cancelada` | boolean | sí | por defecto `false` |
 | `sincronizado_at` | fecha y hora | sí | por defecto `now()` |
+
+### cuenta_pagadores
+
+Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
+
+| Columna | Tipo | Obligatoria | Notas |
+|---|---|---|---|
+| `id` | uuid | sí | clave primaria |
+| `tenant_id` | uuid | sí | → [tenants](#tenants).id |
+| `cliente_id` | uuid | sí | → [clientes](#clientes).id |
+| `nombre` | texto | sí |  |
+| `ruc` | texto |  |  |
+| `dia_tope` | smallint |  |  |
+| `plazo_dias` | smallint |  |  |
+| `plazo_desde` | texto | sí | por defecto `emision` |
+| `entrega_retencion` | boolean | sí | por defecto `true` |
+| `factura_mensual` | boolean | sí | por defecto `false` |
+| `mensual_desde` | date |  |  |
+| `principal` | boolean | sí | por defecto `false` |
+| `activo` | boolean | sí | por defecto `true` |
+| `created_by` | uuid |  | → [usuarios](#usuarios).id |
+| `updated_by` | uuid |  | → [usuarios](#usuarios).id |
+| `created_at` | fecha y hora | sí | por defecto `now()` |
+| `updated_at` | fecha y hora | sí | por defecto `now()` |
 
 ### requerimiento_responsables
 
@@ -1090,6 +1237,25 @@ Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
 | `desde` | date | sí |  |
 | `created_by` | uuid |  | → [usuarios](#usuarios).id |
 | `created_at` | fecha y hora | sí | por defecto `now()` |
+
+### cuenta_contactos
+
+Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
+
+| Columna | Tipo | Obligatoria | Notas |
+|---|---|---|---|
+| `id` | uuid | sí | clave primaria |
+| `tenant_id` | uuid | sí | → [tenants](#tenants).id |
+| `cliente_id` | uuid | sí | → [clientes](#clientes).id |
+| `nombre` | texto | sí |  |
+| `cargo` | texto |  |  |
+| `correo` | texto |  |  |
+| `telefono` | texto |  |  |
+| `salio_el` | date |  |  |
+| `created_by` | uuid |  | → [usuarios](#usuarios).id |
+| `updated_by` | uuid |  | → [usuarios](#usuarios).id |
+| `created_at` | fecha y hora | sí | por defecto `now()` |
+| `updated_at` | fecha y hora | sí | por defecto `now()` |
 
 ### daily_programacion
 
