@@ -224,7 +224,13 @@ const paso = z.discriminatedUnion('paso', [
 cuentas.post('/facturas/:id/paso', parametros('id'), zValidator('json', paso), async (c) =>
   responder(c, await avanzarFactura(ctxOf(c), c.req.param('id'), c.req.valid('json'))),
 );
-cuentas.post('/facturas/:id/deshacer', parametros('id'), async (c) => responder(c, await deshacerPaso(ctxOf(c), c.req.param('id'))));
+/** `desde`: el paso que la persona está viendo. Sin él, deshace el último. */
+const deshacer = z.object({ desde: z.enum(['por_facturar', 'enviada', 'recibida', 'pagada', 'anulada']).optional() });
+cuentas.post('/facturas/:id/deshacer', parametros('id'), async (c) => {
+  const d = deshacer.safeParse(await c.req.json().catch(() => ({})));
+  if (!d.success) return c.json({ error: 'Paso inválido' }, 400);
+  return responder(c, await deshacerPaso(ctxOf(c), c.req.param('id'), d.data.desde));
+});
 
 /** El correo tal como saldrá: se revisa antes de enviarlo. */
 cuentas.get('/facturas/:id/correo', parametros('id'), async (c) =>

@@ -9,6 +9,7 @@ import type {
   CuentaDatos,
   CuentaDetalle,
   CuentaResumen,
+  EstadoFactura,
   Factura,
   FacturaVista,
   MedioRecibida,
@@ -46,10 +47,12 @@ import { ultimaSaludPorCliente } from '../db/cliente_salud';
 import { rucDeCliente } from '../db/datos_fiscales';
 import { leerFeriados } from '../db/feriados';
 import { listUsuarios } from '../db/usuarios';
+import { log } from '../logger';
 import {
   actualizarContacto,
   actualizarFactura,
   actualizarPagador,
+  cerrarEnlaces,
   getFactura,
   guardarCobros,
   guardarConfirmacionMapa,
@@ -61,6 +64,7 @@ import {
   insertarPagador,
   leerMontos,
   leerTablasCuentas,
+  proformasAprobadas,
   proyectosParaCobro,
   tareasDeProyectos,
   ultimosEnlaces,
@@ -73,25 +77,34 @@ import {
 /** La empresa dueña y sus fees: comparten mapa y facturas. */
 export interface Cuenta {
   duena: Cliente;
-  /** La dueña y sus fees. */
+  /** La dueña y sus fees que siguen activos (todos, si ya ninguno lo está). */
   clientes: Cliente[];
+  /** Los de todos, también los dados de baja: ahí pueden haber quedado personas y facturas. La dueña va primero. */
+  ids: string[];
   ejecutivas: string[];
+  activa: boolean;
 }
 
-/** Agrupa clientes en cuentas. Ejecutiva: la de la empresa; si no tiene, las de sus fees. Los de prueba no entran. */
+/**
+ * Agrupa clientes en cuentas. Ejecutiva: la de la empresa; si no tiene, las de sus fees. Los de prueba no entran. La cuenta es
+ * siempre de la empresa dueña, aunque esté dada de baja: ahí viven el mapa y las facturas. Es la misma regla de
+ * `auth_es_ejecutiva_de` (migración 61).
+ */
 export function agruparCuentas(clientes: Cliente[]): Cuenta[] {
-  const vivos = clientes.filter((c) => c.activo && !c.es_prueba);
-  const porId = new Map(vivos.map((c) => [c.id, c]));
+  const reales = clientes.filter((c) => !c.es_prueba);
+  const porId = new Map(reales.map((c) => [c.id, c]));
   const grupos = new Map<string, Cliente[]>();
-  for (const c of vivos) {
-    // Si la empresa dueña no está activa, el fee se lleva como cuenta propia para no perderlo de vista.
+  for (const c of reales) {
     const duena = c.empresa_id && porId.has(c.empresa_id) ? c.empresa_id : c.id;
     grupos.set(duena, [...(grupos.get(duena) ?? []), c]);
   }
-  return [...grupos].map(([id, xs]) => {
+  return [...grupos].map(([id, todos]) => {
     const duena = porId.get(id)!;
+    const activos = todos.filter((c) => c.activo);
+    const xs = activos.length ? activos : todos;
     const suyas = duena.ejecutiva_id ? [duena.ejecutiva_id] : xs.flatMap((c) => c.ejecutiva_id ?? []);
-    return { duena, clientes: xs, ejecutivas: [...new Set(suyas)] };
+    const ids = [id, ...todos.map((c) => c.id).filter((x) => x !== id)];
+    return { duena, clientes: xs, ids, ejecutivas: [...new Set(suyas)], activa: activos.length > 0 };
   });
 }
 
@@ -130,6 +143,8 @@ export interface CuentaArmada {
   datos: CuentaDatos;
   anotadas: Map<string, FilaAlerta>;
   anteriores_sin_definir: number;
+  /** Primer mes que se factura, por razón social. */
+  mensual_desde: Map<string, string>;
 }
 
 function armar(
@@ -140,7 +155,8 @@ function armar(
   hoy: string,
 ): CuentaArmada {
   const id = cuenta.duena.id;
-  const de = <T extends { cliente_id: string }>(xs: T[]) => xs.filter((x) => x.cliente_id === id);
+  // Primero lo de la empresa dueña: si un fee tuvo su propio mapa antes de tener empresa, manda el de ella.
+  const de = <T extends { cliente_id: string }>(xs: T[]) => cuenta.ids.flatMap((c) => xs.filter((x) => x.cliente_id === c));
   const ids = new Set(cuenta.clientes.map((c) => c.id));
   const cobros = new Map(t.cobros.map((c) => [c.proyecto_id, c]));
   const suyos = proyectos
@@ -169,25 +185,31 @@ function armar(
     datos: {
       cliente_id: id,
       contactos: de(t.contactos),
-      pagadores: pagadores.length ? pagadores : [pagadorVirtual(cuenta.duena)],
+      pagadores: pagadores.length ? pagadores.map(({ mensual_desde: _, ...p }) => p) : [pagadorVirtual(cuenta.duena)],
       papeles: de(t.papeles),
-      confirmado_el: t.mapas.find((m) => m.cliente_id === id)?.confirmado_el ?? null,
+      confirmado_el: de(t.mapas)[0]?.confirmado_el ?? null,
       facturas: de(t.facturas),
       // Los de antes del arranque ya terminados no se muestran: no hay nada que decidir.
       proyectos: suyos.filter((p) => !(viejo(p) && p.estado === 'completado')),
     },
     anotadas: new Map(de(t.alertas).map((a) => [a.clave, a])),
+    mensual_desde: new Map(pagadores.flatMap((p) => (p.mensual_desde ? [[p.id, p.mensual_desde] as const] : []))),
     anteriores_sin_definir: suyos.filter((p) => viejo(p) && p.estado !== 'completado').length,
   };
 }
 
-/** Todas las cuentas activas del tenant, o solo la de un cliente (su empresa dueña). */
+/** Las cuentas activas del tenant y las que todavía deben, o solo la de un cliente (su empresa dueña). */
 export async function armarCuentas(ctx: DbCtx, opts: { clienteId?: string; hoy?: string } = {}): Promise<CuentaArmada[]> {
   const hoy = opts.hoy ?? hoyLocal();
-  let cuentas = agruparCuentas(await listClientes(ctx));
-  if (opts.clienteId) cuentas = cuentas.filter((c) => c.clientes.some((x) => x.id === opts.clienteId));
+  let cuentas = agruparCuentas(await listClientes(ctx, { incluirInactivos: true }));
+  if (opts.clienteId) cuentas = cuentas.filter((c) => c.ids.includes(opts.clienteId!));
   if (!cuentas.length) return [];
-  const t = await leerTablasCuentas(ctx, opts.clienteId ? cuentas[0]!.duena.id : undefined);
+  const t = await leerTablasCuentas(ctx, opts.clienteId ? cuentas[0]!.ids : undefined);
+  // Un cliente dado de baja sigue a la vista mientras deba; su ficha, mientras tenga facturas que consultar.
+  const abierta = (f: Factura) => !['pagada', 'anulada'].includes(estadoFactura(f));
+  const conFactura = new Set(t.facturas.filter((f) => opts.clienteId || abierta(f)).map((f) => f.cliente_id));
+  cuentas = cuentas.filter((c) => c.activa || c.ids.some((x) => conFactura.has(x)));
+  if (!cuentas.length) return [];
   const proyectos = await proyectosParaCobro(
     ctx,
     cuentas.flatMap((c) => c.clientes.map((x) => x.id)),
@@ -316,7 +338,7 @@ async function resolverPagador(ctx: DbCtx, a: CuentaArmada, id: string): Promise
   if (reales[0]) return reales[0].id;
   const c = a.cuenta.duena;
   const ruc = await rucDeCliente({ ...ctx, db: serviceClient() }, c.id);
-  return insertarPagador(ctx, { cliente_id: c.id, nombre: c.nombre, ruc });
+  return insertarPagador(ctx, { cliente_id: c.id, nombre: c.nombre, ruc, principal: true });
 }
 
 export interface DatosContacto {
@@ -338,8 +360,11 @@ export async function editarContacto(
   id: string,
   d: Partial<DatosContacto> & { salio_el?: string | null },
 ): Promise<void> {
+  if (d.salio_el && d.salio_el > hoyLocal()) throw new DbError('La fecha no puede ser futura', 422);
   const a = await cuentaDe(ctx, clienteId);
-  await actualizarContacto(ctx, a.datos.cliente_id, id, d);
+  await actualizarContacto(ctx, a.cuenta.ids, id, d);
+  // Quien se fue ya no puede confirmar desde un correo anterior.
+  if (d.salio_el) await cerrarEnlaces(ctx, { contacto_id: id });
   await registrar(ctx, d.salio_el ? 'contacto_salio' : 'editar_contacto', 'cuenta_contacto', id, {
     cliente_id: a.datos.cliente_id,
     campos: Object.keys(d),
@@ -363,6 +388,9 @@ export async function asignarPapel(
     // Quien ya estaba puede quedarse (se cambia solo el otro); nadie que se fue entra a un papel.
     if (seFue(c, hoy) && id !== antes?.contacto_id && id !== antes?.reemplazo_id) throw new DbError(`${c.nombre} ya no trabaja ahí`, 422);
   }
+  const anterior = a.datos.contactos.find((c) => c.id === antes?.contacto_id);
+  if (!d.contacto_id && esPapelDeCobro(d.papel) && anterior && seFue(anterior, hoy))
+    throw new DbError(`Elige quién toma el lugar de ${anterior.nombre}`, 422);
   const pagador_id = esPapelDeCobro(d.papel) ? await resolverPagador(ctx, a, d.pagador_id ?? PAGADOR_PRINCIPAL) : null;
   await guardarPapel(ctx, a.datos.cliente_id, {
     papel: d.papel,
@@ -402,20 +430,21 @@ export async function guardarPagador(ctx: DbCtx, clienteId: string, id: string |
     throw new DbError('Para contar el plazo desde la fecha tope hay que poner el día tope', 422);
   const a = await cuentaDe(ctx, clienteId);
   const cliente_id = a.datos.cliente_id;
+  // Al activar «se factura todos los meses» empieza este mes solo si todavía se puede entregar a tiempo; si no, el siguiente.
+  const enciende = d.factura_mensual && !a.datos.pagadores.find((p) => p.id === id)?.factura_mensual;
+  const mes = `${hoy.slice(0, 7)}-01`;
+  const tope = topeDeFactura({ periodo: mes, emitida_el: null, creada_el: hoy } as Factura, { ...d, id: '' });
+  const empieza = !tope || hoy <= tope ? mes : `${sumarDias(mes, 32).slice(0, 7)}-01`;
+  const fila = { ...d, ...(enciende ? { mensual_desde: empieza } : {}) };
   let real: string;
-  if (id === null) real = await insertarPagador(ctx, { ...d, cliente_id });
+  if (id === null) real = await insertarPagador(ctx, { ...fila, cliente_id });
   else {
     real = await resolverPagador(ctx, a, id);
-    await actualizarPagador(ctx, cliente_id, real, d);
+    await actualizarPagador(ctx, a.cuenta.ids, real, fila);
   }
   await registrar(ctx, 'guardar_reglas_cobro', 'cuenta_pagador', real, { cliente_id, ...d, ruc: undefined });
-  // Al activar «se factura todos los meses», abre la de este mes solo si todavía se puede entregar a tiempo.
-  const antes = a.datos.pagadores.find((p) => p.id === id);
-  if (d.factura_mensual && d.activo && !antes?.factura_mensual) {
-    const f = facturaDelMes(cliente_id, real, hoy);
-    const tope = topeDeFactura({ periodo: f.periodo, emitida_el: null, creada_el: hoy } as Factura, { ...d, id: real });
-    if ((!tope || hoy <= tope) && !yaTieneLaDelMes(a.datos.facturas, real, f.periodo)) await insertarFactura(ctx, f);
-  }
+  if (enciende && d.activo && empieza === mes && !yaTieneLaDelMes(a.datos.facturas, real, mes))
+    await insertarFactura(ctx, facturaDelMes(cliente_id, real, hoy));
   return real;
 }
 
@@ -429,16 +458,24 @@ const facturaDelMes = (cliente_id: string, pagador_id: string, hoy: string) => (
 const yaTieneLaDelMes = (fs: Factura[], pagadorId: string, periodo: string) =>
   fs.some((f) => f.pagador_id === pagadorId && f.periodo === periodo && !f.proyecto_id);
 
-/** Abre la factura pendiente del mes para cada razón social que se factura todos los meses. */
-export async function abrirFacturasDelMes(ctx: DbCtx, hoy = hoyLocal()): Promise<number> {
-  let n = 0;
-  for (const { datos } of await armarCuentas(ctx, { hoy })) {
+/** Abre la factura pendiente del mes para cada razón social que se factura todos los meses. Un error en una no frena a las demás. */
+export async function abrirFacturasDelMes(ctx: DbCtx, hoy = hoyLocal()): Promise<{ abiertas: number; con_error: number }> {
+  const r = { abiertas: 0, con_error: 0 };
+  for (const { cuenta, datos, mensual_desde } of await armarCuentas(ctx, { hoy })) {
+    // De un cliente dado de baja se cobra lo pendiente; no se le abre nada nuevo.
+    if (!cuenta.activa) continue;
     for (const p of datos.pagadores.filter((x) => x.factura_mensual && x.activo)) {
       const f = facturaDelMes(datos.cliente_id, p.id, hoy);
-      if (!yaTieneLaDelMes(datos.facturas, p.id, f.periodo) && (await insertarFactura(ctx, f))) n += 1;
+      if (f.periodo < (mensual_desde.get(p.id) ?? '') || yaTieneLaDelMes(datos.facturas, p.id, f.periodo)) continue;
+      try {
+        if (await insertarFactura(ctx, f)) r.abiertas += 1;
+      } catch (err) {
+        r.con_error += 1;
+        log.error('[cuentas] no se pudo abrir la factura del mes', err instanceof Error ? err.message : String(err));
+      }
     }
   }
-  return n;
+  return r;
 }
 
 export async function definirCobro(
@@ -451,6 +488,7 @@ export async function definirCobro(
   if (d.modo === 'sin_cobro' && !d.motivo?.trim()) throw new DbError('Escribe por qué no se cobra', 422);
   if (ids.some((id) => !a.datos.proyectos.some((p) => p.id === id))) throw new DbError('Proyecto no encontrado en esta cuenta', 404);
   const aparte = d.modo === 'aparte';
+  const desde = aparte && d.proforma_aprobada_el ? await proformasAprobadas(ctx, ids) : new Map<string, string>();
   await guardarCobros(
     ctx,
     ids.map((proyecto_id) => ({
@@ -458,7 +496,7 @@ export async function definirCobro(
       modo: d.modo,
       motivo: d.modo === 'sin_cobro' ? (d.motivo ?? null) : null,
       proforma_numero: aparte ? (d.proforma_numero ?? null) : null,
-      proforma_aprobada_el: aparte ? (d.proforma_aprobada_el ?? null) : null,
+      proforma_aprobada_el: aparte && d.proforma_aprobada_el ? (desde.get(proyecto_id) ?? d.proforma_aprobada_el) : null,
     })),
   );
   await registrar(ctx, 'definir_cobro', 'cuenta', a.datos.cliente_id, { proyectos: ids, modo: d.modo });
@@ -517,6 +555,8 @@ export async function editarFactura(
   if (campos.emitida_el && f.enviada_el && campos.emitida_el > f.enviada_el)
     throw new DbError('La fecha de emisión no puede ser posterior al envío', 422);
   if (Object.keys(campos).length) await actualizarFactura(ctx, id, campos);
+  // El correo anterior hablaba de otro número: su enlace ya no confirma esta.
+  if (campos.numero && campos.numero !== f.numero) await cerrarEnlaces(ctx, { factura_id: id });
   if (monto !== undefined) await guardarMonto(ctx, id, monto);
   await registrar(ctx, 'editar_factura', 'factura', id, { cliente_id: f.cliente_id, campos: Object.keys(d) });
   return f.cliente_id;
@@ -550,6 +590,7 @@ export async function avanzarFactura(ctx: DbCtx, id: string, d: Paso, hoy = hoyL
       no_corresponde_at: null,
       rebotado_at: null,
     });
+    await cerrarEnlaces(ctx, { factura_id: id });
   } else if (d.paso === 'recibida') {
     noFutura(d.recibida_el);
     if (!f.enviada_el) throw new DbError('Primero regístrala como enviada', 409);
@@ -577,10 +618,11 @@ export async function avanzarFactura(ctx: DbCtx, id: string, d: Paso, hoy = hoyL
   return f.cliente_id;
 }
 
-/** Deshace el último paso, por si se registró por error. */
-export async function deshacerPaso(ctx: DbCtx, id: string): Promise<string> {
+/** Deshace el último paso, por si se registró por error. `desde`: el paso que la persona vio; si ya cambió, no se toca. */
+export async function deshacerPaso(ctx: DbCtx, id: string, desde?: EstadoFactura): Promise<string> {
   const { f } = await facturaDe(ctx, id);
   const estado = estadoFactura(f);
+  if (desde && desde !== estado) throw new DbError('La factura cambió mientras la mirabas. Recarga la página.', 409);
   if (estado === 'por_facturar') throw new DbError('No hay nada que deshacer', 409);
   await actualizarFactura(
     ctx,
@@ -593,6 +635,7 @@ export async function deshacerPaso(ctx: DbCtx, id: string): Promise<string> {
           ? { recibida_el: null, recibida_medio: null, recibida_confirmo: null }
           : { enviada_el: null, enviada_a: null, no_corresponde_at: null, rebotado_at: null },
   );
+  if (estado === 'enviada') await cerrarEnlaces(ctx, { factura_id: id });
   await registrar(ctx, 'factura_deshacer', 'factura', id, { cliente_id: f.cliente_id, desde: estado });
   return f.cliente_id;
 }
@@ -607,9 +650,10 @@ export async function anotarAlerta(
 ): Promise<void> {
   const a = await cuentaDe(ctx, clienteId);
   const feriados = await leerFeriados(ctx.tenantId);
-  if (!alertasDeCuenta(a.datos, hoy, feriados).some((x) => x.clave === clave)) throw new DbError('Esa alerta ya no está activa', 404);
+  const alerta = alertasDeCuenta(a.datos, hoy, feriados).find((x) => x.clave === clave);
+  if (!alerta) throw new DbError('Esa alerta ya no está activa', 404);
   if (d.pospuesta_hasta && (d.pospuesta_hasta < hoy || d.pospuesta_hasta > sumarHabiles(hoy, HABILES_POSPONER, feriados)))
     throw new DbError(`Se puede posponer hasta ${HABILES_POSPONER} días hábiles`, 422);
-  await guardarNotaAlerta(ctx, { clave, cliente_id: a.datos.cliente_id, ...d });
+  await guardarNotaAlerta(ctx, { clave, cliente_id: a.datos.cliente_id, nivel: alerta.nivel, ...d });
   await registrar(ctx, 'anotar_alerta', 'cuenta', a.datos.cliente_id, { tipo: clave.split(':')[0], pospuesta_hasta: d.pospuesta_hasta });
 }

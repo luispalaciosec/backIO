@@ -17,6 +17,8 @@ const DEFECTO: Record<string, () => Fila> = {
     plazo_desde: 'emision',
     entrega_retencion: true,
     factura_mensual: false,
+    mensual_desde: null,
+    principal: false,
     activo: true,
   }),
   facturas: () => ({
@@ -35,7 +37,14 @@ const DEFECTO: Record<string, () => Fila> = {
     anulada_at: null,
   }),
   facturas_enlaces: () => ({ correo_id: null, usado_at: null, respuesta: null, enviado_at: new Date().toISOString() }),
-  cuenta_alertas: () => ({ nivel_avisado: 0, nota: null, pospuesta_hasta: null }),
+  cuenta_alertas: () => ({
+    nivel_avisado: 0,
+    avisados: [],
+    reservado_at: null,
+    nota: null,
+    pospuesta_hasta: null,
+    pospuesta_nivel: null,
+  }),
 };
 const mismaMensual = (a: Fila, b: Fila) =>
   !!a.periodo &&
@@ -50,6 +59,12 @@ const comparar = (a: unknown, b: unknown) =>
   a === b ? 0 : a === null || a === undefined ? 1 : b === null || b === undefined ? -1 : a < b ? -1 : 1;
 
 function cumple(f: Fila, col: string, expr: string): boolean {
+  // or=(a.is.null,b.lt.x): alcanza con que se cumpla una.
+  if (col === 'or')
+    return expr
+      .slice(1, -1)
+      .split(',')
+      .some((x) => cumple(f, x.slice(0, x.indexOf('.')), x.slice(x.indexOf('.') + 1)));
   const [, no, op, v] = /^(not\.)?([a-z]+)\.([\s\S]*)$/.exec(expr) ?? [];
   const x = f[col] ?? null;
   const r = ((): boolean => {
@@ -120,9 +135,11 @@ export function postgrestFalso(tablas: Tablas): typeof fetch {
           if (!ignorar) out.push(Object.assign(previa, n));
           continue;
         }
-        const nueva = { id: randomUUID(), created_at: new Date().toISOString(), ...DEFECTO[tabla]?.(), ...n };
-        if (tabla === 'facturas' && filas.some((f) => mismaMensual(nueva, f)))
-          return responder({ code: '23505', message: 'duplicate key' }, 409);
+        const nueva: Fila = { id: randomUUID(), created_at: new Date().toISOString(), ...DEFECTO[tabla]?.(), ...n };
+        const repetida =
+          (tabla === 'facturas' && filas.some((f) => mismaMensual(nueva, f))) ||
+          (tabla === 'cuenta_pagadores' && nueva.principal && filas.some((f) => f.principal && f.cliente_id === nueva.cliente_id));
+        if (repetida) return responder({ code: '23505', message: 'duplicate key' }, 409);
         filas.push(nueva);
         out.push(nueva);
       }

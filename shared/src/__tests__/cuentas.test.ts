@@ -321,6 +321,16 @@ describe('semáforos y estado', () => {
     expect(estadoFactura(enviada('2026-12-01', { pagada_el: '2026-12-02' }))).toBe('pagada');
     expect(estadoFactura(factura({ anulada_at: 'x' }))).toBe('anulada');
   });
+  it('vencida sin confirmar: avisa las dos cosas', () => {
+    const c = cuenta({ facturas: [enviada('2026-12-01')] });
+    expect(tipos(c, '2027-01-04')).toEqual(['vencida:2', 'sin_confirmar:2']);
+    const no = cuenta({ facturas: [enviada('2026-12-01', { no_corresponde_at: 'x' })] });
+    expect(tipos(no, '2027-01-04')).toEqual(['correo_fallido:2', 'vencida:2']);
+  });
+  it('un proyecto de antes del arranque no avisa por la proforma, aunque se defina aparte', () => {
+    const x = proyecto({ creado_el: '2026-11-02', empezo_el: '2026-11-02', modo: 'aparte', explicito: true });
+    expect(tipos(cuenta({ proyectos: [x] }), '2027-01-11')).toEqual([]);
+  });
   it('sin datos es gris: no se da por cobrado lo que no se sabe', () => {
     expect(semaforos(cuenta({ contactos: [], papeles: [] }), '2026-12-30', [])).toEqual({ facturas: 'gris', pagos: 'gris' });
   });

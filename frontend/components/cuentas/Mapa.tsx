@@ -4,6 +4,7 @@ import {
   PAGADOR_PRINCIPAL,
   PAPEL_LABEL,
   UNA_SOLA_PERSONA,
+  esPapelDeCobro,
   estadoFactura,
   seFue,
   type Contacto,
@@ -478,7 +479,9 @@ export function PapelForm({
   const hoy = hoyLocal();
   const vigentes = d.contactos.filter((c) => !seFue(c, hoy));
   const vivo = (c: Contacto | null) => (c && !seFue(c, hoy) ? c.id : '');
-  const [quien, setQuien] = useState(vivo(a.x.persona) || (vigentes.length ? '' : NUEVA));
+  // Si quien estaba se fue, se propone a su reemplazo y no se deja el papel vacío.
+  const relevar = !!a.x.persona && seFue(a.x.persona, hoy) && esPapelDeCobro(a.x.papel);
+  const [quien, setQuien] = useState(vivo(a.x.persona) || (relevar && vivo(a.x.reemplazo)) || (vigentes.length ? '' : NUEVA));
   // Si la persona se creó y falló asignarla, al reintentar no se crea otra vez.
   const [creada, setCreada] = useState<string | null>(null);
   const actual = a.x.persona;
@@ -525,8 +528,8 @@ export function PapelForm({
       )}
       <Campo etiqueta={actual ? 'Quién lo hace' : 'Persona'}>
         {(id) => (
-          <select id={id} className="input" value={quien} onChange={(e) => setQuien(e.target.value)}>
-            <option value="">Nadie todavía</option>
+          <select id={id} className="input" required={relevar} value={quien} onChange={(e) => setQuien(e.target.value)}>
+            <option value="">{relevar ? 'Elige quién toma su lugar' : 'Nadie todavía'}</option>
             {vigentes.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.nombre}

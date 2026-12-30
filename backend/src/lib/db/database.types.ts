@@ -883,8 +883,11 @@ export type Database = {
           cliente_id: string;
           nivel_avisado: number;
           avisado_at: string | null;
+          reservado_at: string | null;
+          avisados: string[];
           nota: string | null;
           pospuesta_hasta: string | null;
+          pospuesta_nivel: number | null;
           anotado_por: string | null;
           updated_at: string;
         };
@@ -894,8 +897,11 @@ export type Database = {
           cliente_id: string;
           nivel_avisado?: number;
           avisado_at?: string | null;
+          reservado_at?: string | null;
+          avisados?: string[];
           nota?: string | null;
           pospuesta_hasta?: string | null;
+          pospuesta_nivel?: number | null;
           anotado_por?: string | null;
           updated_at?: string;
         };
@@ -905,8 +911,11 @@ export type Database = {
           cliente_id?: string;
           nivel_avisado?: number;
           avisado_at?: string | null;
+          reservado_at?: string | null;
+          avisados?: string[];
           nota?: string | null;
           pospuesta_hasta?: string | null;
+          pospuesta_nivel?: number | null;
           anotado_por?: string | null;
           updated_at?: string;
         };
@@ -1063,6 +1072,8 @@ export type Database = {
           plazo_desde: string;
           entrega_retencion: boolean;
           factura_mensual: boolean;
+          mensual_desde: string | null;
+          principal: boolean;
           activo: boolean;
           created_by: string | null;
           updated_by: string | null;
@@ -1080,6 +1091,8 @@ export type Database = {
           plazo_desde?: string;
           entrega_retencion?: boolean;
           factura_mensual?: boolean;
+          mensual_desde?: string | null;
+          principal?: boolean;
           activo?: boolean;
           created_by?: string | null;
           updated_by?: string | null;
@@ -1097,6 +1110,8 @@ export type Database = {
           plazo_desde?: string;
           entrega_retencion?: boolean;
           factura_mensual?: boolean;
+          mensual_desde?: string | null;
+          principal?: boolean;
           activo?: boolean;
           created_by?: string | null;
           updated_by?: string | null;

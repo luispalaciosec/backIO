@@ -111,7 +111,11 @@ export function Facturas({ d, guardar, puedeEscribirle }: { d: CuentaDetalle; gu
       f.proyecto_id ? d.proyectos.find((p) => p.id === f.proyecto_id)?.nombre : null,
       varios ? d.pagadores.find((p) => p.id === f.pagador_id)?.nombre : null,
       f.estado === 'enviada' && f.correo ? `se le escribió el ${fechaCorta(diaLocal(f.correo.enviado_at))}` : null,
-      f.recibida_confirmo ? `confirmó ${f.recibida_confirmo}` : null,
+      f.recibida_confirmo
+        ? f.recibida_medio === 'correo_backio'
+          ? `confirmada desde el correo enviado a ${f.recibida_confirmo}`
+          : `confirmó ${f.recibida_confirmo}`
+        : null,
     ]
       .filter(Boolean)
       .join(' · ');
@@ -244,6 +248,11 @@ function CampoMonto({ valor }: { valor?: number | null }) {
   );
 }
 const montoDe = (f: FormData) => (txt(f, 'monto') ? Number(txt(f, 'monto')) : null);
+/** De hace seis meses a dentro de tres. */
+const MESES = () => {
+  const [a, m] = hoyLocal().split('-').map(Number) as [number, number];
+  return Array.from({ length: 10 }, (_, i) => new Date(Date.UTC(a, m - 7 + i, 1)).toISOString().slice(0, 7));
+};
 const mesLargo = new Intl.DateTimeFormat('es-EC', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 export function NuevaFactura({
@@ -298,7 +307,15 @@ export function NuevaFactura({
         </Campo>
       ) : (
         <Campo etiqueta="Mes">
-          {(id) => <input id={id} type="month" required className="input" value={mes} onChange={(e) => setMes(e.target.value)} />}
+          {(id) => (
+            <select id={id} className="input" value={mes} onChange={(e) => setMes(e.target.value)}>
+              {MESES().map((x) => (
+                <option key={x} value={x}>
+                  {mesLargo.format(new Date(`${x}-15T12:00:00Z`))}
+                </option>
+              ))}
+            </select>
+          )}
         </Campo>
       )}
       {activos.length > 1 && (
@@ -376,7 +393,7 @@ export function PasoForm({
       alCerrar={alCerrar}
       alGuardar={async (x) => {
         if (q === 'deshacer') {
-          await guardar('POST', `/facturas/${f.id}/deshacer`);
+          await guardar('POST', `/facturas/${f.id}/deshacer`, { desde: f.estado });
           return;
         }
         if (q === 'editar') {

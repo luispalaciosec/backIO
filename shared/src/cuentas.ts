@@ -287,18 +287,25 @@ export function audiencia(tipo: TipoAlerta, nivel: 1 | 2): Audiencia[] {
 
 const nombreFactura = (f: Factura) => (f.numero ? `Factura ${f.numero}` : f.concepto);
 
-function alertaDeFactura(c: CuentaDatos, f: Factura, hoy: string, feriados: readonly string[]): AlertaCuenta | null {
-  const estado = estadoFactura(f);
-  if (estado === 'anulada' || estado === 'pagada') return null;
+/** Lo que falta en el recorrido y, aparte, si ya venció: una enviada sin confirmar también puede estar vencida. */
+function alertasDeFactura(c: CuentaDatos, f: Factura, hoy: string, feriados: readonly string[]): AlertaCuenta[] {
   const p = c.pagadores.find((x) => x.id === f.pagador_id);
+  const llamar = aQuienLlamar(c, f.pagador_id, hoy);
+  const base = { cliente_id: c.cliente_id, factura_id: f.id, proyecto_id: f.proyecto_id, contacto_id: null, llamar };
+  return [alertaDeRecorrido(f, p, hoy, feriados, base), alertaVencida(f, p, hoy, base)].filter((a) => a !== null);
+}
+
+type BaseAlerta = Pick<AlertaCuenta, 'cliente_id' | 'factura_id' | 'proyecto_id' | 'contacto_id' | 'llamar'>;
+
+function alertaDeRecorrido(
+  f: Factura,
+  p: Pagador | undefined,
+  hoy: string,
+  feriados: readonly string[],
+  base: BaseAlerta,
+): AlertaCuenta | null {
+  const estado = estadoFactura(f);
   const tope = topeDeFactura(f, p);
-  const base = {
-    cliente_id: c.cliente_id,
-    factura_id: f.id,
-    proyecto_id: f.proyecto_id,
-    contacto_id: null,
-    llamar: aQuienLlamar(c, f.pagador_id, hoy),
-  };
   if (estado === 'por_facturar') {
     if (!tope || hoy < sumarHabiles(tope, -5, feriados)) return null;
     const tarde = hoy > tope;
@@ -344,16 +351,11 @@ function alertaDeFactura(c: CuentaDatos, f: Factura, hoy: string, feriados: read
       accion: 'Llama y confirma que la recibieron y que está en proceso de pago.',
     };
   }
-  return alertaVencida(f, p, hoy, base);
+  return null;
 }
 
-function alertaVencida(
-  f: Factura,
-  p: Pagador | undefined,
-  hoy: string,
-  base: Pick<AlertaCuenta, 'cliente_id' | 'factura_id' | 'proyecto_id' | 'contacto_id' | 'llamar'>,
-): AlertaCuenta | null {
-  const vence = vencimientoDe(f, p, hoy);
+function alertaVencida(f: Factura, p: Pagador | undefined, hoy: string, base: BaseAlerta): AlertaCuenta | null {
+  const vence = f.pagada_el || f.anulada_at ? null : vencimientoDe(f, p, hoy);
   if (!vence || hoy <= vence) return null;
   return {
     ...base,
@@ -404,6 +406,7 @@ function alertaDeProyecto(c: CuentaDatos, p: ProyectoCobro, hoy: string, feriado
       };
     }
   }
+  if (p.creado_el < INICIO_CUENTAS) return null;
   if (p.proforma_aprobada || facturado || !p.empezo_el || hoy < sumarHabiles(p.empezo_el, 2, feriados)) return null;
   const sube = hoy >= sumarHabiles(p.empezo_el, 5, feriados);
   return {
@@ -460,9 +463,9 @@ export function alertasDeCuenta(c: CuentaDatos, hoy: string, feriados: readonly 
   const deProyectos = c.proyectos.flatMap((p) => alertaDeProyecto(c, p, hoy, feriados) ?? []);
   const sinFactura = new Set(deProyectos.filter((a) => a.tipo === 'sin_factura').map((a) => a.proyecto_id));
   for (const f of c.facturas) {
-    const a = alertaDeFactura(c, f, hoy, feriados);
-    // «Entregado y falta facturar» ya cubre la factura pendiente de ese proyecto.
-    if (a && !(a.tipo === 'por_facturar' && a.proyecto_id && sinFactura.has(a.proyecto_id))) as.push(a);
+    for (const a of alertasDeFactura(c, f, hoy, feriados))
+      // «Entregado y falta facturar» ya cubre la factura pendiente de ese proyecto.
+      if (!(a.tipo === 'por_facturar' && a.proyecto_id && sinFactura.has(a.proyecto_id))) as.push(a);
   }
   as.push(...deProyectos);
   return as.sort(

@@ -6,12 +6,13 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { env } from '../../config/env';
-import { registrarRebote } from '../../lib/cuentas/confirmacion';
+import { ETIQUETA_ENLACE, registrarRebote } from '../../lib/cuentas/confirmacion';
 
 export const resendWebhook = new Hono();
 
 const NO_LLEGO = new Set(['email.bounced', 'email.failed', 'email.suppressed']);
-const evento = z.object({ type: z.string(), data: z.object({ email_id: z.string().max(100) }).passthrough() });
+const evento = z.object({ type: z.string(), data: z.object({ email_id: z.string().max(100), tags: z.unknown().optional() }) });
+const conEnlace = z.object({ [ETIQUETA_ENLACE]: z.string().uuid() });
 
 export function firmaValida(
   raw: string,
@@ -44,5 +45,6 @@ resendWebhook.post('/', async (c) => {
   }
   const e = evento.safeParse(cuerpo);
   if (!e.success || !NO_LLEGO.has(e.data.type)) return c.json({ ok: true, ignorado: true });
-  return c.json({ ok: true, registrado: await registrarRebote(e.data.data.email_id) });
+  const tags = conEnlace.safeParse(e.data.data.tags);
+  return c.json({ ok: true, registrado: await registrarRebote(e.data.data.email_id, tags.data?.[ETIQUETA_ENLACE]) });
 });

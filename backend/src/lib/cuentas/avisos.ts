@@ -5,7 +5,7 @@
 import type { AlertaCuenta, Audiencia, Rol, TipoAlerta, Usuario } from '@backio/shared';
 import { alertasDeCuenta, audiencia, hoyLocal } from '@backio/shared';
 import { serviceClient, type DbCtx } from '../db/client';
-import { CuentasSinMigrar, devolverAviso, olvidarAlertas, reservarAviso } from '../db/cuentas';
+import { CuentasSinMigrar, cerrarAviso, olvidarAlertas, reservarAviso } from '../db/cuentas';
 import { leerFeriados } from '../db/feriados';
 import { listUsuarios } from '../db/usuarios';
 import { log } from '../logger';
@@ -24,7 +24,8 @@ export interface AvisoCuenta {
 
 /** Personas a las que va una alerta. Sin ejecutiva activa, la toma operaciones. */
 export function destinatarios(a: AvisoCuenta, usuarios: Pick<Usuario, 'id' | 'rol' | 'activo'>[]): string[] {
-  const activos = usuarios.filter((u) => u.activo);
+  // Quien pasó a colaborador deja de ver cobros, aunque siga anotado en el cliente.
+  const activos = usuarios.filter((u) => u.activo && u.rol !== 'colaborador');
   const ejecutivas = activos.filter((u) => a.ejecutivas.includes(u.id));
   const ids = new Set<string>();
   for (const quien of audiencia(a.alerta.tipo, a.alerta.nivel)) {
@@ -77,7 +78,7 @@ export async function avisarCuentas(
     leerFeriados(ctx.tenantId),
     listUsuarios(ctx),
   ]);
-  const nuevas: AvisoCuenta[] = [];
+  const nuevas: (AvisoCuenta & { ya: string[] })[] = [];
   const resueltas: string[] = [];
   for (const c of cuentas) {
     const alertas = alertasDeCuenta(c.datos, hoy, feriados);
@@ -87,26 +88,42 @@ export async function avisarCuentas(
       const previa = c.anotadas.get(alerta.clave);
       if (opts.soloInstante && !AL_INSTANTE.includes(alerta.tipo)) continue;
       if ((previa?.nivel_avisado ?? 0) >= alerta.nivel) continue;
-      if (previa?.pospuesta_hasta && previa.pospuesta_hasta >= hoy) continue;
+      // La espera frena el aviso del nivel en que se pidió; si la alerta sube, avisa igual.
+      if (previa?.pospuesta_hasta && previa.pospuesta_hasta >= hoy && alerta.nivel <= (previa.pospuesta_nivel ?? 2)) continue;
       if (await reservarAviso(ctx, { clave: alerta.clave, cliente_id: alerta.cliente_id, nivel: alerta.nivel }))
-        nuevas.push({ alerta, cliente: c.cuenta.duena.nombre, ejecutivas: c.cuenta.ejecutivas });
+        nuevas.push({ alerta, cliente: c.cuenta.duena.nombre, ejecutivas: c.cuenta.ejecutivas, ya: previa?.avisados ?? [] });
     }
   }
   if (resueltas.length) await olvidarAlertas(ctx, resueltas);
+  // Por persona, sin repetirle lo que ya le llegó en un intento anterior.
+  const marca = (n: AvisoCuenta, id: string) => `${n.alerta.nivel}:${id}`;
   const porPersona = new Map<string, AvisoCuenta[]>();
-  for (const n of nuevas) for (const id of destinatarios(n, usuarios)) porPersona.set(id, [...(porPersona.get(id) ?? []), n]);
-  const fallidas = new Set<string>();
+  for (const n of nuevas)
+    for (const id of destinatarios(n, usuarios)) if (!n.ya.includes(marca(n, id))) porPersona.set(id, [...(porPersona.get(id) ?? []), n]);
+  const fallaron = new Set<string>();
   for (const [id, xs] of porPersona) {
     try {
       const { titulo, cuerpo, ruta, correo } = textoAviso(xs);
       await notificar(ctx, { tipo: 'cobro_en_riesgo', titulo, cuerpo, ruta, correo }, { usuarioIds: [id] }, { push: 'cobro_en_riesgo' });
     } catch (err) {
       log.error('[cuentas] aviso sin guardar', err instanceof Error ? err.message : String(err));
-      xs.forEach((x) => fallidas.add(x.alerta.clave));
+      fallaron.add(id);
     }
   }
-  if (fallidas.size) await devolverAviso(ctx, [...fallidas]);
-  return { avisadas: nuevas.length - fallidas.size };
+  let avisadas = 0;
+  for (const n of nuevas) {
+    const ids = destinatarios(n, usuarios);
+    const completo = !ids.some((id) => fallaron.has(id) && !n.ya.includes(marca(n, id)));
+    if (completo) avisadas += 1;
+    const avisados = [...new Set([...n.ya, ...ids.filter((id) => !fallaron.has(id)).map((id) => marca(n, id))])];
+    try {
+      await cerrarAviso(ctx, n.alerta.clave, n.alerta.nivel, { completo, avisados });
+    } catch (err) {
+      // La reserva vence sola y la próxima revisión lo intenta otra vez.
+      log.error('[cuentas] aviso sin cerrar', err instanceof Error ? err.message : String(err));
+    }
+  }
+  return { avisadas };
 }
 
 /** Después de un cambio: solo lo urgente, sin hacer esperar a quien lo guardó. */
@@ -120,7 +137,7 @@ export function avisarTrasCambio(ctx: DbCtx, clienteId: string): void {
 export async function revisarCuentas(ctx: DbCtx): Promise<unknown> {
   try {
     const abiertas = await abrirFacturasDelMes(ctx);
-    return { abiertas, ...(await avisarCuentas(ctx)) };
+    return { ...abiertas, ...(await avisarCuentas(ctx)) };
   } catch (err) {
     if (err instanceof CuentasSinMigrar) return 'falta la migración 61';
     throw err;

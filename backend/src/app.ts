@@ -6,6 +6,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { secureHeaders } from 'hono/secure-headers';
 import { env, frontendOrigins } from './config/env';
 import { BaseNoDisponible, DbError } from './lib/db';
+import { CuentasSinMigrar } from './lib/db/cuentas';
 import { v1 } from './routes/v1';
 import { portal } from './routes/portal';
 import { confirmar } from './routes/confirmar';
@@ -85,12 +86,14 @@ export function createApp(): Hono {
     if (err instanceof DbError) {
       // Siempre al log (con detalle) para poder diagnosticar en Railway; al cliente solo el mensaje.
       // La ruta va redactada: en el portal y en el webhook de Basecamp lleva el token o el secreto.
-      if (err.status >= 500) log.error(`[${c.req.method} ${redactarRuta(c.req.path)}] ${err.message}`, err.detalle ?? '');
+      const conocido = err instanceof BaseNoDisponible || err instanceof CuentasSinMigrar;
+      if (err instanceof CuentasSinMigrar) log.warn(`[${c.req.method} ${redactarRuta(c.req.path)}] ${err.message}`);
+      else if (err.status >= 500) log.error(`[${c.req.method} ${redactarRuta(c.req.path)}] ${err.message}`, err.detalle ?? '');
       // En producción un 5xx no devuelve el texto de Postgres (nombres de tablas, constraints…).
       const prod = env().NODE_ENV === 'production';
       return c.json(
         {
-          error: prod && err.status >= 500 && !(err instanceof BaseNoDisponible) ? 'Error interno' : err.message,
+          error: prod && err.status >= 500 && !conocido ? 'Error interno' : err.message,
           detalle: prod ? undefined : err.detalle,
           // Para que la pantalla reconozca el caso sin leer el texto (p. ej. basecamp_sin_conectar → botón de conectar).
           codigo: (err as { codigo?: string }).codigo,

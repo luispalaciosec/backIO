@@ -10,6 +10,8 @@ export interface Email {
   replyTo?: string;
   /** Nombre del remitente; la dirección es siempre la de BackIO. */
   remitente?: string;
+  /** Vuelven en los avisos de Resend. Solo letras sin tilde, números, guion y guion bajo. */
+  etiquetas?: Record<string, string>;
 }
 
 export function emailHabilitado(): boolean {
@@ -25,7 +27,15 @@ export async function sendEmail(m: Email): Promise<{ id: string }> {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'User-Agent': env().BASECAMP_USER_AGENT },
-    body: JSON.stringify({ from, to: [m.to], subject: m.subject, html: m.html, text: m.text, reply_to: m.replyTo }),
+    body: JSON.stringify({
+      from,
+      to: [m.to],
+      subject: m.subject,
+      html: m.html,
+      text: m.text,
+      reply_to: m.replyTo,
+      tags: m.etiquetas && Object.entries(m.etiquetas).map(([name, value]) => ({ name, value })),
+    }),
   });
   if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
   return (await res.json()) as { id: string };

@@ -29,11 +29,17 @@ Cuatro papeles en fila: **Decide → Aprueba → Recibe la factura → Paga**. C
 | Rojo | En Recibe o Paga no hay nadie, o la persona ya no trabaja ahí |
 
 - **«Ya no trabaja ahí»** muestra al instante qué papeles y facturas quedan en el aire y avisa. El reemplazo puede tomar
-  el papel con un clic. La persona no se borra: queda en la historia.
+  el papel con un clic. La persona no se borra: queda en la historia. En Recibe y Paga su lugar no se puede dejar vacío:
+  el rojo se quita cuando otra persona lo toma.
 - **Razones sociales:** Decide y Aprueba son del cliente; Recibe, Paga y las reglas de cobro son de cada razón social
   que paga (la empresa y su fideicomiso, por ejemplo).
 - **Reglas de cobro:** día tope para recibir facturas, plazo de pago y desde cuándo corre (emisión, recepción o fecha
   tope), si entrega retención y si se factura todos los meses. En los meses cortos, un tope 29, 30 o 31 es el último día.
+  Si «todos los meses» se activa después de la fecha tope, la primera factura es la del mes siguiente.
+- Si en Recibe o Paga falta alguien, la cuenta sube en la lista y la luz de facturas o de pagos va en rojo, aunque todavía
+  no haya una factura atascada.
+- **Clientes dados de baja:** siguen en la lista mientras tengan facturas sin pagar, y no se les abren nuevas. El mapa y las
+  facturas son de la empresa dueña con todos sus fees, activos o no.
 
 ## El recorrido de una factura
 
@@ -54,6 +60,9 @@ fecha, sin el monto, y dos botones: «La recibí» y «Ya no me corresponde». L
 
 - Abrir el enlace no confirma nada: hay que pulsar el botón en la página, porque los antivirus de correo abren enlaces solos.
 - El enlace es personal, sirve una vez y caduca a los 60 días. La página muestra solo el número y la fecha de envío.
+- Vale solo el último correo. El enlace anterior deja de servir al volver a escribir, al cambiar el número, al deshacer el
+  envío o cuando esa persona se va. Si el correo se reenvía, BackIO no sabe quién pulsó: por eso dice «confirmada desde el
+  correo enviado a…».
 - «Ya no me corresponde» o un correo rebotado ponen la factura en rojo y avisan al instante.
 
 ## Proyectos: cómo se cobran
@@ -76,13 +85,14 @@ En días hábiles, con los feriados de BackIO.
 | Correo rebotado o «Ya no me corresponde» | Al instante, y a operaciones | Con los plazos de «sin confirmar» |
 | Por facturar | 5 días antes de la fecha tope | Cuando pasa la fecha tope |
 | Enviada sin confirmar | A los 2 días | A los 5, o 2 días antes de la fecha tope |
-| Vencida sin pago | Al día siguiente del plazo | Al día siguiente del plazo |
+| Vencida sin pago (aunque nadie confirmó que la recibió) | Al día siguiente del plazo | Al día siguiente del plazo |
 | Proyecto en marcha sin decir cómo se cobra | A los 2 días | No sube |
 | Proyecto aparte sin proforma aprobada | A los 2 días de empezar | A los 5 |
 | Proyecto aparte entregado sin factura | Al día siguiente | A los 3 |
 
 Una alerta **no se cierra: se corrige**. Se puede anotar qué se hizo y ponerla en espera hasta 2 días hábiles; el rojo se
-sigue viendo. Cada una avisa una vez por nivel, y lo de una misma persona sale junto en un solo correo, por la campana y
+sigue viendo. Al terminar la espera vuelve a avisar, y si mientras tanto
+sube de nivel, avisa igual. Cada una avisa una vez por nivel, y lo de una misma persona sale junto en un solo correo, por la campana y
 por [push](./24-avisos-push.md).
 
 ## Quién ve y cambia qué

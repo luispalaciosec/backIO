@@ -11,7 +11,14 @@ const m = vi.hoisted(() => {
   process.env.FRONTEND_URL = 'https://backio.test';
   process.env.RESEND_API_KEY = 'x';
   process.env.RESEND_WEBHOOK_SECRET = 'whsec_c2VjcmV0by1kZS1wcnVlYmE=';
-  return { notificar: vi.fn(), fetch: vi.fn(), correos: [] as Record<string, unknown>[], falla: false };
+  return {
+    notificar: vi.fn(),
+    fetch: vi.fn(),
+    correos: [] as Record<string, unknown>[],
+    falla: false,
+    fallaInsert: false,
+    alEnviar: null as null | (() => Promise<unknown>),
+  };
 });
 vi.mock('../lib/notificaciones', () => ({ notificar: m.notificar }));
 
@@ -19,7 +26,7 @@ import { ID, postgrestFalso, tablasBase, type Fila, type Tablas } from './apoyo/
 import { olvidarCache } from '../lib/db/cache';
 import { serviceClient } from '../lib/db/client';
 import { avisarCuentas, revisarCuentas } from '../lib/cuentas/avisos';
-import { agruparCuentas, avanceDeCobro, resumenCuentas } from '../lib/cuentas/service';
+import { abrirFacturasDelMes, agruparCuentas, anotarAlerta, avanceDeCobro, guardarPagador, resumenCuentas } from '../lib/cuentas/service';
 import { redactarRuta } from '../lib/log';
 import { confirmar } from '../routes/confirmar';
 import { cuentas } from '../routes/v1/cuentas';
@@ -32,7 +39,12 @@ vi.stubGlobal('fetch', async (u: string | URL | Request, i?: RequestInit) => {
   if (url.includes('api.resend.com')) {
     if (m.falla) return new Response('no', { status: 500 });
     m.correos.push(JSON.parse(String(i?.body)) as Fila);
+    await m.alEnviar?.();
     return Response.json({ id: `correo-${m.correos.length}` });
+  }
+  if (m.fallaInsert && url.includes('/rest/v1/facturas?') && i?.method === 'POST') {
+    m.fallaInsert = false;
+    return Response.json({ code: 'XX000', message: 'falla' }, { status: 500 });
   }
   return base(u, i);
 });
@@ -121,6 +133,8 @@ beforeEach(() => {
   m.notificar.mockReset().mockResolvedValue(1);
   m.correos.length = 0;
   m.falla = false;
+  m.fallaInsert = false;
+  m.alEnviar = null;
 });
 
 describe('quién entra', () => {
@@ -149,10 +163,33 @@ describe('cuentas', () => {
     expect(d.items[0]).toMatchObject({ cliente_id: ID.c1, mia: true });
     expect((await pedir(EJE, 'GET', `/${ID.c2}`)).d.cliente_id).toBe(ID.c1);
   });
-  it('los de prueba y los inactivos no entran; un fee con la empresa inactiva queda solo', () => {
+  it('los de prueba no entran; el fee sigue con su empresa aunque esté inactiva, para no perder su mapa', () => {
     const c = (id: string, x: Fila = {}) => ({ id, activo: true, es_prueba: false, ...x }) as never;
     const g = agruparCuentas([c('a', { es_prueba: true }), c('b', { activo: false }), c('d', { empresa_id: 'b' })]);
-    expect(g.map((x) => x.duena.id)).toEqual(['d']);
+    expect(g.map((x) => [x.duena.id, x.activa, x.ids])).toEqual([['b', true, ['b', 'd']]]);
+  });
+  it('un cliente dado de baja con facturas abiertas sigue a la vista hasta que pague', async () => {
+    const { f } = await preparar({ enviada: '2026-12-01' });
+    for (const c of t.clientes!.slice(0, 2)) c.activo = false;
+    olvidarCache();
+    const [c] = await resumenCuentas(ctx(ID.eje), '2026-12-30');
+    expect(c).toMatchObject({ cliente_id: ID.c1, mia: true });
+    expect(c!.alertas.map((a) => a.tipo)).toContain('sin_confirmar');
+    const r = await pedir(EJE, 'POST', `/facturas/${f}/paso`, { paso: 'pagada', pagada_el: HOY });
+    expect(r).toMatchObject({ status: 200, d: { facturas: [{ estado: 'pagada' }] } });
+    expect(await resumenCuentas(ctx(ID.eje))).toEqual([]);
+  });
+  it('si a un cliente se le pone empresa después, su mapa y sus facturas no quedan huérfanos', async () => {
+    const { f, ana } = await preparar();
+    t.clientes![0]!.empresa_id = ID.p1;
+    t.clientes![1]!.empresa_id = ID.p1;
+    t.clientes!.push({ ...t.clientes![0]!, id: ID.p1, nombre: 'Grupo', empresa_id: null });
+    olvidarCache();
+    const { d } = await pedir(EJE, 'GET', `/${ID.c1}`);
+    expect(d.cliente_id).toBe(ID.p1);
+    expect(d.facturas.map((x) => x.id)).toEqual([f]);
+    expect(d.mapa.pagadores[0]!.papeles[0]!.persona!.id).toBe(ana);
+    expect((await pedir(EJE, 'PUT', `/${ID.p1}/contactos/${ana}/salida`, { salio_el: HOY })).status).toBe(200);
   });
   it('sin la migración 61 lo dice con claridad y la tarea diaria no falla', async () => {
     delete t.cuenta_contactos;
@@ -220,6 +257,23 @@ describe('mapa', () => {
     await calma();
     expect(t.cuenta_alertas!.filter((a) => String(a.clave).startsWith('persona_salio'))).toEqual([]);
   });
+  it('el papel de quien se fue no se puede dejar vacío: el rojo se quita cuando otra persona lo toma', async () => {
+    const { ana } = await preparar();
+    const pagador_id = t.cuenta_pagadores![0]!.id;
+    const vaciar = () => pedir(EJE, 'PUT', `/${ID.c1}/papeles`, { papel: 'recibe', pagador_id, contacto_id: null, reemplazo_id: null });
+    await pedir(EJE, 'PUT', `/${ID.c1}/contactos/${ana}/salida`, { salio_el: HOY });
+    expect((await vaciar()).status).toBe(422);
+    await pedir(EJE, 'PUT', `/${ID.c1}/contactos/${ana}/salida`, { salio_el: null });
+    expect((await vaciar()).status).toBe(200);
+    expect((await pedir(EJE, 'PUT', `/${ID.c1}/contactos/${ana}/salida`, { salio_el: sumarDias(HOY, 3) })).status).toBe(422);
+  });
+  it('dos primeros guardados a la vez crean una sola razón social y una sola factura del mes', async () => {
+    const nueva = () => pedir(EJE, 'POST', `/${ID.c1}/facturas`, { pagador_id: 'principal', periodo: HOY.slice(0, 7), concepto: 'Fee' });
+    const rs = await Promise.all([nueva(), nueva()]);
+    expect(rs.map((x) => x.status).sort()).toEqual([201, 409]);
+    expect(t.cuenta_pagadores).toHaveLength(1);
+    expect(t.facturas).toHaveLength(1);
+  });
   it('nadie que ya se fue entra a un papel, ni alguien de otra cuenta', async () => {
     const { ana, beto } = await preparar();
     await pedir(EJE, 'PUT', `/${ID.c1}/contactos/${beto}/salida`, { salio_el: HOY });
@@ -260,6 +314,13 @@ describe('recorrido de la factura', () => {
     expect((await pedir(EJE, 'POST', `/facturas/${f}/deshacer`)).d.facturas[0]!.estado).toBe('enviada');
     expect((await pedir(EJE, 'POST', `/facturas/${f}/deshacer`)).d.facturas[0]!.estado).toBe('por_facturar');
   });
+  it('deshacer desde dos pantallas: la segunda no borra un paso más', async () => {
+    const { f } = await preparar();
+    await paso(f, { paso: 'pagada', pagada_el: HOY });
+    expect((await pedir(EJE, 'POST', `/facturas/${f}/deshacer`, { desde: 'pagada' })).status).toBe(200);
+    expect((await pedir(EJE, 'POST', `/facturas/${f}/deshacer`, { desde: 'pagada' })).status).toBe(409);
+    expect(t.facturas![0]!.enviada_el).toBe(HOY);
+  });
   it('dos facturas del mismo mes y razón social: la segunda se rechaza', async () => {
     await preparar();
     const r = await pedir(EJE, 'POST', `/${ID.c1}/facturas`, { pagador_id: 'principal', periodo: HOY.slice(0, 7), concepto: 'Fee' });
@@ -282,6 +343,40 @@ describe('recorrido de la factura', () => {
     await paso(d.facturas[0]!.id, { paso: 'anulada', motivo: 'Este mes no hay fee' });
     await revisarCuentas(ctx(null));
     expect(t.facturas).toHaveLength(1);
+  });
+});
+
+describe('cuándo se empieza a facturar cada mes', () => {
+  const reglas = (x: object) => ({
+    nombre: 'Uno SA',
+    ruc: null,
+    dia_tope: 10,
+    plazo_dias: 30,
+    plazo_desde: 'emision' as const,
+    entrega_retencion: false,
+    factura_mensual: true,
+    activo: true,
+    ...x,
+  });
+  const meses = () => t.facturas!.map((f) => f.periodo);
+  it('activado después del tope: la primera es la del mes siguiente, no nace vencida', async () => {
+    await guardarPagador(ctx(ID.eje), ID.c1, 'principal', reglas({}), '2027-01-15');
+    expect(await abrirFacturasDelMes(ctx(null), '2027-01-18')).toMatchObject({ abiertas: 0 });
+    expect(await abrirFacturasDelMes(ctx(null), '2027-02-01')).toMatchObject({ abiertas: 1 });
+    // Volver a guardar las reglas no mueve el mes de arranque.
+    await guardarPagador(ctx(ID.eje), ID.c1, String(t.cuenta_pagadores![0]!.id), reglas({ plazo_dias: 15 }), '2027-02-20');
+    await abrirFacturasDelMes(ctx(null), '2027-02-22');
+    expect(meses()).toEqual(['2027-02-01']);
+  });
+  it('un error en una cuenta no deja a las demás sin factura ni sin avisos', async () => {
+    t.clientes!.push({ ...t.clientes![0]!, id: ID.p1, nombre: 'Otra cuenta' });
+    olvidarCache();
+    await guardarPagador(ctx(ID.eje), ID.c1, null, reglas({ dia_tope: 31 }), '2027-01-02');
+    await guardarPagador(ctx(ID.eje), ID.p1, null, reglas({ dia_tope: 31 }), '2027-01-02');
+    t.facturas!.length = 0;
+    m.fallaInsert = true;
+    expect(await abrirFacturasDelMes(ctx(null), '2027-01-03')).toEqual({ abiertas: 1, con_error: 1 });
+    expect(await abrirFacturasDelMes(ctx(null), '2027-01-04')).toEqual({ abiertas: 1, con_error: 0 });
   });
 });
 
@@ -392,19 +487,56 @@ describe('correo al cliente', () => {
     await pedir(EJE, 'POST', `/facturas/${f}/correo`, { correo: 'beto@cliente.test' });
     expect(t.facturas![0]).toMatchObject({ enviada_a: beto, no_corresponde_at: null });
   });
+  it('un enlace viejo deja de servir al reenviar, al irse la persona, al deshacer o al cambiar el número', async () => {
+    const { f, ana } = await preparar();
+    const paso = (d: object) => pedir(EJE, 'POST', `/facturas/${f}/paso`, d);
+    const otraVez = () => (t.facturas_enlaces!.forEach((e) => (e.enviado_at = '2026-01-01T00:00:00Z')), mandarCorreo(f));
+    const muerto = async (token: string) => {
+      expect((await responderCliente(token, 'recibida')).status).toBe(404);
+      expect(t.facturas![0]!.recibida_el).toBeNull();
+    };
+    const uno = await mandarCorreo(f);
+    const dos = await otraVez();
+    await muerto(uno);
+    await pedir(EJE, 'PATCH', `/facturas/${f}`, { numero: '001-2' });
+    await muerto(dos);
+    const tres = await otraVez();
+    await pedir(EJE, 'POST', `/facturas/${f}/deshacer`);
+    await paso({ paso: 'enviada', numero: '001-3', emitida_el: HOY, enviada_el: HOY, enviada_a: ana });
+    await muerto(tres);
+    const cuatro = await otraVez();
+    await pedir(EJE, 'PUT', `/${ID.c1}/contactos/${ana}/salida`, { salio_el: HOY });
+    await muerto(cuatro);
+  });
+  const mandar = (email_id: string, o: { tipo?: string; firma?: string; ts?: number; tags?: object } = {}) => {
+    const body = JSON.stringify({ type: o.tipo ?? 'email.bounced', data: { email_id, tags: o.tags } });
+    const ts = String(o.ts ?? Math.floor(Date.now() / 1000));
+    const firma = createHmac('sha256', Buffer.from('c2VjcmV0by1kZS1wcnVlYmE=', 'base64')).update(`m1.${ts}.${body}`).digest('base64');
+    return app.request('/resend', {
+      method: 'POST',
+      body,
+      headers: { 'svix-id': 'm1', 'svix-timestamp': ts, 'svix-signature': o.firma ?? `v1,${firma}` },
+    });
+  };
+  it('un rebote que llega antes de terminar de enviar no se pierde', async () => {
+    const { f } = await preparar();
+    m.alEnviar = async () => {
+      const tags = Object.fromEntries((m.correos.at(-1)!.tags as { name: string; value: string }[]).map((x) => [x.name, x.value]));
+      return mandar('todavia-sin-guardar', { tags });
+    };
+    await mandarCorreo(f);
+    expect(t.facturas![0]!.rebotado_at).not.toBeNull();
+  });
+  it('si el correo no sale, la factura conserva el rebote o el «ya no me corresponde» que tenía', async () => {
+    const { f } = await preparar();
+    t.facturas![0]!.rebotado_at = '2026-12-30T12:00:00Z';
+    m.falla = true;
+    expect((await pedir(EJE, 'POST', `/facturas/${f}/correo`, { correo: 'ana@cliente.test' })).status).toBe(502);
+    expect(t.facturas![0]!.rebotado_at).toBe('2026-12-30T12:00:00Z');
+  });
   it('rebote de Resend: solo con firma válida, y solo si es de una confirmación', async () => {
     const { f } = await preparar();
     await mandarCorreo(f);
-    const mandar = (email_id: string, o: { tipo?: string; firma?: string; ts?: number } = {}) => {
-      const body = JSON.stringify({ type: o.tipo ?? 'email.bounced', data: { email_id } });
-      const ts = String(o.ts ?? Math.floor(Date.now() / 1000));
-      const firma = createHmac('sha256', Buffer.from('c2VjcmV0by1kZS1wcnVlYmE=', 'base64')).update(`m1.${ts}.${body}`).digest('base64');
-      return app.request('/resend', {
-        method: 'POST',
-        body,
-        headers: { 'svix-id': 'm1', 'svix-timestamp': ts, 'svix-signature': o.firma ?? `v1,${firma}` },
-      });
-    };
     expect((await mandar('correo-1', { firma: 'v1,AAAA' })).status).toBe(401);
     expect((await mandar('correo-1', { ts: Math.floor(Date.now() / 1000) - 900 })).status).toBe(401);
     await mandar('correo-1', { tipo: 'email.delivered' });
@@ -442,6 +574,52 @@ describe('avisos', () => {
     await avisarCuentas(ctx(null), { hoy: '2026-12-03' });
     await avisarCuentas(ctx(null), { hoy: '2026-12-03' });
     expect(m.notificar).toHaveBeenCalledTimes(2);
+  });
+  it('si falla una persona, al reintentar solo se le avisa a ella', async () => {
+    await preparar({ enviada: '2026-12-01' });
+    await calma();
+    const aQuien = () => m.notificar.mock.calls.map((x) => (x[2] as { usuarioIds: string[] }).usuarioIds[0]);
+    m.notificar.mockReset().mockResolvedValueOnce(1).mockRejectedValueOnce(new Error('base')).mockResolvedValue(1);
+    await avisarCuentas(ctx(null), { hoy: '2026-12-09' });
+    expect(aQuien()).toHaveLength(3);
+    const falto = aQuien()[1];
+    m.notificar.mockClear();
+    await avisarCuentas(ctx(null), { hoy: '2026-12-10' });
+    expect(aQuien()).toEqual([falto]);
+    await avisarCuentas(ctx(null), { hoy: '2026-12-11' });
+    expect(aQuien()).toEqual([falto]);
+  });
+  it('si el proceso se cayó después de apartar el aviso, se vuelve a intentar', async () => {
+    const { f } = await preparar({ enviada: '2026-12-01' });
+    await calma();
+    m.notificar.mockClear();
+    const apartada = (hace: number) => {
+      t.cuenta_alertas = [
+        { tenant_id: ID.A, clave: `sin_confirmar:${f}`, cliente_id: ID.c1, nivel_avisado: 0, avisados: [], nota: null, pospuesta_hasta: null, pospuesta_nivel: null, reservado_at: new Date(Date.now() - hace).toISOString() },
+      ]; // prettier-ignore
+      return avisarCuentas(ctx(null), { hoy: '2026-12-03' });
+    };
+    await apartada(60_000);
+    expect(m.notificar).not.toHaveBeenCalled();
+    await apartada(3_600_000);
+    expect(m.notificar).toHaveBeenCalledTimes(1);
+  });
+  it('en espera: vuelve a avisar al terminar, y la espera no frena la subida a gerencia', async () => {
+    const { f } = await preparar({ enviada: '2026-12-01' });
+    await calma();
+    const correr = (hoy: string) => (m.notificar.mockClear(), avisarCuentas(ctx(null), { hoy }));
+    await correr('2026-12-03');
+    expect(m.notificar).toHaveBeenCalledTimes(1);
+    await anotarAlerta(ctx(ID.eje), ID.c1, `sin_confirmar:${f}`, { nota: 'Llamé', pospuesta_hasta: '2026-12-04' }, '2026-12-03');
+    await correr('2026-12-04');
+    expect(m.notificar).not.toHaveBeenCalled();
+    await correr('2026-12-05');
+    expect(m.notificar).toHaveBeenCalledTimes(1);
+    await correr('2026-12-06');
+    expect(m.notificar).not.toHaveBeenCalled();
+    await anotarAlerta(ctx(ID.eje), ID.c1, `sin_confirmar:${f}`, { nota: 'Otra vez', pospuesta_hasta: '2026-12-09' }, '2026-12-07');
+    await correr('2026-12-08'); // sube a nivel 2 aunque siga en espera
+    expect(m.notificar).toHaveBeenCalledTimes(3);
   });
   it('sin ejecutiva activa, la toma operaciones', async () => {
     await preparar({ enviada: '2026-12-01' });

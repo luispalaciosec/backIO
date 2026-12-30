@@ -12,12 +12,14 @@ import { DbError, serviceClient, type DbCtx } from '../db/client';
 import {
   actualizarFactura,
   borrarEnlace,
+  cerrarEnlaces,
   enlacePorCorreo,
   enlacePorHuella,
+  enlacePorId,
   getFactura,
   insertarEnlace,
-  leerTablasCuentas,
   liberarEnlace,
+  nombreDeContacto,
   ponerCorreoAlEnlace,
   ultimosEnlaces,
   usarEnlace,
@@ -31,6 +33,8 @@ import { facturaDe } from './service';
 const DIAS_ENLACE = 60;
 const MINUTOS_ENTRE_ENVIOS = 10;
 const huella = (token: string) => createHash('sha256').update(token).digest('hex');
+/** Viaja con el correo y vuelve en el aviso de rebote: dice de qué enlace es, aunque todavía no se haya guardado su id. */
+export const ETIQUETA_ENLACE = 'enlace_factura';
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
 export interface CorreoConfirmacion {
@@ -137,6 +141,8 @@ export async function enviarConfirmacion(ctx: DbCtx, facturaId: string, puedeTod
     expira_at: new Date(Date.now() + DIAS_ENLACE * 86_400_000).toISOString(),
   });
   const url = `${base}/factura/${token}`;
+  // Antes de enviar: un rebote puede llegar enseguida, y limpiarlo después lo borraría.
+  await actualizarFactura(ctx, f.id, { enviada_a: contacto.id, rebotado_at: null, no_corresponde_at: null });
   let id: string;
   try {
     ({ id } = await sendEmail({
@@ -146,13 +152,17 @@ export async function enviarConfirmacion(ctx: DbCtx, facturaId: string, puedeTod
       text: textoPlanoConfirmacion(correo, url),
       replyTo: ejecutiva.email,
       remitente: `${ejecutiva.nombre} · Geeks`,
+      etiquetas: { [ETIQUETA_ENLACE]: enlace },
     }));
   } catch (err) {
     await borrarEnlace(enlace).catch(() => undefined);
+    const antes = { enviada_a: f.enviada_a, rebotado_at: f.rebotado_at, no_corresponde_at: f.no_corresponde_at };
+    await actualizarFactura(ctx, f.id, antes).catch(() => undefined);
     throw new DbError('No se pudo enviar el correo. Intenta de nuevo.', 502, err instanceof Error ? err.message : undefined);
   }
   await ponerCorreoAlEnlace(enlace, id);
-  await actualizarFactura(ctx, f.id, { enviada_a: contacto.id, rebotado_at: null, no_corresponde_at: null });
+  // Desde ahora solo vale este: el de un correo anterior ya no confirma.
+  await cerrarEnlaces(ctx, { factura_id: f.id, menos: enlace });
   await audit(ctx, {
     accion: 'enviar_confirmacion_factura',
     entidad: 'factura',
@@ -204,11 +214,10 @@ export async function responderConfirmacion(token: string, respuesta: 'recibida'
   const ctx = ctxDe(e);
   try {
     if (respuesta === 'recibida') {
-      const { contactos } = await leerTablasCuentas(ctx, f.cliente_id);
       await actualizarFactura(ctx, f.id, {
         recibida_el: hoyLocal(),
         recibida_medio: 'correo_backio',
-        recibida_confirmo: contactos.find((c) => c.id === e.contacto_id)?.nombre ?? null,
+        recibida_confirmo: e.contacto_id ? await nombreDeContacto(ctx, e.contacto_id) : null,
         no_corresponde_at: null,
         rebotado_at: null,
       });
@@ -230,8 +239,8 @@ export async function responderConfirmacion(token: string, respuesta: 'recibida'
 }
 
 /** Rebotó el correo de confirmación. Los demás correos de BackIO no tienen enlace y se ignoran. */
-export async function registrarRebote(correoId: string): Promise<boolean> {
-  const e = await enlacePorCorreo(correoId);
+export async function registrarRebote(correoId: string, enlaceId?: string): Promise<boolean> {
+  const e = (enlaceId && (await enlacePorId(enlaceId))) || (await enlacePorCorreo(correoId));
   if (!e || e.usado_at) return false;
   const ctx = ctxDe(e);
   const f = await getFactura(ctx, e.factura_id);
