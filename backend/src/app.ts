@@ -8,6 +8,8 @@ import { env, frontendOrigins } from './config/env';
 import { BaseNoDisponible, DbError } from './lib/db';
 import { v1 } from './routes/v1';
 import { portal } from './routes/portal';
+import { confirmar } from './routes/confirmar';
+import { resendWebhook } from './routes/webhooks/resend';
 import { basecampWebhook } from './routes/webhooks/basecamp';
 import { prometioWebhook } from './routes/webhooks/prometio';
 import { authPublico } from './routes/auth_publico';
@@ -60,13 +62,15 @@ export function createApp(): Hono {
     const s = await saludProfunda();
     return c.json(s, s.ok ? 200 : 503);
   });
-  app.get('/robots.txt', (c) => c.text('User-agent: *\nDisallow: /api/portal/\n'));
+  app.get('/robots.txt', (c) => c.text('User-agent: *\nDisallow: /api/portal/\nDisallow: /api/confirmar/\n'));
 
   // Webhooks públicos ANTES de /api/v1: el router v1 exige auth en '*' y se tragaba estas rutas.
   app.route('/api/v1/webhooks/prometio', prometioWebhook);
   app.route('/api/v1/auth', authPublico); // público: recuperación de contraseña (antes del router con auth)
   app.route('/api/v1', v1);
   app.route('/api/portal', portal);
+  app.route('/api/confirmar', confirmar);
+  app.route('/api/webhooks/resend', resendWebhook);
   app.route('/api/webhooks/basecamp', basecampWebhook);
   app.route('/api/cron', cron);
   app.route('/api/basecamp', basecampOAuth);

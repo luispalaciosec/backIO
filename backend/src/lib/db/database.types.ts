@@ -876,6 +876,346 @@ export type Database = {
         };
         Relationships: [];
       };
+      cuenta_alertas: {
+        Row: {
+          tenant_id: string;
+          clave: string;
+          cliente_id: string;
+          nivel_avisado: number;
+          avisado_at: string | null;
+          nota: string | null;
+          pospuesta_hasta: string | null;
+          anotado_por: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          tenant_id: string;
+          clave: string;
+          cliente_id: string;
+          nivel_avisado?: number;
+          avisado_at?: string | null;
+          nota?: string | null;
+          pospuesta_hasta?: string | null;
+          anotado_por?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          tenant_id?: string;
+          clave?: string;
+          cliente_id?: string;
+          nivel_avisado?: number;
+          avisado_at?: string | null;
+          nota?: string | null;
+          pospuesta_hasta?: string | null;
+          anotado_por?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'cuenta_alertas_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'tenants';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'cuenta_alertas_cliente_id_fkey';
+            columns: ['cliente_id'];
+            isOneToOne: false;
+            referencedRelation: 'clientes';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'cuenta_alertas_anotado_por_fkey';
+            columns: ['anotado_por'];
+            isOneToOne: false;
+            referencedRelation: 'usuarios';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      cuenta_contactos: {
+        Row: {
+          id: string;
+          tenant_id: string;
+          cliente_id: string;
+          nombre: string;
+          cargo: string | null;
+          correo: string | null;
+          telefono: string | null;
+          salio_el: string | null;
+          created_by: string | null;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          tenant_id: string;
+          cliente_id: string;
+          nombre: string;
+          cargo?: string | null;
+          correo?: string | null;
+          telefono?: string | null;
+          salio_el?: string | null;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          tenant_id?: string;
+          cliente_id?: string;
+          nombre?: string;
+          cargo?: string | null;
+          correo?: string | null;
+          telefono?: string | null;
+          salio_el?: string | null;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'cuenta_contactos_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'tenants';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'cuenta_contactos_cliente_id_fkey';
+            columns: ['cliente_id'];
+            isOneToOne: false;
+            referencedRelation: 'clientes';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'cuenta_contactos_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'usuarios';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'cuenta_contactos_updated_by_fkey';
+            columns: ['updated_by'];
+            isOneToOne: false;
+            referencedRelation: 'usuarios';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      cuenta_mapa: {
+        Row: {
+          cliente_id: string;
+          tenant_id: string;
+          confirmado_at: string;
+          confirmado_por: string | null;
+        };
+        Insert: {
+          cliente_id: string;
+          tenant_id: string;
+          confirmado_at?: string;
+          confirmado_por?: string | null;
+        };
+        Update: {
+          cliente_id?: string;
+          tenant_id?: string;
+          confirmado_at?: string;
+          confirmado_por?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'cuenta_mapa_cliente_id_fkey';
+            columns: ['cliente_id'];
+            isOneToOne: false;
+            referencedRelation: 'clientes';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'cuenta_mapa_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'tenants';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'cuenta_mapa_confirmado_por_fkey';
+            columns: ['confirmado_por'];
+            isOneToOne: false;
+            referencedRelation: 'usuarios';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      cuenta_pagadores: {
+        Row: {
+          id: string;
+          tenant_id: string;
+          cliente_id: string;
+          nombre: string;
+          ruc: string | null;
+          dia_tope: number | null;
+          plazo_dias: number | null;
+          plazo_desde: string;
+          entrega_retencion: boolean;
+          factura_mensual: boolean;
+          activo: boolean;
+          created_by: string | null;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          tenant_id: string;
+          cliente_id: string;
+          nombre: string;
+          ruc?: string | null;
+          dia_tope?: number | null;
+          plazo_dias?: number | null;
+          plazo_desde?: string;
+          entrega_retencion?: boolean;
+          factura_mensual?: boolean;
+          activo?: boolean;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          tenant_id?: string;
+          cliente_id?: string;
+          nombre?: string;
+          ruc?: string | null;
+          dia_tope?: number | null;
+          plazo_dias?: number | null;
+          plazo_desde?: string;
+          entrega_retencion?: boolean;
+          factura_mensual?: boolean;
+          activo?: boolean;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'cuenta_pagadores_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'tenants';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'cuenta_pagadores_cliente_id_fkey';
+            columns: ['cliente_id'];
+            isOneToOne: false;
+            referencedRelation: 'clientes';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'cuenta_pagadores_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'usuarios';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'cuenta_pagadores_updated_by_fkey';
+            columns: ['updated_by'];
+            isOneToOne: false;
+            referencedRelation: 'usuarios';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      cuenta_papeles: {
+        Row: {
+          id: string;
+          tenant_id: string;
+          cliente_id: string;
+          pagador_id: string | null;
+          papel: string;
+          contacto_id: string | null;
+          reemplazo_id: string | null;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          tenant_id: string;
+          cliente_id: string;
+          pagador_id?: string | null;
+          papel: string;
+          contacto_id?: string | null;
+          reemplazo_id?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          tenant_id?: string;
+          cliente_id?: string;
+          pagador_id?: string | null;
+          papel?: string;
+          contacto_id?: string | null;
+          reemplazo_id?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'cuenta_papeles_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'tenants';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'cuenta_papeles_cliente_id_fkey';
+            columns: ['cliente_id'];
+            isOneToOne: false;
+            referencedRelation: 'clientes';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'cuenta_papeles_pagador_id_fkey';
+            columns: ['pagador_id'];
+            isOneToOne: false;
+            referencedRelation: 'cuenta_pagadores';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'cuenta_papeles_contacto_id_fkey';
+            columns: ['contacto_id'];
+            isOneToOne: false;
+            referencedRelation: 'cuenta_contactos';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'cuenta_papeles_reemplazo_id_fkey';
+            columns: ['reemplazo_id'];
+            isOneToOne: false;
+            referencedRelation: 'cuenta_contactos';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'cuenta_papeles_updated_by_fkey';
+            columns: ['updated_by'];
+            isOneToOne: false;
+            referencedRelation: 'usuarios';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       daily_preparacion: {
         Row: {
           id: string;
@@ -1109,6 +1449,251 @@ export type Database = {
             columns: ['mesa_id'];
             isOneToOne: false;
             referencedRelation: 'mesas';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      facturas: {
+        Row: {
+          id: string;
+          tenant_id: string;
+          cliente_id: string;
+          pagador_id: string;
+          proyecto_id: string | null;
+          periodo: string | null;
+          concepto: string;
+          numero: string | null;
+          emitida_el: string | null;
+          enviada_el: string | null;
+          enviada_a: string | null;
+          recibida_el: string | null;
+          recibida_medio: string | null;
+          recibida_confirmo: string | null;
+          pagada_el: string | null;
+          no_corresponde_at: string | null;
+          rebotado_at: string | null;
+          anulada_at: string | null;
+          anulada_motivo: string | null;
+          created_by: string | null;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          tenant_id: string;
+          cliente_id: string;
+          pagador_id: string;
+          proyecto_id?: string | null;
+          periodo?: string | null;
+          concepto: string;
+          numero?: string | null;
+          emitida_el?: string | null;
+          enviada_el?: string | null;
+          enviada_a?: string | null;
+          recibida_el?: string | null;
+          recibida_medio?: string | null;
+          recibida_confirmo?: string | null;
+          pagada_el?: string | null;
+          no_corresponde_at?: string | null;
+          rebotado_at?: string | null;
+          anulada_at?: string | null;
+          anulada_motivo?: string | null;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          tenant_id?: string;
+          cliente_id?: string;
+          pagador_id?: string;
+          proyecto_id?: string | null;
+          periodo?: string | null;
+          concepto?: string;
+          numero?: string | null;
+          emitida_el?: string | null;
+          enviada_el?: string | null;
+          enviada_a?: string | null;
+          recibida_el?: string | null;
+          recibida_medio?: string | null;
+          recibida_confirmo?: string | null;
+          pagada_el?: string | null;
+          no_corresponde_at?: string | null;
+          rebotado_at?: string | null;
+          anulada_at?: string | null;
+          anulada_motivo?: string | null;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'facturas_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'tenants';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'facturas_cliente_id_fkey';
+            columns: ['cliente_id'];
+            isOneToOne: false;
+            referencedRelation: 'clientes';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'facturas_pagador_id_fkey';
+            columns: ['pagador_id'];
+            isOneToOne: false;
+            referencedRelation: 'cuenta_pagadores';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'facturas_proyecto_id_fkey';
+            columns: ['proyecto_id'];
+            isOneToOne: false;
+            referencedRelation: 'proyectos';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'facturas_enviada_a_fkey';
+            columns: ['enviada_a'];
+            isOneToOne: false;
+            referencedRelation: 'cuenta_contactos';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'facturas_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'usuarios';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'facturas_updated_by_fkey';
+            columns: ['updated_by'];
+            isOneToOne: false;
+            referencedRelation: 'usuarios';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      facturas_enlaces: {
+        Row: {
+          id: string;
+          tenant_id: string;
+          factura_id: string;
+          contacto_id: string | null;
+          token_hash: string;
+          correo_id: string | null;
+          enviado_por: string | null;
+          enviado_at: string;
+          expira_at: string;
+          usado_at: string | null;
+          respuesta: string | null;
+        };
+        Insert: {
+          id?: string;
+          tenant_id: string;
+          factura_id: string;
+          contacto_id?: string | null;
+          token_hash: string;
+          correo_id?: string | null;
+          enviado_por?: string | null;
+          enviado_at?: string;
+          expira_at: string;
+          usado_at?: string | null;
+          respuesta?: string | null;
+        };
+        Update: {
+          id?: string;
+          tenant_id?: string;
+          factura_id?: string;
+          contacto_id?: string | null;
+          token_hash?: string;
+          correo_id?: string | null;
+          enviado_por?: string | null;
+          enviado_at?: string;
+          expira_at?: string;
+          usado_at?: string | null;
+          respuesta?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'facturas_enlaces_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'tenants';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'facturas_enlaces_factura_id_fkey';
+            columns: ['factura_id'];
+            isOneToOne: false;
+            referencedRelation: 'facturas';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'facturas_enlaces_contacto_id_fkey';
+            columns: ['contacto_id'];
+            isOneToOne: false;
+            referencedRelation: 'cuenta_contactos';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'facturas_enlaces_enviado_por_fkey';
+            columns: ['enviado_por'];
+            isOneToOne: false;
+            referencedRelation: 'usuarios';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      facturas_montos: {
+        Row: {
+          factura_id: string;
+          tenant_id: string;
+          monto: number;
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          factura_id: string;
+          tenant_id: string;
+          monto: number;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          factura_id?: string;
+          tenant_id?: string;
+          monto?: number;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'facturas_montos_factura_id_fkey';
+            columns: ['factura_id'];
+            isOneToOne: false;
+            referencedRelation: 'facturas';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'facturas_montos_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'tenants';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'facturas_montos_updated_by_fkey';
+            columns: ['updated_by'];
+            isOneToOne: false;
+            referencedRelation: 'usuarios';
             referencedColumns: ['id'];
           },
         ];
@@ -2531,6 +3116,64 @@ export type Database = {
             columns: ['recurrencia_id'];
             isOneToOne: false;
             referencedRelation: 'recurrencias';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      proyectos_cobro: {
+        Row: {
+          proyecto_id: string;
+          tenant_id: string;
+          modo: string;
+          motivo: string | null;
+          proforma_numero: string | null;
+          proforma_aprobada_el: string | null;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          proyecto_id: string;
+          tenant_id: string;
+          modo: string;
+          motivo?: string | null;
+          proforma_numero?: string | null;
+          proforma_aprobada_el?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          proyecto_id?: string;
+          tenant_id?: string;
+          modo?: string;
+          motivo?: string | null;
+          proforma_numero?: string | null;
+          proforma_aprobada_el?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'proyectos_cobro_proyecto_id_fkey';
+            columns: ['proyecto_id'];
+            isOneToOne: false;
+            referencedRelation: 'proyectos';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'proyectos_cobro_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'tenants';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'proyectos_cobro_updated_by_fkey';
+            columns: ['updated_by'];
+            isOneToOne: false;
+            referencedRelation: 'usuarios';
             referencedColumns: ['id'];
           },
         ];

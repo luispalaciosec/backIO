@@ -53,6 +53,7 @@ const ACCION_POR_TIPO: Record<string, string> = {
   huerfanos: 'Resolver huérfanos',
   job_sin_correr: 'Ver tareas programadas',
   alerta_api_key: 'Revisar API keys',
+  cobro_en_riesgo: 'Ver qué falta',
 };
 
 async function resolverDestinatarios(tenantId: string, d: Destino): Promise<{ id: string; email: string }[]> {
@@ -85,6 +86,7 @@ const RUTAS_PERMITIDAS = [
   '/huerfanos',
   '/evolutivo',
   '/clientes',
+  '/cuentas',
   '/mi-dia',
   '/admin/',
 ];

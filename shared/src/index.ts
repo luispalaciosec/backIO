@@ -6,3 +6,4 @@ export * from './metricas';
 export * from './etiquetas';
 export * from './salud';
 export * from './busqueda';
+export * from './cuentas';
