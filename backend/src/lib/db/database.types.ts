@@ -4406,6 +4406,10 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: Json;
       };
+      auth_es_ejecutiva_de: {
+        Args: { p_cliente: string | null };
+        Returns: Json;
+      };
       auth_es_gerencia_o_admin: {
         Args: Record<PropertyKey, never>;
         Returns: Json;
