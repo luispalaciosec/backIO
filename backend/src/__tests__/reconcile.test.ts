@@ -10,6 +10,8 @@ const e = vi.hoisted(() => ({
   getCliente: vi.fn(),
   quien: null as string | null,
   responsable: vi.fn(),
+  notificar: vi.fn(async () => 1),
+  leidos: 0,
 }));
 
 vi.mock('../lib/db/requerimientos', () => ({ listBacklog: async () => e.activos, marcarDueOnVisto: async () => undefined }));
@@ -24,6 +26,7 @@ vi.mock('../lib/basecamp/client', () => ({
     forTenant: async () => ({
       cuenta: 'organizacion',
       getTodoRaw: async (_p: number, id: number) => {
+        e.leidos += 1;
         const t = e.todos.get(id);
         if (t instanceof Error) throw t;
         return t;
@@ -32,6 +35,13 @@ vi.mock('../lib/basecamp/client', () => ({
   },
 }));
 
+vi.mock('../lib/notificaciones', () => ({ notificar: e.notificar }));
+const ventanas = vi.hoisted(() => new Set<string>());
+vi.mock('../lib/db/cron_runs', () => ({
+  reclamarVentana: async (j: string, v: string) => !ventanas.has(j + v) && !!ventanas.add(j + v),
+}));
+
+import { BasecampBloqueado } from '../lib/basecamp/bloqueo';
 import { reconcileTenant } from '../lib/basecamp/reconcile';
 
 const ctx = { tenantId: 't', usuarioId: null, origen: 'cron' } as never;
@@ -61,6 +71,19 @@ beforeEach(() => {
 
 // Ola 8: la reconciliación cada 30 min no tenía tests (Basecamp manda sobre completed; BackIO sobre la fecha).
 describe('reconcileTenant', () => {
+  // 30/12/2026: Basecamp bloqueó al servidor; la tarea terminaba «bien», insistía 92 veces por pasada y nadie se enteró.
+  it('si Basecamp bloquea al servidor, se detiene en el primero, termina con error y avisa a admin una vez al día', async () => {
+    e.leidos = 0;
+    for (let n = 1; n <= 5; n++) {
+      e.activos.push(req(n));
+      e.todos.set(n, new BasecampBloqueado());
+    }
+    await expect(reconcileTenant(ctx)).rejects.toThrow('bloqueando');
+    await expect(reconcileTenant(ctx)).rejects.toThrow('bloqueando');
+    expect(e.leidos).toBe(2);
+    expect(e.notificar).toHaveBeenCalledTimes(1);
+    expect(e.notificar).toHaveBeenCalledWith(expect.anything(), expect.anything(), { roles: ['admin'] });
+  });
   it('aplica lo que Basecamp sabe (completed) y cuenta lo aplicado', async () => {
     e.activos = [req(1), req(2)];
     e.todos.set(1, todo(1, { completed: true }));

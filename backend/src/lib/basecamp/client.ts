@@ -11,6 +11,7 @@ import { fechaDeCierre } from './campos';
 import { log } from '../logger';
 import { env } from '../../config/env';
 import { DbError } from '../db/client';
+import { BasecampBloqueado } from './bloqueo';
 
 export interface BasecampTokens {
   access_token: string;
@@ -64,6 +65,20 @@ export class BasecampIncierto extends Error {
   constructor() {
     super('Basecamp no confirmó si el mensaje llegó. Revisa el tablero antes de volver a publicar, para no duplicarlo.');
   }
+}
+
+/**
+ * El error de Basecamp en una línea. Si responde una página web en vez de datos, no se muestra; y un 403 así es su protección
+ * bloqueando la dirección del servidor de BackIO (30/12/2026), no un permiso de la persona.
+ */
+async function errorDeBasecamp(res: Response, que: string): Promise<Error> {
+  const texto = await res.text().catch(() => '');
+  const pagina = /<!doctype|<html/i.test(texto);
+  if (pagina && res.status === 403) {
+    log.error('[basecamp] bloquea la dirección de este servidor', que);
+    return new BasecampBloqueado();
+  }
+  return new Error(`Basecamp ${res.status} ${que}${pagina || !texto ? '' : `: ${texto.slice(0, 300)}`}`);
 }
 
 /** La persona no conectó su Basecamp: BackIO no escribe a nombre de otro (decisión de Luis, 16/10/2026). */
@@ -242,7 +257,7 @@ export class BasecampClient {
       }
       await this.desconectarPersona();
     }
-    if (!res.ok) throw new Error(`Basecamp ${res.status} ${method} ${path}: ${await res.text()}`);
+    if (!res.ok) throw await errorDeBasecamp(res, `${method} ${path}`);
     if (res.status === 204) return undefined as T;
     if (sinReintentos)
       return (await res.json().catch(() => {
@@ -453,7 +468,7 @@ export class BasecampClient {
         continue;
       }
       if (res.status === 401) await this.desconectarPersona();
-      if (!res.ok) throw new Error(`Basecamp ${res.status} GET ${url}: ${await res.text()}`);
+      if (!res.ok) throw await errorDeBasecamp(res, `GET ${url}`);
       const page = (await res.json()) as T[];
       out.push(...(Array.isArray(page) ? page : []));
       const link = res.headers.get('Link') ?? '';

@@ -72,6 +72,17 @@ export async function updateClienteConfig(
   return data as Cliente;
 }
 
+/** Pone (o quita, con null) la empresa dueña de varios clientes. Quien llama ya comprobó el permiso: escribe con service role. */
+export async function ponerEmpresa(ctx: DbCtx, ids: string[], empresaId: string | null): Promise<void> {
+  if (!ids.length) return;
+  const { error } = await serviceClient()
+    .from('clientes')
+    .update({ empresa_id: empresaId, updated_by: ctx.usuarioId })
+    .eq('tenant_id', ctx.tenantId)
+    .in('id', ids);
+  throwIf(error);
+}
+
 export function slugify(s: string): string {
   return s
     .normalize('NFD')

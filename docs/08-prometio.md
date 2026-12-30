@@ -147,7 +147,7 @@ después PrometIO envía la empresa, se enlaza por nombre desde Admin.
 
 **Empresa con varios fees** (migración 36, aplicada el 4/11/2026). En PrometIO una empresa puede ser una sola, aunque en
 BackIO y Basecamp su trabajo se lleve en varios clientes, uno por fee o por marca. Cada fee tiene `empresa_id` apuntando a
-la empresa. Al usar una
+la empresa; desde el 30/12/2026 se pone en [Cuentas al día](./25-cuentas-al-dia.md), sin SQL. Al usar una
 cotización ganada de esa empresa en el Builder, el cliente se elige entre sus fees. El aviso de la cotización le llega
 a la ejecutiva de la empresa y a operaciones.
 

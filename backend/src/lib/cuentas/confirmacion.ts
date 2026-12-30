@@ -184,7 +184,7 @@ const ctxDe = (e: EnlaceFactura): DbCtx => ({ db: serviceClient(), tenantId: e.t
 async function abrir(token: string): Promise<{ e: EnlaceFactura; f: Factura & { cliente_id: string } } | null> {
   if (!TOKEN.test(token)) return null;
   const e = await enlacePorHuella(huella(token));
-  if (!e || Date.parse(e.expira_at) < Date.now()) return null;
+  if (!e || Date.parse(e.expira_at) <= Date.now()) return null;
   const f = await getFactura(ctxDe(e), e.factura_id);
   return f?.numero && f.enviada_el ? { e, f } : null;
 }

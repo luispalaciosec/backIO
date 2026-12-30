@@ -18,6 +18,7 @@ import { Llamar, Luz, TEXTO_SEMAFORO } from './comun';
 import { CorreoForm, Facturas, NuevaFactura, PasoForm, type Que } from './Facturas';
 import { Mapa, PapelForm, type Guardar, type PapelAbierto } from './Mapa';
 import { CobroForm, Proyectos } from './Proyectos';
+import { UnirEmpresa } from './UnirEmpresa';
 import { Campo, Opciones, Ventana, txt } from './Ventana';
 
 /** Estado de la cuenta y la forma de guardarlo: cada cambio devuelve la cuenta entera ya recalculada. */
@@ -54,7 +55,10 @@ function solucionDe(d: CuentaDetalle, a: AlertaVista, puedeEscribirle: boolean):
   const papelRoto = (pagadorId?: string) => {
     for (const g of d.mapa.pagadores.filter((x) => !pagadorId || x.pagador_id === pagadorId))
       for (const x of g.papeles)
-        if (pagadorId ? x.papel === 'recibe' : x.persona?.id === a.contacto_id) return { x, pagadorId: g.pagador_id };
+        if (pagadorId ? x.papel === 'recibe' : x.persona?.id === a.contacto_id) {
+          const papeles = pagadorId ? [x.papel] : g.papeles.filter((y) => y.persona?.id === a.contacto_id).map((y) => y.papel);
+          return { x, papeles, pagadorId: g.pagador_id };
+        }
     return null;
   };
   switch (a.tipo) {
@@ -95,6 +99,7 @@ export function CuentaPanel({ inicial, rol }: { inicial: CuentaDetalle; rol: Rol
   const { d, guardar, conError, error, ocupado } = useCuenta(inicial);
   const [resolver, setResolver] = useState<Solucion | null>(null);
   const [todas, setTodas] = useState(false);
+  const [unir, setUnir] = useState(false);
   const [posponer, setPosponer] = useState<AlertaVista | null>(null);
   const ref = useRef<HTMLElement>(null);
   const ver = useSearchParams().get('ver');
@@ -108,10 +113,10 @@ export function CuentaPanel({ inicial, rol }: { inicial: CuentaDetalle; rol: Rol
   /** El reemplazo ya está en el mapa: pasarle el papel es un solo toque. Lo demás abre su ventana. */
   const hacer = (abre: Solucion, a: AlertaVista) => {
     if (a.tipo === 'persona_salio' && abre.v === 'papel' && abre.x.reemplazo && !seFue(abre.x.reemplazo, hoyLocal())) {
-      const { x, pagadorId } = abre;
+      const { x, papeles, pagadorId } = abre;
       conError(
         guardar('PUT', `/${d.cliente_id}/papeles`, {
-          papel: x.papel,
+          papeles,
           pagador_id: pagadorId,
           contacto_id: x.reemplazo!.id,
           reemplazo_id: null,
@@ -122,9 +127,17 @@ export function CuentaPanel({ inicial, rol }: { inicial: CuentaDetalle; rol: Rol
   return (
     <section ref={ref} id="cobro" aria-labelledby="cobro-t" className="card overflow-hidden scroll-mt-4">
       <div className="px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-gray-200">
-        <h2 id="cobro-t" className="text-lg font-semibold">
-          Cobro de {d.cliente}
-        </h2>
+        <div className="min-w-0">
+          <h2 id="cobro-t" className="text-lg font-semibold">
+            Cobro de {d.cliente}
+          </h2>
+          <p className="text-sm text-gray-600">
+            {d.clientes.length ? `Es el mismo para sus ${d.clientes.length} proyectos.` : '¿Esta empresa tiene más proyectos en BackIO?'}{' '}
+            <button type="button" className="link-action toque text-sm" onClick={() => setUnir(true)}>
+              {d.clientes.length ? 'Cambiar cuáles son' : 'Unirlos'}
+            </button>
+          </p>
+        </div>
         <div className="flex flex-wrap gap-x-5 gap-y-1">
           <Luz color={d.semaforo_facturas} texto={`Facturas: ${TEXTO_SEMAFORO.facturas[d.semaforo_facturas].toLowerCase()}`} />
           <Luz color={d.pagos} texto={`Pagos: ${TEXTO_SEMAFORO.pagos[d.pagos].toLowerCase()}`} />
@@ -212,6 +225,7 @@ export function CuentaPanel({ inicial, rol }: { inicial: CuentaDetalle; rol: Rol
         ) : (
           <PasoForm d={d} f={resolver.f} q={resolver.q} guardar={guardar} alCerrar={cerrar} />
         ))}
+      {unir && <UnirEmpresa de={{ id: d.cliente_id, nombre: d.cliente }} alCerrar={() => setUnir(false)} />}
       {posponer && <NotaForm d={d} a={posponer} guardar={guardar} alCerrar={() => setPosponer(null)} />}
     </section>
   );

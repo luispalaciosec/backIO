@@ -4,11 +4,15 @@ import {
   PAGADOR_PRINCIPAL,
   PAPEL_LABEL,
   UNA_SOLA_PERSONA,
+  PAPELES,
   esPapelDeCobro,
+  estaciones,
   estadoFactura,
+  papelesEnPalabras,
   seFue,
   type Contacto,
   type CuentaDetalle,
+  type EstacionMapa,
   type Pagador,
   type Papel,
   type PapelMapa,
@@ -19,15 +23,16 @@ import { Llamar, TONO } from './comun';
 import { Campo, Opciones, Ventana, txt } from './Ventana';
 
 export type Guardar = (metodo: 'POST' | 'PUT' | 'PATCH', ruta: string, json?: unknown) => Promise<CuentaDetalle>;
-export type PapelAbierto = { x: PapelMapa; pagadorId: string | null };
+/** Lo que se abre en la ventana: quién está ahí hoy y todo lo que hace en ese punto. */
+export type PapelAbierto = { x: PapelMapa; papeles: Papel[]; pagadorId: string | null };
 type Abierta =
   | ({ v: 'papel' } & PapelAbierto)
   | { v: 'persona'; c: Contacto | null }
   | { v: 'salida'; c: Contacto }
   | { v: 'reglas'; p: Pagador | null };
 
-const PREGUNTA = { decide: 'Decide', aprueba: 'Aprueba', recibe: 'Recibe la factura', paga: 'Paga' } as const;
-const QUIEN = { decide: 'Quién decide', aprueba: 'Quién aprueba', recibe: 'Quién recibe la factura', paga: 'Quién paga' } as const;
+const quien = (ps: readonly Papel[]) => (ps.length ? `Quién ${papelesEnPalabras(ps).toLowerCase()}` : 'Otra persona del recorrido');
+const vacia = (papel: Papel): PapelMapa => ({ papel, color: 'gris', persona: null, reemplazo: null, falta: null });
 const DESDE = { emision: 'desde que se emite', recepcion: 'desde que la recibe', tope: 'desde la fecha tope' } as const;
 
 /** Nadie guardó reglas todavía: lo que hay son los valores de arranque y no se muestran como si fueran del cliente. */
@@ -58,7 +63,7 @@ function Estacion({
   abrir,
   tomar,
 }: {
-  x: PapelMapa;
+  x: EstacionMapa;
   /** Cómo está el tramo que llega (en fila) y el que sale (en columna). Null: no hay. */
   llega: Tramo | null;
   sale: Tramo | null;
@@ -87,7 +92,7 @@ function Estacion({
       <button
         type="button"
         onClick={abrir}
-        aria-label={`${PREGUNTA[x.papel]}: ${x.persona?.nombre ?? 'nadie'}. Ver y cambiar`}
+        aria-label={`${papelesEnPalabras(x.papeles)}: ${x.persona?.nombre ?? 'nadie'}. Ver y cambiar`}
         className={`relative shrink-0 w-14 h-14 rounded-full border-[3px] text-base font-bold inline-flex items-center justify-center transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brand ${tono.aro} ${x.persona && !ido ? '' : 'border-dashed'}`}
       >
         {x.persona ? <span className={ido ? 'opacity-50 line-through' : ''}>{iniciales(x.persona.nombre)}</span> : <Icono nombre="mas" />}
@@ -101,7 +106,7 @@ function Estacion({
         )}
       </button>
       <div className="min-w-0 max-w-full sm:px-1">
-        <div className="text-sm text-gray-600">{PREGUNTA[x.papel]}</div>
+        <div className="text-sm text-gray-600 text-balance">{papelesEnPalabras(x.papeles)}</div>
         <div className={`font-semibold break-words ${ido ? 'line-through text-gray-500' : ''}`}>{x.persona?.nombre ?? 'Nadie'}</div>
         {x.persona?.cargo && <div className="text-sm text-gray-600 break-words">{x.persona.cargo}</div>}
         {reemplazo && <div className="text-sm text-gray-600 break-words">Reemplazo: {reemplazo.nombre}</div>}
@@ -126,6 +131,9 @@ function Estacion({
     </li>
   );
 }
+
+/** Con pocas personas el recorrido se junta al centro en vez de estirarse. */
+const ANCHO: Record<number, string> = { 1: 'sm:max-w-xs', 2: 'sm:max-w-xl', 3: 'sm:max-w-3xl' };
 
 type Tramo = 'sano' | 'roto';
 const LINEA: Record<Tramo, string> = { sano: 'border-gray-300', roto: 'border-dashed border-red-500' };
@@ -159,23 +167,29 @@ export function Mapa({
   const varios = d.mapa.pagadores.length > 1;
   const pagador = (id: string) => d.pagadores.find((p) => p.id === id);
   const vacio = d.mapa.color === 'gris';
-  const fila = (xs: { x: PapelMapa; pagadorId: string | null }[], sigue?: Tramo) =>
+  const fila = (xs: { x: EstacionMapa; pagadorId: string | null }[], sigue?: Tramo) =>
     xs.map(({ x, pagadorId }, i) => (
       <Estacion
         key={`${pagadorId}-${x.papel}`}
         x={x}
         llega={i ? tramo(xs[i - 1]!.x, x) : null}
         sale={xs[i + 1] ? tramo(x, xs[i + 1]!.x) : (sigue ?? null)}
-        esperan={d.facturas.filter((f) => f.pagador_id === pagadorId && f.estado === ESPERA[x.papel]).length}
+        esperan={d.facturas.filter((f) => f.pagador_id === pagadorId && x.papeles.some((p) => f.estado === ESPERA[p])).length}
         ocupado={ocupado}
-        abrir={() => abrir({ v: 'papel', x, pagadorId })}
+        abrir={() => abrir({ v: 'papel', x, papeles: x.papeles, pagadorId })}
         tomar={(c) =>
-          conError(guardar('PUT', `${base}/papeles`, { papel: x.papel, pagador_id: pagadorId, contacto_id: c.id, reemplazo_id: null }))
+          conError(guardar('PUT', `${base}/papeles`, { papeles: x.papeles, pagador_id: pagadorId, contacto_id: c.id, reemplazo_id: null }))
         }
       />
     ));
-  const delCliente = d.mapa.cliente.map((x) => ({ x, pagadorId: null as string | null }));
   const primero = d.mapa.pagadores[0];
+  // Con una sola razón social es un único recorrido; con varias, lo del cliente es el tronco y cada una, un ramal.
+  const delCliente = estaciones(d.mapa.cliente).map((x) => ({ x, pagadorId: null as string | null }));
+  const recorrido = estaciones([...d.mapa.cliente, ...(primero?.papeles ?? [])]).map((x) => ({
+    x,
+    pagadorId: x.papeles.some(esPapelDeCobro) ? primero!.pagador_id : null,
+  }));
+  const sinPaso = (['decide', 'aprueba'] as const).filter((p) => !d.mapa.cliente.some((x) => x.papel === p));
   const ramales = d.mapa.pagadores.map((g) => tramo(...g.papeles));
   // Hasta tres razones sociales caben en fila; con más, el árbol va en vertical también en escritorio.
   const enFila = ramales.length <= 3;
@@ -199,12 +213,13 @@ export function Mapa({
         {vacio && primero && (
           <div className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-md border border-gray-200 bg-gray-50 px-4 py-3">
             <p className="text-sm text-gray-700 max-w-[60ch]">
-              Todavía no se sabe quién recibe ni quién paga las facturas de este cliente. Empieza por quien las recibe.
+              Todavía no se sabe quién recibe ni quién paga las facturas de este cliente. Empieza por quien las recibe: si la misma persona
+              también paga o aprueba, lo marcas ahí mismo.
             </p>
             <button
               type="button"
               className="btn-primary"
-              onClick={() => abrir({ v: 'papel', x: primero.papeles[0]!, pagadorId: primero.pagador_id })}
+              onClick={() => abrir({ v: 'papel', x: primero.papeles[0]!, papeles: ['recibe'], pagadorId: primero.pagador_id })}
             >
               Poner quién recibe la factura
             </button>
@@ -212,11 +227,15 @@ export function Mapa({
         )}
         {varios ? (
           <>
-            {/* Tres columnas con la última vacía: «Aprueba» queda al centro y de ahí salen los ramales. */}
-            <ol className={`grid ${enFila ? 'sm:grid-cols-2 lg:grid-cols-3 lg:max-w-3xl lg:mx-auto' : 'sm:grid-cols-2 sm:max-w-md'}`}>
-              {fila(delCliente, tramo(delCliente.at(-1)?.x))}
-            </ol>
-            {enFila && (
+            {/* Con dos personas, tres columnas y la última vacía: la segunda queda al centro y de ahí salen los ramales. */}
+            {delCliente.length > 0 && (
+              <ol
+                className={`grid ${delCliente.length === 1 ? (enFila ? 'max-w-xs lg:mx-auto' : 'max-w-xs sm:justify-items-start') : enFila ? 'sm:grid-cols-2 lg:grid-cols-3 lg:max-w-3xl lg:mx-auto' : 'sm:grid-cols-2 sm:max-w-md'}`}
+              >
+                {fila(delCliente, tramo(delCliente.at(-1)?.x))}
+              </ol>
+            )}
+            {enFila && delCliente.length > 0 && (
               <div aria-hidden className={`hidden lg:block mx-auto mt-3 h-6 w-0 border-l-[3px] ${LINEA[tramo(delCliente.at(-1)?.x)]}`} />
             )}
             <div className={enFila ? 'lg:grid lg:auto-cols-fr lg:grid-flow-col sm:max-lg:mt-6' : 'sm:mt-6'}>
@@ -228,15 +247,15 @@ export function Mapa({
                   <section
                     key={g.pagador_id}
                     aria-label={p.nombre}
-                    className={`relative pl-12 pb-6 last:pb-0 ${enFila ? 'lg:pl-4 lg:pr-4 lg:pt-7 lg:pb-0' : ''}`}
+                    className={`relative ${delCliente.length ? 'pl-12' : ''} pb-6 last:pb-0 ${enFila ? 'lg:pl-4 lg:pr-4 lg:pt-7 lg:pb-0' : ''}`}
                   >
                     {/* En columna: tronco a la izquierda y una rama hacia cada razón social. */}
-                    <span aria-hidden className={enFila ? 'lg:hidden' : ''}>
+                    <span aria-hidden className={`${enFila ? 'lg:hidden' : ''} ${delCliente.length ? '' : 'hidden'}`}>
                       <span className={`absolute left-7 -translate-x-1/2 top-0 h-3 border-l-[3px] border-gray-300`} />
                       {!ultimo && <span className="absolute left-7 -translate-x-1/2 top-3 bottom-0 border-l-[3px] border-gray-300" />}
                       <span className={`absolute left-7 top-3 w-4 border-t-[3px] ${linea}`} />
                     </span>
-                    {enFila && (
+                    {enFila && delCliente.length > 0 && (
                       <span aria-hidden className="hidden lg:block">
                         <span
                           className="absolute top-0 border-t-[3px] border-gray-300"
@@ -249,8 +268,8 @@ export function Mapa({
                       <h3 className="font-semibold text-base">{p.nombre}</h3>
                       <p className="text-gray-700">{reglas(p)}</p>
                     </div>
-                    <ol className={`grid sm:grid-cols-2 ${enFila ? 'max-lg:max-w-md' : 'max-w-md'}`}>
-                      {fila(g.papeles.map((x) => ({ x, pagadorId: g.pagador_id })))}
+                    <ol className={`grid sm:grid-flow-col sm:auto-cols-fr ${enFila ? 'max-lg:max-w-md' : 'max-w-md'}`}>
+                      {fila(estaciones(g.papeles).map((x) => ({ x, pagadorId: g.pagador_id })))}
                     </ol>
                   </section>
                 );
@@ -259,9 +278,7 @@ export function Mapa({
           </>
         ) : (
           <>
-            <ol className="grid sm:grid-cols-4">
-              {fila([...delCliente, ...(primero?.papeles ?? []).map((x) => ({ x, pagadorId: primero!.pagador_id }))])}
-            </ol>
+            <ol className={`grid sm:grid-flow-col sm:auto-cols-fr sm:mx-auto ${ANCHO[recorrido.length] ?? ''}`}>{fila(recorrido)}</ol>
             {d.pagadores
               .filter((p) => p.activo)
               .map((p) => (
@@ -270,6 +287,18 @@ export function Mapa({
                 </p>
               ))}
           </>
+        )}
+        {sinPaso.length > 0 && !vacio && (
+          <p className="mt-3 text-sm text-gray-600 sm:text-center">
+            ¿Alguien más {sinPaso.map((p) => PAPEL_LABEL[p].toLowerCase()).join(' o ')} en este cliente?{' '}
+            <button
+              type="button"
+              className="link-action toque text-sm"
+              onClick={() => abrir({ v: 'papel', x: vacia(sinPaso[0]!), papeles: [...sinPaso], pagadorId: null })}
+            >
+              Agregar persona al recorrido
+            </button>
+          </p>
         )}
         {d.mapa.motivos.includes(UNA_SOLA_PERSONA) && (
           <p className="mt-5 flex items-center gap-2 text-sm font-medium text-amber-800 sm:justify-center">
@@ -449,7 +478,7 @@ function Impacto({ d, c }: { d: CuentaDetalle; c: Contacto }) {
     <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-900 space-y-1">
       <p className="font-semibold">Queda sin responsable:</p>
       <ul className="list-disc pl-5">
-        {[...new Set(suyos.map((p) => PREGUNTA[p.papel]))].map((x) => (
+        {[...new Set(suyos.map((p) => PAPEL_LABEL[p.papel]))].map((x) => (
           <li key={x}>{x}</li>
         ))}
         {abiertas.map((f) => (
@@ -480,20 +509,29 @@ export function PapelForm({
   const vigentes = d.contactos.filter((c) => !seFue(c, hoy));
   const vivo = (c: Contacto | null) => (c && !seFue(c, hoy) ? c.id : '');
   // Si quien estaba se fue, se propone a su reemplazo y no se deja el papel vacío.
-  const relevar = !!a.x.persona && seFue(a.x.persona, hoy) && esPapelDeCobro(a.x.papel);
-  const [quien, setQuien] = useState(vivo(a.x.persona) || (relevar && vivo(a.x.reemplazo)) || (vigentes.length ? '' : NUEVA));
+  const relevar = !!a.x.persona && seFue(a.x.persona, hoy) && a.papeles.some(esPapelDeCobro);
+  const [marcados, setMarcados] = useState<Papel[]>(a.papeles);
+  const [quienEs, setQuien] = useState(vivo(a.x.persona) || (relevar && vivo(a.x.reemplazo)) || (vigentes.length ? '' : NUEVA));
   // Si la persona se creó y falló asignarla, al reintentar no se crea otra vez.
   const [creada, setCreada] = useState<string | null>(null);
   const actual = a.x.persona;
+  // Con varias razones sociales, lo del cliente y lo de cada una se llenan por separado.
+  const varias = d.mapa.pagadores.length > 1;
+  const pagadorId = a.pagadorId ?? (varias ? null : (d.mapa.pagadores[0]?.pagador_id ?? null));
+  const posibles = varias ? PAPELES.filter((p) => esPapelDeCobro(p) === !!a.pagadorId) : PAPELES;
+  const ocupa = (p: Papel) => {
+    const o = d.papeles.find((y) => y.papel === p && (!esPapelDeCobro(p) || y.pagador_id === pagadorId))?.contacto_id;
+    return o && o !== actual?.id && o !== quienEs ? d.contactos.find((c) => c.id === o)?.nombre : null;
+  };
   const razon = d.mapa.pagadores.length > 1 ? d.pagadores.find((p) => p.id === a.pagadorId)?.nombre : null;
   return (
     <Ventana
-      titulo={[QUIEN[a.x.papel], razon, actual?.nombre].filter(Boolean).join(' · ')}
+      titulo={[quien(a.papeles), razon, actual?.nombre].filter(Boolean).join(' · ')}
       accion="Guardar"
       alCerrar={alCerrar}
       alGuardar={async (f) => {
-        let contacto_id: string | null = quien || null;
-        if (quien === NUEVA) {
+        let contacto_id: string | null = quienEs || null;
+        if (quienEs === NUEVA) {
           contacto_id = creada;
           if (!contacto_id) {
             const antes = new Set(d.contactos.map((c) => c.id));
@@ -502,9 +540,15 @@ export function PapelForm({
             setCreada(contacto_id);
           }
         }
+        // Sin persona, queda vacío lo que se abrió. Si es la misma de antes, lo que se desmarca queda sin nadie; si es otra,
+        // lo que no se marca lo sigue haciendo quien estaba.
+        const papeles = contacto_id ? marcados : a.papeles;
+        const soltar = contacto_id && contacto_id === actual?.id ? a.papeles.filter((p) => !marcados.includes(p)) : [];
+        if (papeles.length + soltar.length === 0) return;
         await guardar('PUT', `/${d.cliente_id}/papeles`, {
-          papel: a.x.papel,
-          pagador_id: a.pagadorId,
+          papeles,
+          soltar,
+          pagador_id: pagadorId,
           contacto_id,
           reemplazo_id: contacto_id ? txt(f, 'reemplazo') || null : null,
         });
@@ -528,7 +572,7 @@ export function PapelForm({
       )}
       <Campo etiqueta={actual ? 'Quién lo hace' : 'Persona'}>
         {(id) => (
-          <select id={id} className="input" required={relevar} value={quien} onChange={(e) => setQuien(e.target.value)}>
+          <select id={id} className="input" required={relevar} value={quienEs} onChange={(e) => setQuien(e.target.value)}>
             <option value="">{relevar ? 'Elige quién toma su lugar' : 'Nadie todavía'}</option>
             {vigentes.map((c) => (
               <option key={c.id} value={c.id}>
@@ -540,14 +584,38 @@ export function PapelForm({
           </select>
         )}
       </Campo>
-      {quien === NUEVA && !creada && <CamposPersona c={null} />}
-      {quien && vigentes.some((c) => c.id !== quien) && (
+      {quienEs === NUEVA && !creada && <CamposPersona c={null} />}
+      {quienEs && (
+        <fieldset>
+          <legend className="text-sm font-medium text-gray-800 mb-1">¿Qué hace? Marca todo lo que le toca</legend>
+          <div className="grid grid-cols-2 gap-1.5">
+            {posibles.map((p) => (
+              <label
+                key={p}
+                className="flex items-start gap-2.5 rounded-md border border-gray-200 px-3 py-2 text-sm cursor-pointer has-[:checked]:border-brand has-[:checked]:bg-brand/5 [@media(pointer:coarse)]:min-h-11"
+              >
+                <input
+                  type="checkbox"
+                  checked={marcados.includes(p)}
+                  onChange={(e) => setMarcados(posibles.filter((y) => (y === p ? e.target.checked : marcados.includes(y))))}
+                  className="mt-0.5 accent-brand"
+                />
+                <span className="min-w-0">
+                  {PAPEL_LABEL[p]}
+                  {ocupa(p) && <span className="block text-xs text-gray-600 break-words">Hoy: {ocupa(p)}</span>}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {quienEs && vigentes.some((c) => c.id !== quienEs) && (
         <Campo etiqueta="Reemplazo" ayuda="A quién acudir si esta persona falta o se va.">
           {(id, ay) => (
             <select id={id} aria-describedby={ay} name="reemplazo" className="input" defaultValue={vivo(a.x.reemplazo)}>
               <option value="">Sin reemplazo</option>
               {vigentes
-                .filter((c) => c.id !== quien)
+                .filter((c) => c.id !== quienEs)
                 .map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.nombre}

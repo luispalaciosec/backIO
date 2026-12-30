@@ -1,10 +1,11 @@
 import Link from 'next/link';
-import type { CuentaResumen } from '@backio/shared';
+import { mismaEmpresa, nombresCortos, type CuentaResumen } from '@backio/shared';
 import { ApiError } from '@/lib/api';
 import { apiServer } from '@/lib/api.server';
 import { meServer, puedeEscribir } from '@/lib/me.server';
 import { fecha } from '@/lib/format';
 import { Alert } from '@/components/ui/Alert';
+import { Parecidas } from '@/components/cuentas/UnirEmpresa';
 import { Llamar, Luz, TEXTO_SEMAFORO, TONO } from '@/components/cuentas/comun';
 
 export const dynamic = 'force-dynamic';
@@ -55,6 +56,8 @@ export default async function CuentasPage({ searchParams }: { searchParams: Prom
         )}
       </header>
 
+      <Parecidas grupos={mismaEmpresa(filas.map((c) => ({ id: c.cliente_id, nombre: c.cliente })))} />
+
       <div className="card overflow-hidden">
         <table className="tabla-apilable w-full text-sm">
           <thead>
@@ -94,6 +97,15 @@ function Fila({ c }: { c: CuentaResumen }) {
           <Link href={href} className="font-semibold underline decoration-gray-300 underline-offset-2 hover:decoration-current">
             {c.cliente}
           </Link>
+          {c.clientes.length > 0 && (
+            <div className="text-gray-700 font-normal">
+              {c.clientes.length === 1 ? '1 proyecto' : `${c.clientes.length} proyectos`}:{' '}
+              {nombresCortos(c.clientes.map((x) => x.nombre))
+                .slice(0, 4)
+                .join(', ')}
+              {c.clientes.length > 4 ? ` y ${c.clientes.length - 4} más` : ''}
+            </div>
+          )}
           <div className="text-gray-600 font-normal">{c.ejecutivas.map((e) => e.nombre).join(', ') || 'Sin ejecutiva'}</div>
         </div>
       </td>
