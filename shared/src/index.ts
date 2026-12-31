@@ -7,3 +7,4 @@ export * from './etiquetas';
 export * from './salud';
 export * from './busqueda';
 export * from './cuentas';
+export * from './novedades';
