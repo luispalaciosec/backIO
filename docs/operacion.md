@@ -36,6 +36,7 @@ minuto. Cada corrida queda en `cron_runs`. Las de hora fija se recuperan si un d
 | Diario 03:30 | Limpia contadores viejos de límites y registros de más de 60 días |
 | Diario 08:05 | Genera los fees recurrentes cuyo día llegó |
 | L-V 08:15 | Abre las facturas del mes y avisa los [cobros en riesgo](./25-cuentas-al-dia.md#alertas) |
+| Último día hábil de la semana, 08:00 y 15:00 | Prepara los borradores de [novedades para el cliente](./26-novedades-cliente.md) y avisa a su ejecutiva; a las 15:00 recuerda lo que falta por enviar. No envía nada al cliente |
 | Diario 00:10 | Foto del día que acaba de terminar, de cada mesa (evolutivo). Solo días hábiles |
 | Cada 5 min | Publica las [aperturas programadas](./05-rituales.md#apertura-programada) que ya llegaron a su hora |
 | Domingo 17:55 | Foto de la semana de cada mesa (evolutivo) |
@@ -238,6 +239,17 @@ variable. Queda en el log como `[auth] la API de datos rechaza sesiones por relo
   `https://<backend>/api/webhooks/resend` con los eventos `email.bounced`, `email.failed` y `email.suppressed`, y su
   secreto cargado en Railway como `RESEND_WEBHOOK_SECRET`. Sin el secreto, BackIO rechaza esos avisos; lo demás funciona.
 - **El cliente dice que el enlace no sirve:** caduca a los 60 días. Vuelve a pedir la confirmación, o regístrala a mano.
+
+### Novedades para el cliente
+
+- **El bloque no aparece en la ficha:** falta aplicar la migración 62. La tarea `novedades` lo dice en `cron_runs`.
+- **No se preparó el borrador:** las novedades del cliente tienen que estar activas y tocarle esa semana. Se puede pedir a mano
+  con «Preparar las de esta semana».
+- **El borrador llegó sin frases:** la IA falló o está apagada (siguiente punto). «Escribirlo de nuevo» lo intenta otra vez.
+- **Una persona dice que su enlace no abre:** caduca a los 90 días y deja de servir si se apagan las novedades. «Copiar su enlace»
+  crea uno nuevo.
+- **Un correo «no salió»:** en «Semanas anteriores», «Volver a enviar» lo manda solo a esa persona.
+- **Los rebotes no se marcan:** es el mismo webhook de Resend de [Cobros en riesgo](#cobros-en-riesgo).
 
 ### La IA da error
 

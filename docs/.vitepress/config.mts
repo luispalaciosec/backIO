@@ -40,6 +40,7 @@ export default withMermaid(
             { text: 'Reuniones y visitas', link: '/23-reuniones' },
             { text: 'Avisos push', link: '/24-avisos-push' },
             { text: 'Cuentas al día', link: '/25-cuentas-al-dia' },
+            { text: 'Novedades para el cliente', link: '/26-novedades-cliente' },
             { text: 'Builder de proyectos', link: '/03-builder' },
             { text: 'Portal del cliente', link: '/06-portal-cliente' },
             { text: 'Capa de IA', link: '/15-ia' },

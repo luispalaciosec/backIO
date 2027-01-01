@@ -241,6 +241,13 @@ proyectos cerrados.
 
 ---
 
+### Novedades: la segunda salida (31/12/2026)
+
+El correo semanal y la página de la empresa ([26](./26-novedades-cliente.md)) no usan `sanitizeForClient`, porque no muestran
+requerimientos: muestran frases que una persona aprobó. Su salida única es `contenidoNovedad()` y `paginaCliente()`, en
+`shared/src/visibility/novedades.ts`, con las mismas garantías: cada campo escrito a mano y `assertClientSafe` al final.
+`visible_cliente` no interviene ni cambia.
+
 ## Checklist de revisión (obligatorio antes de exponer cualquier portal)
 
 - [ ] Ningún campo de texto de Basecamp existe en el esquema de BackIO, salvo el título del to-do (excepción D1)

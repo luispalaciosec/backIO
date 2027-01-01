@@ -9,6 +9,8 @@ import { ApiError } from '@/lib/api';
 export function Ventana({
   titulo,
   accion,
+  enCurso = 'Guardando…',
+  bloqueada = false,
   peligro = false,
   alGuardar,
   alCerrar,
@@ -17,6 +19,10 @@ export function Ventana({
   titulo: string;
   /** Texto del botón que guarda. */
   accion: string;
+  /** Lo que dice ese botón mientras guarda. */
+  enCurso?: string;
+  /** No se puede guardar todavía; el motivo va en el contenido. */
+  bloqueada?: boolean;
   peligro?: boolean;
   alGuardar: (datos: FormData) => Promise<void>;
   alCerrar: () => void;
@@ -68,8 +74,8 @@ export function Ventana({
           <button type="button" className="btn-ghost" disabled={ocupado} onClick={() => ref.current?.close()}>
             Cancelar
           </button>
-          <button type="submit" className={peligro ? 'btn-danger' : 'btn-primary'} disabled={ocupado}>
-            {ocupado ? 'Guardando…' : accion}
+          <button type="submit" className={peligro ? 'btn-danger' : 'btn-primary'} disabled={ocupado || bloqueada}>
+            {ocupado ? enCurso : accion}
           </button>
         </div>
       </form>

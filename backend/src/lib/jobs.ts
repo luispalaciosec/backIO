@@ -7,6 +7,7 @@
  * y su ventana (día, semana, mes o tramo de intervalo) no figura en cron_runs; la fila única hace de candado.
  */
 import { revisarCuentas } from './cuentas/avisos';
+import { prepararSemana, recordarSemana } from './novedades/service';
 import { ZONA, hoyLocal, mesLegible, sumarDias } from '@backio/shared';
 import type { DbCtx } from './db/client';
 import { serviceClient } from './db';
@@ -325,6 +326,19 @@ export const JOBS: Job[] = [
     descripcion: 'Facturas del mes por abrir y aviso de cobros en riesgo, L-V 08:15',
     ventana: aLas(8, 15, { cuando: esLaborable }),
     ejecutar: () => porTenant((ctx) => revisarCuentas(ctx)),
+  },
+  {
+    // Novedades para el cliente (docs/26): un borrador por empresa activa. Nada sale sin que una persona lo apruebe.
+    nombre: 'novedades',
+    descripcion: 'Borrador de novedades para el cliente, el último día hábil de la semana 08:00',
+    ventana: aLas(8, 0, { cuando: esLaborable }),
+    ejecutar: (m) => porTenant((ctx) => prepararSemana(ctx, m.clave)),
+  },
+  {
+    nombre: 'novedades_recordatorio',
+    descripcion: 'Recuerda por la campana las novedades sin enviar, el último día hábil de la semana 15:00',
+    ventana: aLas(15, 0, { cuando: esLaborable }),
+    ejecutar: (m) => porTenant((ctx) => recordarSemana(ctx, m.clave)),
   },
   {
     // «Mi día» (docs/22): un correo por persona con lo suyo de hoy; quien lo desactivó lo recibe solo en la campana.

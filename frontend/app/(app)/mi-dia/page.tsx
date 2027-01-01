@@ -2,6 +2,7 @@ import type { Cliente } from '@backio/shared';
 import { apiServer } from '@/lib/api.server';
 import { meServer } from '@/lib/me.server';
 import { CobrosEnRiesgo } from '@/components/cuentas/CobrosEnRiesgo';
+import { NovedadesPorEnviar } from '@/components/novedades/NovedadesPorEnviar';
 import { PreguntasEntrega } from './PreguntasEntrega';
 import { MiDiaVista } from './MiDiaVista';
 
@@ -18,6 +19,7 @@ export default async function MiDiaPage() {
         <p className="text-sm text-gray-500">Lo tuyo para hoy, empezando por lo que necesita una respuesta.</p>
       </header>
       <CobrosEnRiesgo soloMias />
+      <NovedadesPorEnviar soloMias />
       <PreguntasEntrega clientes={nombres} />
       <MiDiaVista clientes={nombres} />
     </div>

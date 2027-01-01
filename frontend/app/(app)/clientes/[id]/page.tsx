@@ -13,6 +13,7 @@ import { AvanceBar } from '@/components/ui/AvanceBar';
 import { EstadoChip } from '@/components/ui/EstadoChip';
 import { CuentaPanel } from '@/components/cuentas/CuentaPanel';
 import { Luz, TEXTO_SEMAFORO } from '@/components/cuentas/comun';
+import { Novedades } from '@/components/novedades/Novedades';
 import { Sugerencias } from './Sugerencias';
 import { InformeParaCliente } from './InformeParaCliente';
 import { RentabilidadCliente } from './Rentabilidad';
@@ -202,6 +203,7 @@ export default async function FichaClientePage({ params: pP }: { params: Promise
         </header>
         <DeLaEmpresa cuenta={cuenta} aqui={f.cliente.id} />
         <CuentaPanel inicial={cuenta} rol={me.rol} />
+        <Novedades clienteId={cuenta.cliente_id} />
       </div>
     );
 
@@ -265,6 +267,7 @@ export default async function FichaClientePage({ params: pP }: { params: Promise
 
       {cuenta && cuenta.clientes.length > 0 && <DeLaEmpresa cuenta={cuenta} aqui={f.cliente.id} />}
       {cuenta && <CuentaPanel inicial={cuenta} rol={me.rol} />}
+      {cuenta && <Novedades clienteId={cuenta.cliente_id} />}
 
       {f.tareas.esperando_cliente.length > 0 && (
         <section className="rounded-md border border-amber-300 bg-amber-50 text-amber-900 px-4 py-3 text-sm space-y-2">

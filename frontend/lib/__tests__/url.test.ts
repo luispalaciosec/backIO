@@ -37,6 +37,8 @@ describe('limpiarUrl (lo que se manda a Sentry)', () => {
   it('quita el enlace personal del correo de facturas', () => {
     expect(limpiarUrl('https://backio.vercel.app/factura/secreto?no=1')).toBe('https://backio.vercel.app/factura/[redactado]');
     expect(limpiarUrl('https://api.test/api/confirmar/secreto')).toBe('https://api.test/api/confirmar/[redactado]');
+    expect(limpiarUrl('https://backio.vercel.app/n/secreto?baja=1')).toBe('https://backio.vercel.app/n/[redactado]');
+    expect(limpiarUrl('https://api.test/api/novedades/secreto/visto')).toBe('https://api.test/api/novedades/[redactado]/visto');
     expect(limpiarUrl('https://backio.vercel.app/cuentas')).toBe('https://backio.vercel.app/cuentas');
   });
   it('quita el token del portal y toda query', () => {

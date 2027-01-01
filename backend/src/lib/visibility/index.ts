@@ -4,4 +4,4 @@
  * preview del Builder (frontend) y el portal (backend) usen LA MISMA función.
  * Este módulo solo la re-exporta y añade el guard del endpoint público.
  */
-export { sanitizeForClient, assertClientSafe } from '@backio/shared';
+export { sanitizeForClient, assertClientSafe, contenidoNovedad, paginaCliente } from '@backio/shared';

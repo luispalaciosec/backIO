@@ -957,6 +957,8 @@ export type Database = {
           updated_by: string | null;
           created_at: string;
           updated_at: string;
+          recibe_novedades: boolean;
+          novedades_baja_at: string | null;
         };
         Insert: {
           id?: string;
@@ -971,6 +973,8 @@ export type Database = {
           updated_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          recibe_novedades?: boolean;
+          novedades_baja_at?: string | null;
         };
         Update: {
           id?: string;
@@ -985,6 +989,8 @@ export type Database = {
           updated_by?: string | null;
           created_at?: string;
           updated_at?: string;
+          recibe_novedades?: boolean;
+          novedades_baja_at?: string | null;
         };
         Relationships: [
           {
@@ -2533,6 +2539,331 @@ export type Database = {
             columns: ['usuario_id'];
             isOneToOne: false;
             referencedRelation: 'usuarios';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      novedades: {
+        Row: {
+          id: string;
+          tenant_id: string;
+          cliente_id: string;
+          periodo: string;
+          estado: string;
+          asunto: string;
+          nota: string;
+          redactada: boolean;
+          motivo_omision: string | null;
+          contenido: Json | null;
+          destinatarios: string[];
+          cerrada_por: string | null;
+          cerrada_at: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          tenant_id: string;
+          cliente_id: string;
+          periodo: string;
+          estado?: string;
+          asunto?: string;
+          nota?: string;
+          redactada?: boolean;
+          motivo_omision?: string | null;
+          contenido?: Json | null;
+          destinatarios?: string[];
+          cerrada_por?: string | null;
+          cerrada_at?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          tenant_id?: string;
+          cliente_id?: string;
+          periodo?: string;
+          estado?: string;
+          asunto?: string;
+          nota?: string;
+          redactada?: boolean;
+          motivo_omision?: string | null;
+          contenido?: Json | null;
+          destinatarios?: string[];
+          cerrada_por?: string | null;
+          cerrada_at?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'novedades_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'tenants';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'novedades_cliente_id_fkey';
+            columns: ['cliente_id'];
+            isOneToOne: false;
+            referencedRelation: 'clientes';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'novedades_cerrada_por_fkey';
+            columns: ['cerrada_por'];
+            isOneToOne: false;
+            referencedRelation: 'usuarios';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'novedades_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'usuarios';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      novedades_cuenta: {
+        Row: {
+          cliente_id: string;
+          tenant_id: string;
+          activa: boolean;
+          frecuencia: string;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          cliente_id: string;
+          tenant_id: string;
+          activa?: boolean;
+          frecuencia?: string;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          cliente_id?: string;
+          tenant_id?: string;
+          activa?: boolean;
+          frecuencia?: string;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'novedades_cuenta_cliente_id_fkey';
+            columns: ['cliente_id'];
+            isOneToOne: false;
+            referencedRelation: 'clientes';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'novedades_cuenta_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'tenants';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'novedades_cuenta_updated_by_fkey';
+            columns: ['updated_by'];
+            isOneToOne: false;
+            referencedRelation: 'usuarios';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      novedades_enlaces: {
+        Row: {
+          id: string;
+          tenant_id: string;
+          cliente_id: string;
+          contacto_id: string;
+          token_hash: string;
+          expira_at: string;
+          visto_at: string | null;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          tenant_id: string;
+          cliente_id: string;
+          contacto_id: string;
+          token_hash: string;
+          expira_at: string;
+          visto_at?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          tenant_id?: string;
+          cliente_id?: string;
+          contacto_id?: string;
+          token_hash?: string;
+          expira_at?: string;
+          visto_at?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'novedades_enlaces_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'tenants';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'novedades_enlaces_cliente_id_fkey';
+            columns: ['cliente_id'];
+            isOneToOne: false;
+            referencedRelation: 'clientes';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'novedades_enlaces_contacto_id_fkey';
+            columns: ['contacto_id'];
+            isOneToOne: false;
+            referencedRelation: 'cuenta_contactos';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'novedades_enlaces_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'usuarios';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      novedades_envios: {
+        Row: {
+          id: string;
+          tenant_id: string;
+          novedad_id: string;
+          contacto_id: string;
+          estado: string;
+          correo_id: string | null;
+          tomado_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          tenant_id: string;
+          novedad_id: string;
+          contacto_id: string;
+          estado?: string;
+          correo_id?: string | null;
+          tomado_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          tenant_id?: string;
+          novedad_id?: string;
+          contacto_id?: string;
+          estado?: string;
+          correo_id?: string | null;
+          tomado_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'novedades_envios_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'tenants';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'novedades_envios_novedad_id_fkey';
+            columns: ['novedad_id'];
+            isOneToOne: false;
+            referencedRelation: 'novedades';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'novedades_envios_contacto_id_fkey';
+            columns: ['contacto_id'];
+            isOneToOne: false;
+            referencedRelation: 'cuenta_contactos';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      novedades_lineas: {
+        Row: {
+          id: string;
+          tenant_id: string;
+          novedad_id: string;
+          proyecto_id: string;
+          seccion: string;
+          requerimiento_ids: string[];
+          frase: string;
+          fecha: string | null;
+          incluida: boolean;
+          revisar: string | null;
+          orden: number;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          tenant_id: string;
+          novedad_id: string;
+          proyecto_id: string;
+          seccion: string;
+          requerimiento_ids?: string[];
+          frase?: string;
+          fecha?: string | null;
+          incluida?: boolean;
+          revisar?: string | null;
+          orden?: number;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          tenant_id?: string;
+          novedad_id?: string;
+          proyecto_id?: string;
+          seccion?: string;
+          requerimiento_ids?: string[];
+          frase?: string;
+          fecha?: string | null;
+          incluida?: boolean;
+          revisar?: string | null;
+          orden?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'novedades_lineas_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'tenants';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'novedades_lineas_novedad_id_fkey';
+            columns: ['novedad_id'];
+            isOneToOne: false;
+            referencedRelation: 'novedades';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'novedades_lineas_proyecto_id_fkey';
+            columns: ['proyecto_id'];
+            isOneToOne: false;
+            referencedRelation: 'proyectos';
             referencedColumns: ['id'];
           },
         ];

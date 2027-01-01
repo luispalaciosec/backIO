@@ -8,6 +8,9 @@ Reemplazar la vista que hoy el cliente tiene en Monday.com, con dos mejoras:
 1. El cliente **no paga asiento** (aquí está el ahorro real frente a las licencias de Monday)
 2. Es imposible que vea contenido interno (ver [02 · Visibilidad](./02-visibilidad.md))
 
+Desde el 31/12/2026 el cliente tiene además su [página de novedades](./26-novedades-cliente.md), una por empresa, con lo que su
+ejecutiva aprobó. El portal es por proyecto y sigue igual.
+
 ## Referencia visual
 
 El cliente viene de Monday. La UI debe resultarle familiar: tablas limpias, chips de estado

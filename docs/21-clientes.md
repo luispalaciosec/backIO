@@ -125,6 +125,8 @@ Desde el 30/10/2026, la ejecutiva genera en la ficha un borrador de correo con e
 mensual (el mes que elija), lo edita y **lo envía desde su correo**. BackIO no le escribe al cliente y el informe no se
 publica en el portal, que sigue igual ([Portal del cliente](./06-portal-cliente.md)).
 
+Para que el cliente reciba algo cada semana sin copiar y pegar están las [Novedades](./26-novedades-cliente.md), desde el 31/12/2026.
+
 **Qué recibe la IA.** Por cada proyecto con algo que contar:
 - el nombre del proyecto, que es el de la lista de Basecamp y el cliente ya ve en el portal;
 - cuántas tareas se entregaron en el periodo (con la fecha real de entrega, ver [Mi día](./22-avisos.md)), cuántas

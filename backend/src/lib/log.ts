@@ -11,6 +11,7 @@ const SECRETOS_EN_RUTA: [RegExp, string][] = [
   [/^(\/api\/webhooks\/basecamp\/)[^/]+/, '$1[redactado]'],
   [/^(\/api\/portal\/)[^/]+/, '$1[redactado]'],
   [/^(\/api\/confirmar\/)[^/]+/, '$1[redactado]'],
+  [/^(\/api\/novedades\/)[^/]+/, '$1[redactado]'],
 ];
 
 export function redactarRuta(path: string): string {

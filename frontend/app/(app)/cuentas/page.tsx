@@ -6,6 +6,7 @@ import { meServer, puedeEscribir } from '@/lib/me.server';
 import { fecha } from '@/lib/format';
 import { Alert } from '@/components/ui/Alert';
 import { Parecidas } from '@/components/cuentas/UnirEmpresa';
+import { NovedadesPorEnviar } from '@/components/novedades/NovedadesPorEnviar';
 import { Llamar, Luz, TEXTO_SEMAFORO, TONO } from '@/components/cuentas/comun';
 
 export const dynamic = 'force-dynamic';
@@ -57,6 +58,8 @@ export default async function CuentasPage({ searchParams }: { searchParams: Prom
       </header>
 
       <Parecidas grupos={mismaEmpresa(filas.map((c) => ({ id: c.cliente_id, nombre: c.cliente })))} />
+
+      <NovedadesPorEnviar soloMias={mias} />
 
       <div className="card overflow-hidden">
         <table className="tabla-apilable w-full text-sm">

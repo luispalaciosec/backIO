@@ -99,9 +99,10 @@ En estas zonas: generar, detener, pedir revisión. No hacer commit automático.
 16. `docs/19-kpis.md` — KPIs por persona y equipo: cálculos, datos que los alimentan, permisos
 17. `docs/20-salida.md` — cuando alguien se va: reparto de lo abierto, Basecamp, tareas heredadas, historia
 18. `docs/25-cuentas-al-dia.md` — quién recibe y paga cada factura, su recorrido y los cobros en riesgo
-19. `docs/operacion.md` — tareas programadas, qué hacer cuando algo falla, rutinas (migraciones, altas, bajas)
-20. `docs/decisiones.md` — registro de decisiones con su porqué
-21. `docs/esquema.md` y `docs/referencia-api.md` — generados desde el código (`db:types`, `docs:api`); no se editan a mano
+19. `docs/26-novedades-cliente.md` — el correo semanal y la página del cliente: qué entra, quién aprueba, la frontera
+20. `docs/operacion.md` — tareas programadas, qué hacer cuando algo falla, rutinas (migraciones, altas, bajas)
+21. `docs/decisiones.md` — registro de decisiones con su porqué
+22. `docs/esquema.md` y `docs/referencia-api.md` — generados desde el código (`db:types`, `docs:api`); no se editan a mano
 
 La documentación es un sitio VitePress publicado en `backio.vercel.app/docs`, que se compila con el frontend (local:
 `pnpm --filter @backio/docs dev`). Solo se abre con sesión iniciada en BackIO (desde el 03/12/2026), pero igual no escribir en `docs/` secretos, credenciales, vulnerabilidades abiertas, nombres de clientes ni nombres de personas del equipo (se usa el rol: gerencia, operaciones, ejecutiva). Si cambias un comportamiento

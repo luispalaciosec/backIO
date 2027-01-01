@@ -177,3 +177,77 @@ export function tituloDudoso(titulo: string): string | null {
   if (/\burgente\b|\bintern[oa]s?\b|\bno (enviar|publicar|mostrar)\b|\bojo\b|[?¿!¡]/.test(t)) return 'Parece una nota interna';
   return null;
 }
+
+// ---------- Pantalla de trabajo de la ejecutiva ----------
+
+export type EstadoEnvio = 'enviando' | 'enviado' | 'fallo' | 'rebotado';
+export interface LineaVista {
+  id: string;
+  proyecto_id: string;
+  proyecto: string;
+  seccion: SeccionNovedad;
+  requerimiento_ids: string[];
+  frase: string;
+  fecha: string | null;
+  incluida: boolean;
+  revisar: string | null;
+  orden: number;
+  /** Solo para el equipo. */
+  titulos: string[];
+  /** Lo que impide enviarla tal como está. */
+  problemas: string[];
+}
+export interface PersonaNovedades {
+  id: string;
+  nombre: string;
+  cargo: string | null;
+  correo: string | null;
+  recibe: boolean;
+  /** Pidió no recibirlas. */
+  baja: boolean;
+  /** Decide o aprueba, según el mapa de la cuenta. */
+  sugerida: boolean;
+  visto_at: string | null;
+}
+export interface NovedadesVista {
+  cliente_id: string;
+  cliente: string;
+  activa: boolean;
+  frecuencia: FrecuenciaNovedades;
+  puede: boolean;
+  falta_logo: boolean;
+  personas: PersonaNovedades[];
+  borrador: {
+    id: string;
+    periodo: string;
+    asunto: string;
+    nota: string;
+    redactada: boolean;
+    problemas: string[];
+    lineas: LineaVista[];
+  } | null;
+  anteriores: {
+    id: string;
+    periodo: string;
+    asunto: string;
+    estado: 'enviada' | 'omitida';
+    motivo_omision: string | null;
+    cerrada_at: string | null;
+    envios: { contacto_id: string; nombre: string; estado: EstadoEnvio }[];
+  }[];
+}
+export interface NovedadPendiente {
+  cliente_id: string;
+  cliente: string;
+  periodo: string;
+  mia: boolean;
+}
+export interface PreviaNovedades {
+  asunto: string;
+  para: { nombre: string; correo: string }[];
+  responde_a: string;
+  problemas: string[];
+  /** De lo que se está viendo: si algo cambia antes de enviar, el envío se detiene. */
+  huella: string;
+  html: string | null;
+}

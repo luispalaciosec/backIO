@@ -46,6 +46,27 @@ const DEFECTO: Record<string, () => Fila> = {
     pospuesta_nivel: null,
   }),
 };
+let reloj = 0;
+/** Hora distinta en cada cambio, como la de la base. */
+const ahora = () => new Date(Date.now() + reloj++).toISOString();
+Object.assign(DEFECTO, {
+  cuenta_contactos: () => ({ cargo: null, correo: null, telefono: null, salio_el: null, recibe_novedades: false, novedades_baja_at: null }),
+  novedades: () => ({
+    estado: 'borrador',
+    asunto: '',
+    nota: '',
+    redactada: true,
+    motivo_omision: null,
+    contenido: null,
+    cerrada_por: null,
+    cerrada_at: null,
+    destinatarios: [],
+    updated_at: ahora(),
+  }),
+  novedades_lineas: () => ({ frase: '', fecha: null, incluida: false, revisar: null, orden: 0 }),
+  novedades_envios: () => ({ estado: 'enviando', correo_id: null, tomado_at: new Date().toISOString() }),
+  novedades_enlaces: () => ({ visto_at: null }),
+});
 const mismaMensual = (a: Fila, b: Fila) =>
   !!a.periodo &&
   !a.proyecto_id &&
@@ -138,6 +159,8 @@ export function postgrestFalso(tablas: Tablas): typeof fetch {
         const nueva: Fila = { id: randomUUID(), created_at: new Date().toISOString(), ...DEFECTO[tabla]?.(), ...n };
         const repetida =
           (tabla === 'facturas' && filas.some((f) => mismaMensual(nueva, f))) ||
+          (tabla === 'novedades' && filas.some((f) => f.cliente_id === nueva.cliente_id && f.periodo === nueva.periodo)) ||
+          (tabla === 'novedades_envios' && filas.some((f) => f.novedad_id === nueva.novedad_id && f.contacto_id === nueva.contacto_id)) ||
           (tabla === 'cuenta_pagadores' && nueva.principal && filas.some((f) => f.principal && f.cliente_id === nueva.cliente_id));
         if (repetida) return responder({ code: '23505', message: 'duplicate key' }, 409);
         filas.push(nueva);
@@ -146,7 +169,17 @@ export function postgrestFalso(tablas: Tablas): typeof fetch {
       return devolver ? salida(structuredClone(out), 201) : responder(null, 201);
     }
     const xs = elegidas();
-    if (metodo === 'PATCH') xs.forEach((f) => Object.assign(f, cuerpo));
+    if (metodo === 'PATCH' && tabla === 'novedades_lineas')
+      // El disparador de la migración 62: solo en borrador, y mueve la hora de las novedades.
+      for (const f of xs) {
+        const n = tablas.novedades!.find((y) => y.id === f.novedad_id);
+        if (n?.estado !== 'borrador') return responder({ code: '23514', message: 'Estas novedades ya se cerraron' }, 400);
+        n.updated_at = ahora();
+      }
+    // Lo cerrado no cambia (migración 62).
+    if (metodo === 'PATCH' && tabla === 'novedades' && xs.some((f) => f.estado !== 'borrador'))
+      return responder({ code: '23514', message: 'Estas novedades ya se cerraron' }, 400);
+    if (metodo === 'PATCH') xs.forEach((f) => Object.assign(f, cuerpo, tabla === 'novedades' ? { updated_at: ahora() } : {}));
     else if (metodo === 'DELETE') tablas[tabla] = filas.filter((f) => !xs.includes(f));
     return devolver ? salida(structuredClone(xs)) : responder(null, 204);
   };
@@ -183,6 +216,8 @@ export function tablasBase(): Tablas {
     es_prueba: false,
     empresa_id: null,
     ejecutiva_id: null,
+    logo_url: null,
+    config: {},
     deleted_at: null,
     ...x,
   });
@@ -209,5 +244,11 @@ export function tablasBase(): Tablas {
     facturas_montos: [],
     facturas_enlaces: [],
     cuenta_alertas: [],
+    novedades_cuenta: [],
+    novedades: [],
+    novedades_lineas: [],
+    novedades_envios: [],
+    novedades_enlaces: [],
+    portal_pines: [],
   };
 }

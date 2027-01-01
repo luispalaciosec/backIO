@@ -12,6 +12,8 @@ export interface Email {
   remitente?: string;
   /** Vuelven en los avisos de Resend. Solo letras sin tilde, números, guion y guion bajo. */
   etiquetas?: Record<string, string>;
+  /** Página para dejar de recibirlo: el programa de correo muestra su propio botón. */
+  baja?: string;
 }
 
 export function emailHabilitado(): boolean {
@@ -34,6 +36,7 @@ export async function sendEmail(m: Email): Promise<{ id: string }> {
       html: m.html,
       text: m.text,
       reply_to: m.replyTo,
+      headers: m.baja && { 'List-Unsubscribe': `<${m.baja}>` },
       tags: m.etiquetas && Object.entries(m.etiquetas).map(([name, value]) => ({ name, value })),
     }),
   });
