@@ -7,9 +7,11 @@ import { secureHeaders } from 'hono/secure-headers';
 import { env, frontendOrigins } from './config/env';
 import { BaseNoDisponible, DbError } from './lib/db';
 import { CuentasSinMigrar } from './lib/db/cuentas';
+import { NovedadesSinMigrar } from './lib/db/novedades';
 import { v1 } from './routes/v1';
 import { portal } from './routes/portal';
 import { confirmar } from './routes/confirmar';
+import { novedadesPublico } from './routes/novedades_publico';
 import { resendWebhook } from './routes/webhooks/resend';
 import { basecampWebhook } from './routes/webhooks/basecamp';
 import { prometioWebhook } from './routes/webhooks/prometio';
@@ -27,7 +29,7 @@ export function createApp(): Hono {
   // La API solo devuelve JSON y redirecciones: una CSP que no permite cargar nada ni ser embebida (punto 18).
   app.use('*', secureHeaders({ contentSecurityPolicy: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } }));
   if (env().NODE_ENV !== 'test') app.use('*', logPeticiones);
-  // Tamaño máximo del cuerpo (punto 14): 1 MB en general, 2 MB para la importación CSV.
+  // Tamaño máximo del cuerpo (punto 14): 1 MB en general, 2 MB para la importación CSV y los logos.
   const limiteGeneral = bodyLimit({
     maxSize: 1024 * 1024,
     onError: (c) => c.json({ error: 'El cuerpo de la petición es demasiado grande' }, 413),
@@ -36,7 +38,17 @@ export function createApp(): Hono {
     maxSize: 2 * 1024 * 1024,
     onError: (c) => c.json({ error: 'El CSV es demasiado grande (máximo 2 MB)' }, 413),
   });
-  app.use('*', (c, next) => (/\/requerimientos\/bulk(\/preview)?$/.test(c.req.path) ? limiteBulk : limiteGeneral)(c, next));
+  const limiteLogo = bodyLimit({
+    maxSize: 2 * 1024 * 1024,
+    onError: (c) => c.json({ error: 'La imagen es demasiado grande (máximo 1 MB)' }, 413),
+  });
+  app.use('*', (c, next) =>
+    (/\/requerimientos\/bulk(\/preview)?$/.test(c.req.path)
+      ? limiteBulk
+      : /\/novedades\/[^/]+\/logo$/.test(c.req.path)
+        ? limiteLogo
+        : limiteGeneral)(c, next),
+  );
   app.use('/.well-known/*', cors({ origin: '*' }));
   app.use('/oauth/*', cors({ origin: '*', allowHeaders: ['Authorization', 'Content-Type'], allowMethods: ['GET', 'POST', 'OPTIONS'] }));
   app.use(
@@ -63,7 +75,7 @@ export function createApp(): Hono {
     const s = await saludProfunda();
     return c.json(s, s.ok ? 200 : 503);
   });
-  app.get('/robots.txt', (c) => c.text('User-agent: *\nDisallow: /api/portal/\nDisallow: /api/confirmar/\n'));
+  app.get('/robots.txt', (c) => c.text('User-agent: *\nDisallow: /api/portal/\nDisallow: /api/confirmar/\nDisallow: /api/novedades/\n'));
 
   // Webhooks públicos ANTES de /api/v1: el router v1 exige auth en '*' y se tragaba estas rutas.
   app.route('/api/v1/webhooks/prometio', prometioWebhook);
@@ -71,6 +83,7 @@ export function createApp(): Hono {
   app.route('/api/v1', v1);
   app.route('/api/portal', portal);
   app.route('/api/confirmar', confirmar);
+  app.route('/api/novedades', novedadesPublico);
   app.route('/api/webhooks/resend', resendWebhook);
   app.route('/api/webhooks/basecamp', basecampWebhook);
   app.route('/api/cron', cron);
@@ -86,8 +99,9 @@ export function createApp(): Hono {
     if (err instanceof DbError) {
       // Siempre al log (con detalle) para poder diagnosticar en Railway; al cliente solo el mensaje.
       // La ruta va redactada: en el portal y en el webhook de Basecamp lleva el token o el secreto.
-      const conocido = err instanceof BaseNoDisponible || err instanceof CuentasSinMigrar;
-      if (err instanceof CuentasSinMigrar) log.warn(`[${c.req.method} ${redactarRuta(c.req.path)}] ${err.message}`);
+      const sinMigrar = err instanceof CuentasSinMigrar || err instanceof NovedadesSinMigrar;
+      const conocido = err instanceof BaseNoDisponible || sinMigrar;
+      if (sinMigrar) log.warn(`[${c.req.method} ${redactarRuta(c.req.path)}] ${err.message}`);
       else if (err.status >= 500) log.error(`[${c.req.method} ${redactarRuta(c.req.path)}] ${err.message}`, err.detalle ?? '');
       // En producción un 5xx no devuelve el texto de Postgres (nombres de tablas, constraints…).
       const prod = env().NODE_ENV === 'production';

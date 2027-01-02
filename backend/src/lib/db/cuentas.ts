@@ -10,17 +10,19 @@ import { enLotes, paginar } from './paginar';
 /** La migración 61 todavía no está aplicada. */
 export class CuentasSinMigrar extends DbError {
   readonly codigo = 'cuentas_sin_migrar';
-  constructor() {
-    super('Cuentas al día todavía no está activo: falta aplicar la migración 61.', 503);
+  constructor(readonly migracion = 61) {
+    super(`Cuentas al día todavía no está activo: falta aplicar la migración ${migracion}.`, 503);
   }
 }
 type ErrorPg = { message: string; code?: string; details?: string } | null;
 function revisar(error: ErrorPg): void {
   if (error?.code === 'PGRST205' || error?.code === '42P01') throw new CuentasSinMigrar();
+  // Una columna que no existe: las de novedades en cuenta_contactos.
+  if (error?.code === '42703') throw new CuentasSinMigrar(62);
   throwIf(error);
 }
 
-const CONTACTO = 'id, cliente_id, nombre, cargo, correo, telefono, salio_el';
+const CONTACTO = 'id, cliente_id, nombre, cargo, correo, telefono, salio_el, recibe_novedades, novedades_baja_at';
 const PAGADOR =
   'id, cliente_id, nombre, ruc, dia_tope, plazo_dias, plazo_desde, entrega_retencion, factura_mensual, mensual_desde, activo, created_at';
 const FACTURA =

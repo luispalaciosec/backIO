@@ -49,6 +49,10 @@ export interface Contacto {
   correo: string | null;
   telefono: string | null;
   salio_el: string | null;
+  /** Recibe las novedades de la semana (docs/26). */
+  recibe_novedades?: boolean;
+  /** Pidió no recibirlas. */
+  novedades_baja_at?: string | null;
 }
 export interface Pagador {
   id: string;

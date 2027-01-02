@@ -139,7 +139,7 @@ export async function revisarCuentas(ctx: DbCtx): Promise<unknown> {
     const abiertas = await abrirFacturasDelMes(ctx);
     return { ...abiertas, ...(await avisarCuentas(ctx)) };
   } catch (err) {
-    if (err instanceof CuentasSinMigrar) return 'falta la migración 61';
+    if (err instanceof CuentasSinMigrar) return `falta la migración ${err.migracion}`;
     throw err;
   }
 }

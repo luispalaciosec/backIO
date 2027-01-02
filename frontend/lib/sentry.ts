@@ -1,7 +1,7 @@
 /**
  * Opciones comunes de Sentry para el navegador y el servidor de Next. Solo errores, solo si existe
  * NEXT_PUBLIC_SENTRY_DSN, sin datos de la persona ni de la petición. Las URL pierden el token del portal
- * (/p/<token>), el del correo de facturas (/factura/<token>) y toda query string (p. ej. token_hash de /auth/establecer-clave).
+ * (/p/<token>), el del correo de facturas (/factura/<token>), el de novedades (/n/<token>) y toda query string (p. ej. token_hash de /auth/establecer-clave).
  */
 import type { ErrorEvent } from '@sentry/nextjs';
 
@@ -10,7 +10,7 @@ export const SENTRY_DSN = process.env.NEXT_PUBLIC_SENTRY_DSN || undefined;
 export function limpiarUrl(url: string | undefined): string | undefined {
   if (!url) return url;
   const sinQuery = url.split(/[?#]/)[0] ?? '';
-  return sinQuery.replace(/\/(p|portal|factura|confirmar)\/[^/]+/, '/$1/[redactado]');
+  return sinQuery.replace(/\/(p|portal|factura|confirmar|n|novedades)\/[^/]+/, '/$1/[redactado]');
 }
 
 export const opcionesSentry = {

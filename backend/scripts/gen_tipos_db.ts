@@ -223,6 +223,16 @@ const TEMAS: [tema: string, tablas: Record<string, string>][] = [
       v_proyectos_avance: 'Avance de cada proyecto según el peso de sus tareas completadas.',
     },
   ],
+  [
+    'Novedades para el cliente',
+    {
+      novedades_cuenta: 'Si una empresa recibe novedades y cada cuánto (docs/26).',
+      novedades: 'Novedades de una semana: borrador, enviada u omitida. Lo enviado queda tal cual en `contenido`.',
+      novedades_lineas: 'Cada frase del borrador, con las tareas de las que salió y si se envía.',
+      novedades_envios: 'Un correo por persona, con su resultado.',
+      novedades_enlaces: 'Huella del enlace personal de cada correo. Solo la lee el servidor.',
+    },
+  ],
 ];
 
 function paginaEsquema(): string {

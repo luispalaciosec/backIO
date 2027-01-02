@@ -54,6 +54,7 @@ const ACCION_POR_TIPO: Record<string, string> = {
   job_sin_correr: 'Ver tareas programadas',
   alerta_api_key: 'Revisar API keys',
   cobro_en_riesgo: 'Ver qué falta',
+  novedades_listas: 'Revisar las novedades',
 };
 
 async function resolverDestinatarios(tenantId: string, d: Destino): Promise<{ id: string; email: string }[]> {
