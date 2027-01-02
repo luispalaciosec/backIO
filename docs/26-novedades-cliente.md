@@ -82,6 +82,9 @@ en sus propias tablas. Todo lo que ve el cliente sale de dos funciones de `share
 - «Abrió la página el…» se anota cuando la página carga en un navegador. Algunos antivirus también lo hacen: es una señal,
   no una prueba.
 
+**Para ensayar** sirve un cliente marcado de prueba: desde su ficha funcionan el mapa, las novedades y la página, con correos de
+verdad a quien pongas. No sale en Cuentas al día, en los avisos ni en la tarea automática: el borrador se pide a mano.
+
 Si un correo rebota, esa persona deja de recibirlos y la ejecutiva recibe un aviso para corregirlo.
 
 ## Por dentro

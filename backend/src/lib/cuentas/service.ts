@@ -91,8 +91,8 @@ export interface Cuenta {
  * siempre de la empresa dueña, aunque esté dada de baja: ahí viven el mapa y las facturas. Es la misma regla de
  * `auth_es_ejecutiva_de` (migración 61).
  */
-export function agruparCuentas(clientes: Cliente[]): Cuenta[] {
-  const reales = clientes.filter((c) => !c.es_prueba);
+export function agruparCuentas(clientes: Cliente[], dePrueba = false): Cuenta[] {
+  const reales = clientes.filter((c) => !!c.es_prueba === dePrueba);
   const porId = new Map(reales.map((c) => [c.id, c]));
   const grupos = new Map<string, Cliente[]>();
   for (const c of reales) {
@@ -108,6 +108,10 @@ export function agruparCuentas(clientes: Cliente[]): Cuenta[] {
     return { duena, clientes: xs, ids, ejecutivas: [...new Set(suyas)], activa: activos.length > 0 };
   });
 }
+
+/** La cuenta de un cliente. Uno de prueba se abre desde su ficha, con los de prueba: nunca junto a una empresa real. */
+export const cuentaDeCliente = (clientes: Cliente[], clienteId: string): Cuenta | undefined =>
+  agruparCuentas(clientes, !!clientes.find((c) => c.id === clienteId)?.es_prueba).find((c) => c.ids.includes(clienteId));
 
 const EN_MARCHA = new Set(['en_ejecucion', 'en_revision', 'completado']);
 
@@ -204,8 +208,8 @@ function armar(
 /** Las cuentas activas del tenant y las que todavía deben, o solo la de un cliente (su empresa dueña). */
 export async function armarCuentas(ctx: DbCtx, opts: { clienteId?: string; hoy?: string } = {}): Promise<CuentaArmada[]> {
   const hoy = opts.hoy ?? hoyLocal();
-  let cuentas = agruparCuentas(await listClientes(ctx, { incluirInactivos: true }));
-  if (opts.clienteId) cuentas = cuentas.filter((c) => c.ids.includes(opts.clienteId!));
+  const clientes = await listClientes(ctx, { incluirInactivos: true });
+  let cuentas = opts.clienteId ? [cuentaDeCliente(clientes, opts.clienteId)].filter((c) => !!c) : agruparCuentas(clientes);
   if (!cuentas.length) return [];
   const t = await leerTablasCuentas(ctx, opts.clienteId ? cuentas[0]!.ids : undefined);
   // Un cliente dado de baja sigue a la vista mientras deba; su ficha, mientras tenga facturas que consultar.
