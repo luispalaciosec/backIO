@@ -76,7 +76,7 @@ export function PaginaNovedades({ token, baja }: { token: string; baja: boolean 
         <button type="submit" className={`${BOTON} w-full`}>
           Entrar
         </button>
-        <p className="text-[#52607A]">Si no lo tienes, pídeselo a tu ejecutiva en Geeks.</p>
+        <p className="text-[#52607A]">Si no lo tienes, pídeselo a tu contacto en Geeks.</p>
       </form>
     );
   if (estado !== 'ok' || !p)
@@ -97,20 +97,23 @@ export function PaginaNovedades({ token, baja }: { token: string; baja: boolean 
 
 function Vista({ p, url, pin, baja }: { p: PaginaCliente; url: string; pin?: string; baja: boolean }) {
   const e = p.ejecutiva;
+  const [logoRoto, setLogoRoto] = useState(false);
+  const logo = logoRoto ? null : p.empresa.logo_url;
   const nombre = e?.nombre.split(' ')[0];
   const escribir = (asunto: string) => `mailto:${e!.correo}?subject=${encodeURIComponent(asunto)}`;
   return (
     <>
       <header className="mb-7 flex flex-wrap items-center justify-between gap-x-[1.125rem] gap-y-3.5">
-        {p.empresa.logo_url && (
+        {logo && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={p.empresa.logo_url}
+            src={logo}
+            onError={() => setLogoRoto(true)}
             alt={`Logo de ${p.empresa.nombre}`}
             className="h-[3.75rem] w-auto max-w-[9rem] object-contain sm:h-[4.25rem]"
           />
         )}
-        <div className={`min-w-0 ${p.empresa.logo_url ? 'max-sm:order-3 max-sm:basis-full sm:flex-1' : 'flex-1'}`}>
+        <div className={`min-w-0 ${logo ? 'max-sm:order-3 max-sm:basis-full sm:flex-1' : 'flex-1'}`}>
           <h1 className="break-words text-[1.6875rem] font-bold leading-[1.15] tracking-[-0.02em] text-balance sm:text-[2.125rem]">
             {p.empresa.nombre}
           </h1>
@@ -232,7 +235,7 @@ function Vista({ p, url, pin, baja }: { p: PaginaCliente; url: string; pin?: str
             {e && (
               <>
                 <p className="font-semibold">{e.nombre}</p>
-                <p className="mb-2 text-sm text-[#52607A]">Tu ejecutiva en Geeks</p>
+                <p className="mb-2 text-sm text-[#52607A]">Tu contacto en Geeks</p>
                 <a href={escribir('Consulta sobre mi trabajo con Geeks')} className={`inline-flex min-h-11 items-center ${ENLACE} ${FOCO}`}>
                   Escribirle un correo
                 </a>
@@ -260,7 +263,7 @@ function Baja({ url, pin }: { url: string; pin?: string }) {
       {x === 'listo' ? (
         <p ref={ref} tabIndex={-1} className="focus:outline-none">
           <strong>Listo, ya no te llegará este correo.</strong> Puedes entrar a esta página cuando quieras. Si cambias de idea, díselo a tu
-          ejecutiva.
+          contacto en Geeks.
         </p>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">

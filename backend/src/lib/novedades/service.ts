@@ -406,7 +406,7 @@ export async function verNovedades(ctxPedido: DbCtx, clienteId: string, puedeTod
     activa: config?.activa ?? false,
     frecuencia: config?.frecuencia ?? 'semanal',
     puede: puedeTodas || (!!ctx.usuarioId && cuenta.ejecutivas.includes(ctx.usuarioId)),
-    falta_logo: !cuenta.duena.logo_url,
+    logo_url: cuenta.duena.logo_url,
     personas: contactos
       .filter((c) => !seFue(c, hoy))
       .map((c) => ({

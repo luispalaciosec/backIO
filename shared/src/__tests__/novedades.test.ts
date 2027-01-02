@@ -5,6 +5,7 @@ import {
   estadoDeLinea,
   fechaDeGrupo,
   revisarTexto,
+  trataDeUsted,
   tituloDudoso,
   tocaNovedades,
   type TareaNovedad,
@@ -140,6 +141,13 @@ describe('lo que el código no deja salir', () => {
   it('un nombre que también es del cliente o del proyecto sí puede salir', () => {
     expect(revisarTexto('Video de Doña Carla', x)).toEqual([]);
   });
+});
+
+it('reconoce el trato de usted', () => {
+  for (const t of ['Lista para su revisión', 'Enviar sus comentarios', 'Lo que necesitamos de usted', 'SU aprobación'])
+    expect(trataDeUsted(t)).toBe(true);
+  for (const t of ['Lista para tu revisión', 'Suplemento de verano', 'Artes de sushi', 'Consumo responsable'])
+    expect(trataDeUsted(t)).toBe(false);
 });
 
 it('marca los títulos dudosos', () => {

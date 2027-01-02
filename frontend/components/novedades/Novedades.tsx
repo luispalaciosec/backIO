@@ -24,6 +24,7 @@ export function Novedades({ clienteId }: { clienteId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [logoRoto, setLogoRoto] = useState<string | null>(null);
   const ref = useRef<HTMLElement>(null);
   const llego = useRef(false);
   const ver = useSearchParams().get('ver');
@@ -119,7 +120,12 @@ export function Novedades({ clienteId }: { clienteId: string }) {
           <p role="status" className={aviso ? 'px-4 sm:px-6 py-3 text-sm bg-green-50 text-green-900 border-t border-green-200' : 'sr-only'}>
             {aviso}
           </p>
-          {v.puede && v.falta_logo && <Logo clienteId={clienteId} alSubir={cargar} />}
+          {/* Un enlace de otro sitio puede caducar: se prueba aquí, antes de que el correo salga con el logo roto. */}
+          {v.puede && v.logo_url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={v.logo_url} src={v.logo_url} alt="" hidden onError={() => setLogoRoto(v.logo_url)} />
+          )}
+          {v.puede && (!v.logo_url || logoRoto === v.logo_url) && <Logo clienteId={clienteId} roto={!!v.logo_url} alSubir={cargar} />}
           <div className="border-t border-gray-200">
             {v.borrador ? (
               // Otro borrador es otro formulario: no hereda lo que se estaba escribiendo.
@@ -187,7 +193,7 @@ export function Novedades({ clienteId }: { clienteId: string }) {
   );
 }
 
-function Logo({ clienteId, alSubir }: { clienteId: string; alSubir: () => Promise<unknown> }) {
+function Logo({ clienteId, roto, alSubir }: { clienteId: string; roto: boolean; alSubir: () => Promise<unknown> }) {
   const [error, setError] = useState<string | null>(null);
   const [subiendo, setSubiendo] = useState(false);
   async function subir(archivo: File | undefined) {
@@ -208,10 +214,12 @@ function Logo({ clienteId, alSubir }: { clienteId: string; alSubir: () => Promis
     <div className="border-t border-amber-200 bg-amber-50 text-amber-900 px-4 sm:px-6 py-3 text-sm flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
       <div className="max-w-[65ch]">
         <label htmlFor="logo-cliente" className="font-semibold">
-          Falta el logo del cliente
+          {roto ? 'El logo del cliente ya no carga' : 'Falta el logo del cliente'}
         </label>
         <p id="logo-ayuda">
-          Va en el correo y en su página, junto al de Geeks. Mientras tanto sale su nombre. PNG, JPG o WebP de hasta 1 MB.
+          {roto
+            ? 'El enlace guardado dejó de funcionar. Sube la imagen antes de enviar: va en el correo y en su página. PNG, JPG o WebP de hasta 1 MB.'
+            : 'Va en el correo y en su página, junto al de Geeks. Mientras tanto sale su nombre. PNG, JPG o WebP de hasta 1 MB.'}
         </p>
         <p role="alert" className={error ? 'font-semibold text-red-800' : 'sr-only'}>
           {error}

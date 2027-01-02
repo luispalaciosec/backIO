@@ -380,6 +380,23 @@ describe('borrador', () => {
       ['Arte Marcela', false, expect.stringContaining('Marcela')],
     ]);
   });
+  it('la IA que trata de usted no pasa: el asunto se descarta y la frase queda por revisar', async () => {
+    await activar();
+    m.ia.mockImplementation(async (_: unknown, o: Pedido) => ({
+      asunto: 'Guion listo para su revisión',
+      lineas: o.payload.tareas.map((x) => ({
+        tareas: [x.id],
+        frase: x.titulo === 'guion' ? 'Enviar sus comentarios' : 'Suplemento de verano',
+      })),
+    }));
+    const b = await borrador();
+    expect(b.asunto).toBe('');
+    expect(b.lineas.map((l) => [l.frase, l.incluida, l.revisar])).toEqual([
+      ['Suplemento de verano', true, null],
+      ['Suplemento de verano', true, null],
+      ['Enviar sus comentarios', false, expect.stringContaining('usted')],
+    ]);
+  });
   it('sin movimiento queda vacío y no se puede enviar', async () => {
     t.requerimientos = [];
     base = postgrestFalso(t);
@@ -406,6 +423,11 @@ describe('aprobar y enviar', () => {
     expect(k.subject).toBe('Ya está listo el video');
     expect(k.html).toContain('src="https://x.test/logo.png" alt="Cuenta Uno"');
     expect(k.html).toContain('https://backio.test/geeks-logo.png" alt="Geeks"');
+    // Puede firmar quien no es la ejecutiva.
+    for (const x of [k.html, k.text]) {
+      expect(x).toContain('Soy tu contacto en Geeks');
+      expect(x).not.toContain('tu ejecutiva');
+    }
     expect(k.html).toContain('Prefiero no recibirlo');
     expect(k.headers).toEqual({ 'List-Unsubscribe': expect.stringContaining('?baja=1') });
   });
@@ -732,6 +754,10 @@ it('un cliente de prueba se puede recorrer entero desde su ficha, sin salir en a
 });
 
 describe('logo', () => {
+  it('la pantalla recibe la dirección guardada, para avisar si dejó de cargar', async () => {
+    t.clientes![0]!.logo_url = 'https://x.test/caducado.png';
+    expect((await pedir(EJE, 'GET', c)).d.logo_url).toBe('https://x.test/caducado.png');
+  });
   const subir = async (cuerpo: Buffer, como = EJE) => {
     quien = como;
     return (

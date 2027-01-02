@@ -63,7 +63,7 @@ export function htmlNovedades(c: CorreoNovedades, url: string): string {
 ${p(c.saludo)}${c.contenido.nota ? p(c.contenido.nota) : ''}
 ${secciones(c.contenido).map(bloque).join('\n')}
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 26px"><tr><td style="border-radius:8px;background:#0061C6"><a href="${esc(url)}" style="display:inline-block;padding:13px 24px;font-size:16px;font-weight:600;color:#FFFFFF;text-decoration:none">Ver todo</a></td></tr></table>
-<p style="margin:0 0 26px;font-size:16px;line-height:1.55;color:#14213A">${esc(c.firma)}<br><span style="color:#52607A">Soy tu ejecutiva en Geeks. Si respondes este correo, me llega a mí.</span></p>
+<p style="margin:0 0 26px;font-size:16px;line-height:1.55;color:#14213A">${esc(c.firma)}<br><span style="color:#52607A">Soy tu contacto en Geeks. Si respondes este correo, me llega a mí.</span></p>
 <p style="margin:0;padding-top:14px;border-top:1px solid #DCE3EE;font-size:13px;line-height:1.5;color:#52607A">El enlace es solo para ti. <a href="${esc(url)}?baja=1" style="color:#52607A">Prefiero no recibirlo</a></p>
 </td></tr></table></td></tr></table></body></html>`;
 }
@@ -79,7 +79,7 @@ export function textoNovedades(c: CorreoNovedades, url: string): string {
       ].join('\n'),
     ),
     `Ver todo: ${url}`,
-    `${c.firma}\nSoy tu ejecutiva en Geeks. Si respondes este correo, me llega a mí.`,
+    `${c.firma}\nSoy tu contacto en Geeks. Si respondes este correo, me llega a mí.`,
     `Prefiero no recibirlo: ${url}?baja=1`,
   ].join('\n\n');
 }
