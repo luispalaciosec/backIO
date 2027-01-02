@@ -170,6 +170,9 @@ export function revisarTexto(texto: string, x: { equipo: readonly string[]; prop
   return [...new Set(out)];
 }
 
+/** Al cliente se le habla de tú. «Su» también puede ser de un tercero: solo sirve para dejar en duda lo que propone la IA. */
+export const trataDeUsted = (texto: string): boolean => palabras(texto).some((p) => /^(usted(es)?|sus?|suy[oa]s?)$/.test(plano(p)));
+
 /** Un título que conviene releer antes de contárselo al cliente. */
 export function tituloDudoso(titulo: string): string | null {
   const t = plano(titulo);
@@ -215,7 +218,7 @@ export interface NovedadesVista {
   activa: boolean;
   frecuencia: FrecuenciaNovedades;
   puede: boolean;
-  falta_logo: boolean;
+  logo_url: string | null;
   personas: PersonaNovedades[];
   borrador: {
     id: string;

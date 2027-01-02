@@ -4,7 +4,7 @@
  * línea por línea; lo que no cuadra queda sin texto para que lo escriba la ejecutiva.
  */
 import { z } from 'zod';
-import { MAX_FRASE, type SeccionNovedad } from '@backio/shared';
+import { MAX_FRASE, trataDeUsted, type SeccionNovedad } from '@backio/shared';
 import type { DbCtx } from '../db/client';
 import { generarJson } from '../ia';
 
@@ -35,6 +35,7 @@ Cómo escribir cada frase:
 - No repitas el nombre del proyecto: ya sale como título.
 - No escribas fechas, montos, nombres de personas, siglas internas, versiones (v2, v3) ni el motivo de un cambio.
 - No inventes nada que el título no diga.
+- Háblale de tú: «tu revisión», nunca «su revisión» ni «usted». Vale también para el asunto.
 
 "revisar": un motivo de pocas palabras cuando el título sea confuso, parezca una corrección o una nota interna, o nombre a una persona.
 Si no hay duda, null.
@@ -80,8 +81,14 @@ export async function redactar(ctx: DbCtx, clienteId: string, tareas: TareaPorRe
     const frase = unRenglon(l.frase, MAX_FRASE);
     if (!grupo.length || !frase) continue;
     grupo.forEach((t) => usadas.add(t.id));
-    lineas.push({ ids: grupo.map((t) => t.id), frase, revisar: l.revisar ? unRenglon(l.revisar, 200) : null });
+    lineas.push({
+      ids: grupo.map((t) => t.id),
+      frase,
+      revisar: l.revisar ? unRenglon(l.revisar, 200) : trataDeUsted(frase) ? 'Le habla de usted al cliente' : null,
+    });
   }
   for (const t of tareas) if (!usadas.has(t.id)) lineas.push({ ids: [t.id], frase: '', revisar: 'Falta escribir la frase' });
-  return { asunto: unRenglon(r.asunto, 90), lineas };
+  // Sin asunto, el correo lo arma con la primera línea.
+  const asunto = unRenglon(r.asunto, 90);
+  return { asunto: trataDeUsted(asunto) ? '' : asunto, lineas };
 }

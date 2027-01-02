@@ -13,13 +13,15 @@ se lee completo sin abrir nada y lleva un enlace a su página, que se mantiene a
    personas del [mapa de la cuenta](./25-cuentas-al-dia.md) (hace falta su correo) y cada cuánto: cada semana o cada dos.
    Nacen apagadas para todos los clientes.
 2. **Logo.** Si el cliente no tiene logo, la ficha lo pide. PNG, JPG o WebP de hasta 1 MB. Va en el correo y en la página,
-   junto al de Geeks. Mientras falte, sale el nombre de la empresa.
+   junto al de Geeks. Mientras falte, sale el nombre de la empresa. También lo pide si el guardado era un enlace de otro
+   sitio y dejó de cargar: los de redes sociales caducan. El que se sube desde la ficha queda guardado en BackIO.
 3. **El último día hábil de la semana, a las 08:00,** el borrador está listo y llega un aviso a la campana. También se ve en
    Mi día y en Cuentas al día. A las 15:00 hay un recordatorio de lo que falta por enviar.
 4. **Revisar.** Sale solo lo marcado, tal como está escrito. Cada línea muestra debajo el título interno del que salió: es
    solo para el equipo. Se puede corregir la frase, quitar la fecha, cambiar el asunto y sumar un mensaje propio.
 5. **Ver el correo y enviar.** Se ve el correo tal como llegará, a quién y con qué asunto. Al aprobar, sale un correo por
-   persona a nombre de la ejecutiva, y las respuestas le llegan a ella.
+   persona a nombre de la ejecutiva, y las respuestas le llegan a ella. Si la cuenta no tiene ejecutiva, firma y recibe las
+   respuestas quien aprueba; por eso el cliente lee «tu contacto en Geeks».
 
 Si una semana no corresponde, «Esta semana no se envía» pide el motivo y lo guarda. Un borrador que nadie envió se reemplaza
 con el de la semana siguiente: no se acumulan.
@@ -54,6 +56,9 @@ del equipo, un monto, un enlace o palabras internas («atrasado», «reproceso»
 
 Solo cinco datos por tarea: título, proyecto, tipo de pieza, cantidad de piezas y sección. Nunca responsables, horas,
 prioridades, comentarios ni identificadores. Una frase aprobada se reutiliza la semana siguiente sin volver a redactarla.
+
+Al cliente se le habla de tú. Si la IA propone un asunto con «su» o «usted», se descarta y el correo lo arma con la primera
+línea; si es una frase, queda sin marcar y con el motivo, para que la ejecutiva decida.
 
 Si la IA falla o está apagada, el borrador llega igual, con cuántas tareas hay por proyecto, para que la ejecutiva escriba.
 
