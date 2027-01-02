@@ -22,7 +22,7 @@ import {
   type NovedadesVista,
   type SeccionNovedad,
 } from '@backio/shared';
-import { agruparCuentas, type Cuenta } from '../cuentas/service';
+import { agruparCuentas, cuentaDeCliente, type Cuenta } from '../cuentas/service';
 import { audit } from '../db/audit';
 import { DbError, serviceClient, type DbCtx } from '../db/client';
 import { listClientes } from '../db/clientes';
@@ -74,7 +74,7 @@ export interface CuentaNovedades {
   sugeridos: Set<string>;
 }
 export async function cuentaNovedades(ctx: DbCtx, clienteId: string): Promise<CuentaNovedades> {
-  const cuenta = agruparCuentas(await listClientes(ctx, { incluirInactivos: true })).find((c) => c.ids.includes(clienteId));
+  const cuenta = cuentaDeCliente(await listClientes(ctx, { incluirInactivos: true }), clienteId);
   if (!cuenta) throw new DbError('Cliente no encontrado', 404);
   const t = await leerTablasCuentas(ctx, cuenta.ids);
   const sugeridos = t.papeles.filter((p) => p.papel === 'decide' || p.papel === 'aprueba').flatMap((p) => p.contacto_id ?? []);

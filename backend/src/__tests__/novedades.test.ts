@@ -28,6 +28,7 @@ import { ID, postgrestFalso, tablasBase, type Fila, type Tablas } from './apoyo/
 import { olvidarCache } from '../lib/db/cache';
 import { serviceClient } from '../lib/db/client';
 import { leerTablasCuentas } from '../lib/db/cuentas';
+import { detalleCuenta, resumenCuentas } from '../lib/cuentas/service';
 import { hashPin } from '../lib/portal/pin';
 import { prepararSemana, recordarSemana } from '../lib/novedades/service';
 import { limpiarLimite } from '../lib/limite';
@@ -715,6 +716,19 @@ describe('los viernes', () => {
     delete t.novedades_cuenta;
     expect(await prepararSemana(ctx(null), VIERNES)).toBe('falta la migración 62');
   });
+});
+
+it('un cliente de prueba se puede recorrer entero desde su ficha, sin salir en avisos ni en la tarea de los viernes', async () => {
+  // El de prueba cuelga por error de una empresa real: no se mezclan.
+  const acme = uid(75);
+  t.clientes!.push({ ...t.clientes![0]!, id: acme, nombre: 'Prueba', es_prueba: true, empresa_id: ID.c1, ejecutiva_id: ID.eje });
+  t.cuenta_contactos!.push({ ...t.cuenta_contactos![0]!, id: uid(76), cliente_id: acme, nombre: 'Luz Prueba' });
+  const r = await pedir(EJE, 'PUT', `/${acme}/config`, { activa: true, frecuencia: 'semanal', reciben: [uid(76)] });
+  expect([r.status, r.d.cliente, r.d.personas.map((p) => p.nombre)]).toEqual([200, 'Prueba', ['Luz Prueba']]);
+  expect((await pedir(EJE, 'GET', c)).d.personas.map((p) => p.nombre)).toEqual(['Ana Cliente', 'Beto Cliente']);
+  expect((await detalleCuenta(ctx(ID.eje), acme, true))?.cliente_id).toBe(acme);
+  expect((await resumenCuentas(ctx(ID.eje))).some((x) => x.cliente_id === acme)).toBe(false);
+  expect(await prepararSemana(ctx(null), '2027-01-08')).toEqual({ listas: 0 });
 });
 
 describe('logo', () => {
