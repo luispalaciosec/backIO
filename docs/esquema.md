@@ -918,6 +918,95 @@ Avance de cada proyecto según el peso de sus tareas completadas.
 | `atrasados` | bigint |  |  |
 | `esperando_cliente` | bigint |  |  |
 
+## Novedades para el cliente
+
+### novedades_cuenta
+
+Si una empresa recibe novedades y cada cuánto (docs/26).
+
+| Columna | Tipo | Obligatoria | Notas |
+|---|---|---|---|
+| `cliente_id` | uuid | sí | clave primaria; → [clientes](#clientes).id |
+| `tenant_id` | uuid | sí | → [tenants](#tenants).id |
+| `activa` | boolean | sí | por defecto `false` |
+| `frecuencia` | texto | sí | por defecto `semanal` |
+| `updated_by` | uuid |  | → [usuarios](#usuarios).id |
+| `created_at` | fecha y hora | sí | por defecto `now()` |
+| `updated_at` | fecha y hora | sí | por defecto `now()` |
+
+### novedades
+
+Novedades de una semana: borrador, enviada u omitida. Lo enviado queda tal cual en `contenido`.
+
+| Columna | Tipo | Obligatoria | Notas |
+|---|---|---|---|
+| `id` | uuid | sí | clave primaria |
+| `tenant_id` | uuid | sí | → [tenants](#tenants).id |
+| `cliente_id` | uuid | sí | → [clientes](#clientes).id |
+| `periodo` | date | sí |  |
+| `estado` | texto | sí | por defecto `borrador` |
+| `asunto` | texto | sí | por defecto `` |
+| `nota` | texto | sí | por defecto `` |
+| `redactada` | boolean | sí | por defecto `true` |
+| `motivo_omision` | texto |  |  |
+| `contenido` | jsonb |  |  |
+| `destinatarios` | uuid[] | sí |  |
+| `cerrada_por` | uuid |  | → [usuarios](#usuarios).id |
+| `cerrada_at` | fecha y hora |  |  |
+| `created_by` | uuid |  | → [usuarios](#usuarios).id |
+| `created_at` | fecha y hora | sí | por defecto `now()` |
+| `updated_at` | fecha y hora | sí | por defecto `now()` |
+
+### novedades_lineas
+
+Cada frase del borrador, con las tareas de las que salió y si se envía.
+
+| Columna | Tipo | Obligatoria | Notas |
+|---|---|---|---|
+| `id` | uuid | sí | clave primaria |
+| `tenant_id` | uuid | sí | → [tenants](#tenants).id |
+| `novedad_id` | uuid | sí | → [novedades](#novedades).id |
+| `proyecto_id` | uuid | sí | → [proyectos](#proyectos).id |
+| `seccion` | texto | sí |  |
+| `requerimiento_ids` | uuid[] | sí |  |
+| `frase` | texto | sí | por defecto `` |
+| `fecha` | date |  |  |
+| `incluida` | boolean | sí | por defecto `false` |
+| `revisar` | texto |  |  |
+| `orden` | smallint | sí | por defecto `0` |
+| `updated_at` | fecha y hora | sí | por defecto `now()` |
+
+### novedades_envios
+
+Un correo por persona, con su resultado.
+
+| Columna | Tipo | Obligatoria | Notas |
+|---|---|---|---|
+| `id` | uuid | sí | clave primaria |
+| `tenant_id` | uuid | sí | → [tenants](#tenants).id |
+| `novedad_id` | uuid | sí | → [novedades](#novedades).id |
+| `contacto_id` | uuid | sí | → [cuenta_contactos](#cuenta_contactos).id |
+| `estado` | texto | sí | por defecto `enviando` |
+| `correo_id` | texto |  |  |
+| `tomado_at` | fecha y hora | sí | por defecto `now()` |
+| `updated_at` | fecha y hora | sí | por defecto `now()` |
+
+### novedades_enlaces
+
+Huella del enlace personal de cada correo. Solo la lee el servidor.
+
+| Columna | Tipo | Obligatoria | Notas |
+|---|---|---|---|
+| `id` | uuid | sí | clave primaria |
+| `tenant_id` | uuid | sí | → [tenants](#tenants).id |
+| `cliente_id` | uuid | sí | → [clientes](#clientes).id |
+| `contacto_id` | uuid | sí | → [cuenta_contactos](#cuenta_contactos).id |
+| `token_hash` | texto | sí |  |
+| `expira_at` | fecha y hora | sí |  |
+| `visto_at` | fecha y hora |  |  |
+| `created_by` | uuid |  | → [usuarios](#usuarios).id |
+| `created_at` | fecha y hora | sí | por defecto `now()` |
+
 ## Sin clasificar
 
 ### facturas_montos
@@ -1256,6 +1345,8 @@ Sin descripción: agrégala en `backend/scripts/gen_tipos_db.ts`.
 | `updated_by` | uuid |  | → [usuarios](#usuarios).id |
 | `created_at` | fecha y hora | sí | por defecto `now()` |
 | `updated_at` | fecha y hora | sí | por defecto `now()` |
+| `recibe_novedades` | boolean | sí | por defecto `false` |
+| `novedades_baja_at` | fecha y hora |  |  |
 
 ### daily_programacion
 
